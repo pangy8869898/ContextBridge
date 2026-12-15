@@ -1,0 +1,30 @@
+{
+  "name": "@contextbridge/browser-compatibility",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Isolated ChatGPT extraction and composer experiment. Not used by the Core.",
+  "type": "module",
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b --pretty false",
+    "typecheck": "tsc -b --pretty false",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@contextbridge/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "25.9.3",
+    "jsdom": "26.1.0",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}

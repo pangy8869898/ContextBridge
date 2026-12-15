@@ -1,0 +1,567 @@
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { CLIENTS, MAX_PACKET_BYTES, type ClientId } from '@contextbridge/protocol';
+
+import { ContextBridgeError } from './errors.js';
+import { LOOPBACK_HOST } from './http-policy.js';
+import { PathGuardError } from './paths.js';
+import { ensureAuthToken, tokenEquals } from './token.js';
+import { ContextStore, type NewMessageInput } from './store.js';
+
+/** Envelope limit plus a small JSON wrapper for project id and flags. */
+export const MAX_HTTP_BODY = MAX_PACKET_BYTES + 64 * 1024;
+
+const STATIC_FILES = new Map([
+  ['/', 'index.html'],
+  ['/index.html', 'index.html'],
+  ['/app.js', 'app.js'],
+  ['/app.css', 'app.css'],
+]);
+
+const STATIC_TYPES = new Map([
+  ['index.html', 'text/html; charset=utf-8'],
+  ['app.js', 'text/javascript; charset=utf-8'],
+  ['app.css', 'text/css; charset=utf-8'],
+]);
+
+export interface RunningServer {
+  port: number;
+  address: string;
+  token: string;
+  close: () => Promise<void>;
+}
+
+export function startServer(
+  store: ContextStore,
+  options?: { port?: number; log?: (line: string) => void },
+): Promise<RunningServer> {
+  const token = ensureAuthToken(store.storageRoot);
+  const log = options?.log ?? ((line: string) => console.error(line));
+  const server = createServer((req, res) => {
+    void handle(store, token, req, res, log).catch((error) => {
+      if (!res.headersSent) sendJson(res, 500, internalError(token, error));
+      else res.destroy();
+    });
+  });
+  const port = options?.port ?? 47321;
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, LOOPBACK_HOST, () => {
+      const address = server.address();
+      if (address === null || typeof address === 'string' || address.address !== LOOPBACK_HOST) {
+        reject(new ContextBridgeError('BIND', 'The server did not bind 127.0.0.1.'));
+        return;
+      }
+      resolve({
+        port: address.port,
+        address: address.address,
+        token,
+        close: () =>
+          new Promise((done, fail) => {
+            server.close((error) => (error ? fail(error) : done()));
+          }),
+      });
+    });
+  });
+}
+
+async function handle(
+  store: ContextStore,
+  token: string,
+  req: IncomingMessage,
+  res: ServerResponse,
+  log: (line: string) => void,
+): Promise<void> {
+  const method = req.method ?? 'GET';
+  const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+  const pathname = url.pathname;
+  const host = header(req, 'host');
+  const origin = header(req, 'origin');
+  let status = 500;
+  try {
+    const bound = req.socket.localAddress;
+    if (bound !== LOOPBACK_HOST && bound !== '::ffff:127.0.0.1') {
+      status = 403;
+      sendJson(res, status, {
+        error: { code: 'BIND', message: 'Refusing a non-loopback socket.' },
+      });
+      return;
+    }
+    const port = req.socket.localPort;
+    if (!port || !hostAllowed(host, port)) {
+      status = 400;
+      sendJson(res, status, {
+        error: { code: 'HOST', message: 'Host is not this loopback port.' },
+      });
+      return;
+    }
+    const dashboardOrigin = `http://127.0.0.1:${port}`;
+    const paired = store.pairedExtensionIds();
+    if (originAllowed(origin, dashboardOrigin, paired)) {
+      res.setHeader('Access-Control-Allow-Origin', origin as string);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Authorization, Content-Type, X-ContextBridge-Token',
+      );
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    }
+    if (method === 'OPTIONS') {
+      status = originAllowed(origin, dashboardOrigin, paired) ? 204 : 403;
+      res.writeHead(status, { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+      res.end();
+      return;
+    }
+    const declared = contentLength(req);
+    if (declared !== undefined && declared > MAX_HTTP_BODY) {
+      status = 413;
+      sendJson(res, status, {
+        error: { code: 'PAYLOAD_TOO_LARGE', message: `Body limit is ${MAX_HTTP_BODY} bytes.` },
+      });
+      req.resume();
+      return;
+    }
+    if (method === 'GET' && STATIC_FILES.has(pathname)) {
+      status = serveStatic(res, pathname, token, dashboardOrigin, origin);
+      return;
+    }
+    if (method === 'GET' && pathname === '/api/v1/health') {
+      status = 200;
+      sendJson(res, status, {
+        status: 'ok',
+        protocol: 'contextbridge.packet/1',
+        bind: LOOPBACK_HOST,
+      });
+      return;
+    }
+    if (!authorized(req, token, origin, dashboardOrigin, paired)) {
+      status = origin && !originAllowed(origin, dashboardOrigin, paired) ? 403 : 401;
+      sendJson(res, status, {
+        error: {
+          code: status === 403 ? 'ORIGIN' : 'UNAUTHORIZED',
+          message: status === 403 ? 'Origin is not allowed.' : 'Authentication is required.',
+        },
+      });
+      return;
+    }
+    status = await route(store, method, pathname, req, res);
+  } catch (error) {
+    const pub = publicError(token, error);
+    status = pub.status;
+    if (!res.headersSent) sendJson(res, status, pub.body);
+    req.resume();
+  } finally {
+    log(`${method} ${pathname} ${status}`);
+  }
+}
+
+async function route(
+  store: ContextStore,
+  method: string,
+  pathname: string,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<number> {
+  if (method === 'GET' && pathname === '/api/v1/status') {
+    sendJson(res, 200, store.overview());
+    return 200;
+  }
+  if (method === 'GET' && pathname === '/api/v1/clients') {
+    sendJson(res, 200, CLIENTS);
+    return 200;
+  }
+  if (method === 'GET' && pathname === '/api/v1/projects') {
+    sendJson(res, 200, store.listProjects());
+    return 200;
+  }
+  if (method === 'POST' && pathname === '/api/v1/projects') {
+    const body = await readJson(req);
+    const name = requiredString(body, 'name');
+    const rootPath = optionalString(body, 'rootPath');
+    sendJson(res, 201, store.createProject(rootPath === undefined ? { name } : { name, rootPath }));
+    return 201;
+  }
+  const project = match(pathname, /^\/api\/v1\/projects\/([^/]+)$/);
+  if (project && method === 'GET') {
+    sendJson(res, 200, store.getProject(decodeURIComponent(project[1] ?? '')));
+    return 200;
+  }
+  const history = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/history$/);
+  if (history && method === 'GET') {
+    sendJson(res, 200, store.history(decodeURIComponent(history[1] ?? '')));
+    return 200;
+  }
+  if (method === 'POST' && pathname === '/api/v1/packets') {
+    const body = await readJson(req);
+    const messages = readMessages(body);
+    const artifacts = readArtifacts(body);
+    const parentPacketId = optionalString(body, 'parentPacketId');
+    sendJson(
+      res,
+      201,
+      store.createPacket({
+        projectId: requiredString(body, 'projectId'),
+        sourceClient: requiredString(body, 'sourceClient') as ClientId,
+        sourceRef: requiredString(body, 'sourceRef'),
+        title: requiredString(body, 'title'),
+        messages,
+        ...(artifacts === undefined ? {} : { artifacts }),
+        ...(parentPacketId === undefined ? {} : { parentPacketId }),
+      }),
+    );
+    return 201;
+  }
+  if (method === 'POST' && pathname === '/api/v1/packets/import') {
+    const body = await readJson(req);
+    const envelope = body.envelope;
+    if (envelope === undefined) {
+      throw new ContextBridgeError('SCHEMA_INVALID', 'Import requires an envelope.');
+    }
+    const projectId = optionalString(body, 'projectId');
+    sendJson(
+      res,
+      201,
+      store.importPacket(Buffer.from(JSON.stringify(envelope)), {
+        requireParent: body.requireParent === true,
+        ...(projectId === undefined ? {} : { projectId }),
+      }),
+    );
+    return 201;
+  }
+  const packet = match(pathname, /^\/api\/v1\/packets\/([^/]+)$/);
+  if (packet && method === 'GET') {
+    sendJson(res, 200, store.getPacket(decodeURIComponent(packet[1] ?? '')));
+    return 200;
+  }
+  const markdown = match(pathname, /^\/api\/v1\/packets\/([^/]+)\/markdown$/);
+  if (markdown && method === 'GET') {
+    const text = store.packetMarkdown(decodeURIComponent(markdown[1] ?? ''));
+    res.writeHead(200, {
+      'content-type': 'text/markdown; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+    });
+    res.end(text);
+    return 200;
+  }
+  const scan = match(pathname, /^\/api\/v1\/packets\/([^/]+)\/scan$/);
+  if (scan && method === 'POST') {
+    sendJson(res, 200, store.scanPacket(decodeURIComponent(scan[1] ?? '')));
+    return 200;
+  }
+  const packetExport = match(pathname, /^\/api\/v1\/packets\/([^/]+)\/export$/);
+  if (packetExport && method === 'POST') {
+    const body = await readJson(req);
+    sendJson(
+      res,
+      201,
+      store.exportPacketFile({
+        packetId: decodeURIComponent(packetExport[1] ?? ''),
+        root: requiredString(body, 'root'),
+        relativePath: requiredString(body, 'relativePath'),
+        acceptGitRisk: body.acceptGitRisk === true,
+      }),
+    );
+    return 201;
+  }
+  if (method === 'POST' && pathname === '/api/v1/transfers') {
+    const body = await readJson(req);
+    const session = optionalString(body, 'destinationSessionId');
+    sendJson(
+      res,
+      201,
+      store.prepareTransfer({
+        packetId: requiredString(body, 'packetId'),
+        destinationClientId: requiredString(body, 'destinationClientId'),
+        destinationRoot: requiredString(body, 'destinationRoot'),
+        ...(session === undefined ? {} : { destinationSessionId: session }),
+      }),
+    );
+    return 201;
+  }
+  const transfer = match(pathname, /^\/api\/v1\/transfers\/([^/]+)$/);
+  if (transfer && method === 'GET') {
+    sendJson(res, 200, store.getTransfer(decodeURIComponent(transfer[1] ?? '')));
+    return 200;
+  }
+  const confirm = match(pathname, /^\/api\/v1\/transfers\/([^/]+)\/confirm$/);
+  if (confirm && method === 'POST') {
+    const body = await readJson(req);
+    sendJson(
+      res,
+      200,
+      store.confirmTransfer(decodeURIComponent(confirm[1] ?? ''), {
+        confirm: body.confirm === true,
+        acknowledgeFindings: body.acknowledgeFindings === true,
+        acknowledgeChild: body.acknowledgeChild === true,
+        acceptGitRisk: body.acceptGitRisk === true,
+      }),
+    );
+    return 200;
+  }
+  const transferExport = match(pathname, /^\/api\/v1\/transfers\/([^/]+)\/export$/);
+  if (transferExport && method === 'POST') {
+    sendJson(res, 201, store.exportTransfer(decodeURIComponent(transferExport[1] ?? '')));
+    return 201;
+  }
+  const receipts = match(pathname, /^\/api\/v1\/transfers\/([^/]+)\/receipts$/);
+  if (receipts && method === 'GET') {
+    sendJson(res, 200, store.listReceipts(decodeURIComponent(receipts[1] ?? '')));
+    return 200;
+  }
+  if (method === 'POST' && pathname === '/api/v1/recovery') {
+    sendJson(res, 200, store.reconcile());
+    return 200;
+  }
+  sendJson(res, 404, { error: { code: 'NOT_FOUND', message: 'No such API route.' } });
+  return 404;
+}
+
+function serveStatic(
+  res: ServerResponse,
+  pathname: string,
+  token: string,
+  dashboardOrigin: string,
+  origin: string | undefined,
+): number {
+  const name = STATIC_FILES.get(pathname);
+  if (!name) return 404;
+  const root = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '../../../apps/dashboard',
+  );
+  const file = path.join(root, name);
+  if (!file.startsWith(`${root}${path.sep}`) && file !== path.join(root, name)) {
+    sendJson(res, 404, { error: { code: 'NOT_FOUND', message: 'No such file.' } });
+    return 404;
+  }
+  const bytes = readFileSync(file);
+  const headers: Record<string, string> = {
+    'content-type': STATIC_TYPES.get(name) ?? 'application/octet-stream',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    'content-security-policy':
+      "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+    'referrer-policy': 'no-referrer',
+  };
+  if (name === 'index.html' && (origin === undefined || origin === dashboardOrigin)) {
+    headers['set-cookie'] = `contextbridge_session=${token}; HttpOnly; SameSite=Strict; Path=/`;
+    headers['content-security-policy'] += `; form-action ${dashboardOrigin}`;
+  }
+  res.writeHead(200, headers);
+  res.end(bytes);
+  return 200;
+}
+
+function authorized(
+  req: IncomingMessage,
+  token: string,
+  origin: string | undefined,
+  dashboardOrigin: string,
+  paired: readonly string[],
+): boolean {
+  const bearer = bearerToken(req);
+  const cookie = cookieToken(req);
+  const presented = bearer ?? cookie;
+  const matches = tokenEquals(presented, token);
+  if (origin?.startsWith('chrome-extension://')) {
+    const id = origin.slice('chrome-extension://'.length);
+    return paired.includes(id) && bearer !== undefined && tokenEquals(bearer, token);
+  }
+  if (origin !== undefined && origin !== dashboardOrigin) return false;
+  return matches;
+}
+
+function originAllowed(
+  origin: string | undefined,
+  dashboardOrigin: string,
+  paired: readonly string[],
+): boolean {
+  if (origin === dashboardOrigin) return true;
+  if (!origin?.startsWith('chrome-extension://')) return false;
+  return paired.includes(origin.slice('chrome-extension://'.length));
+}
+
+function hostAllowed(host: string | undefined, port: number): boolean {
+  return host === `127.0.0.1:${port}` || host === `localhost:${port}`;
+}
+
+function bearerToken(req: IncomingMessage): string | undefined {
+  const authorization = header(req, 'authorization');
+  if (authorization?.toLowerCase().startsWith('bearer ')) return authorization.slice(7).trim();
+  return header(req, 'x-contextbridge-token');
+}
+
+function cookieToken(req: IncomingMessage): string | undefined {
+  const cookie = header(req, 'cookie');
+  if (!cookie) return undefined;
+  for (const part of cookie.split(';')) {
+    const [name, ...rest] = part.trim().split('=');
+    if (name === 'contextbridge_session') return rest.join('=');
+  }
+  return undefined;
+}
+
+function header(req: IncomingMessage, name: string): string | undefined {
+  const value = req.headers[name];
+  if (Array.isArray(value)) return value[0];
+  return value;
+}
+
+function contentLength(req: IncomingMessage): number | undefined {
+  const value = header(req, 'content-length');
+  if (value === undefined) return undefined;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 0) {
+    throw new ContextBridgeError('SCHEMA_INVALID', 'Content-Length is not a size.');
+  }
+  return parsed;
+}
+
+async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const bytes = await readBody(req);
+  try {
+    const parsed = JSON.parse(bytes.toString('utf8')) as unknown;
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      throw new ContextBridgeError('SCHEMA_INVALID', 'JSON body must be an object.');
+    }
+    return parsed as Record<string, unknown>;
+  } catch (error) {
+    if (error instanceof ContextBridgeError) throw error;
+    throw new ContextBridgeError('INVALID_JSON', 'Request body is not JSON.');
+  }
+}
+
+function readBody(req: IncomingMessage): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > MAX_HTTP_BODY) {
+        req.pause();
+        reject(
+          new ContextBridgeError('PAYLOAD_TOO_LARGE', `Body limit is ${MAX_HTTP_BODY} bytes.`),
+        );
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
+function requiredString(body: Record<string, unknown>, key: string): string {
+  const value = body[key];
+  if (typeof value !== 'string' || value.length === 0) {
+    throw new ContextBridgeError('SCHEMA_INVALID', `${key} must be a non-empty string.`);
+  }
+  return value;
+}
+
+function optionalString(body: Record<string, unknown>, key: string): string | undefined {
+  const value = body[key];
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'string') {
+    throw new ContextBridgeError('SCHEMA_INVALID', `${key} must be a string.`);
+  }
+  return value;
+}
+
+function readMessages(body: Record<string, unknown>): NewMessageInput[] {
+  if (!Array.isArray(body.messages) || body.messages.length === 0) {
+    throw new ContextBridgeError('PACKET_EMPTY', 'A packet needs at least one message.');
+  }
+  return body.messages.map((item) => {
+    if (typeof item !== 'object' || item === null) {
+      throw new ContextBridgeError('SCHEMA_INVALID', 'Each message must be an object.');
+    }
+    const record = item as Record<string, unknown>;
+    const role = record.role;
+    if (role !== 'user' && role !== 'assistant' && role !== 'unknown') {
+      throw new ContextBridgeError('SCHEMA_INVALID', 'Invalid message role.');
+    }
+    if (typeof record.text !== 'string') {
+      throw new ContextBridgeError('SCHEMA_INVALID', 'Message text must be a string.');
+    }
+    return { role, text: record.text };
+  });
+}
+
+function readArtifacts(body: Record<string, unknown>): { relativePath: string }[] | undefined {
+  if (body.artifacts === undefined) return undefined;
+  if (!Array.isArray(body.artifacts)) {
+    throw new ContextBridgeError('SCHEMA_INVALID', 'artifacts must be an array.');
+  }
+  return body.artifacts.map((item) => {
+    if (typeof item !== 'object' || item === null) {
+      throw new ContextBridgeError('SCHEMA_INVALID', 'Each artifact must be an object.');
+    }
+    const relativePath = (item as { relativePath?: unknown }).relativePath;
+    if (typeof relativePath !== 'string') {
+      throw new ContextBridgeError('SCHEMA_INVALID', 'Artifact relativePath must be a string.');
+    }
+    return { relativePath };
+  });
+}
+
+function match(pathname: string, pattern: RegExp): RegExpMatchArray | null {
+  return pathname.match(pattern);
+}
+
+function sendJson(res: ServerResponse, status: number, value: unknown): void {
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+  });
+  res.end(JSON.stringify(value));
+}
+
+function publicError(
+  token: string,
+  error: unknown,
+): { status: number; body: { error: { code: string; message: string } } } {
+  if (error instanceof ContextBridgeError || error instanceof PathGuardError) {
+    return {
+      status: statusFor(error.code),
+      body: { error: { code: error.code, message: scrub(error.message, token) } },
+    };
+  }
+  return { status: 500, body: internalError(token, error) };
+}
+
+function internalError(
+  token: string,
+  error: unknown,
+): { error: { code: string; message: string } } {
+  const message = error instanceof Error ? error.message : 'The request failed.';
+  return { error: { code: 'INTERNAL', message: scrub(message, token) } };
+}
+
+function scrub(message: string, token: string): string {
+  return message.split(token).join('[redacted]').slice(0, 500);
+}
+
+function statusFor(code: string): number {
+  if (code === 'PAYLOAD_TOO_LARGE' || code === 'PACKET_TOO_LARGE') return 413;
+  if (code === 'PROJECT_MISSING' || code === 'PACKET_MISSING' || code === 'TRANSFER_MISSING')
+    return 404;
+  if (
+    code === 'PRIVACY_REVIEW_REQUIRED' ||
+    code === 'STALE_PACKET' ||
+    code === 'INVALID_STATE' ||
+    code === 'GITIGNORE_REQUIRED' ||
+    code === 'HASH_MISMATCH' ||
+    code === 'CONFIRMATION_REQUIRED'
+  ) {
+    return 409;
+  }
+  if (code === 'PATH_REFUSED' || code === 'ORIGIN' || code === 'BIND') return 403;
+  return 400;
+}

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ContextBridge</title>
+    <link rel="stylesheet" href="/app.css" />
+  </head>
+  <body>
+    <header>
+      <div>
+        <p class="eyebrow">Local only</p>
+        <h1>ContextBridge</h1>
+      </div>
+      <p id="service-line">Checking the local service.</p>
+    </header>
+    <nav>
+      <button type="button" data-view="overview" class="active">Overview</button>
+      <button type="button" data-view="projects">Projects</button>
+      <button type="button" data-view="context">Context</button>
+      <button type="button" data-view="transfers">Transfers</button>
+      <button type="button" data-view="history">History</button>
+    </nav>
+    <main>
+      <section id="overview">
+        <h2>Overview</h2>
+        <div id="overview-body"></div>
+      </section>
+      <section id="projects" hidden>
+        <h2>Projects</h2>
+        <form id="project-form">
+          <label>Name <input name="name" required /></label>
+          <label
+            >Workspace path <input name="rootPath" placeholder="/absolute/path/to/repo"
+          /></label>
+          <button type="submit">Create project</button>
+        </form>
+        <div id="project-list"></div>
+      </section>
+      <section id="context" hidden>
+        <h2>Context</h2>
+        <form id="packet-form">
+          <label
+            >Project
+            <select name="projectId" required></select
+          ></label>
+          <label
+            >Source
+            <select name="sourceClient"></select
+          ></label>
+          <label
+            >Source reference
+            <input name="sourceRef" required placeholder="https://chatgpt.com/c/…"
+          /></label>
+          <label>Title <input name="title" required /></label>
+          <label
+            >Messages, one per line as role: text<textarea
+              name="messages"
+              required
+              rows="6"
+            ></textarea>
+          </label>
+          <button type="submit">Create packet</button>
+        </form>
+        <div id="packet-list"></div>
+        <article id="packet-detail" hidden></article>
+      </section>
+      <section id="transfers" hidden>
+        <h2>Transfers</h2>
+        <form id="transfer-form">
+          <label
+            >Packet
+            <select name="packetId" required></select
+          ></label>
+          <label
+            >Destination
+            <select name="destinationClientId" required></select
+          ></label>
+          <label>Workspace path <input name="destinationRoot" required /></label>
+          <button type="submit">Prepare transfer</button>
+        </form>
+        <article id="transfer-detail" hidden></article>
+      </section>
+      <section id="history" hidden>
+        <h2>History</h2>
+        <label
+          >Project
+          <select id="history-project"></select
+        ></label>
+        <div id="history-body"></div>
+      </section>
+    </main>
+    <p id="notice" role="status"></p>
+    <script src="/app.js"></script>
+  </body>
+</html>

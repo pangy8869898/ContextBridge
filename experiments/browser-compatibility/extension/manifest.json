@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "ContextBridge ChatGPT check",
+  "version": "0.1.0",
+  "description": "Reads the open ChatGPT tab when you click the button. Does not send messages, call private APIs, or read cookies.",
+  "action": {
+    "default_title": "Check this ChatGPT tab",
+    "default_popup": "panel.html"
+  },
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": ["https://chatgpt.com/*", "https://chat.openai.com/*"]
+}

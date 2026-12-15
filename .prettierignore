@@ -1,0 +1,7 @@
+dist/
+node_modules/
+.pnpm-store/
+pnpm-lock.yaml
+docs/research/
+coverage/
+.tmp/

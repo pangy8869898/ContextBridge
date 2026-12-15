@@ -1,0 +1,33 @@
+{
+  "name": "@contextbridge/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local ContextBridge store, exchange files, and CLI. No model calls.",
+  "type": "module",
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "contextbridge": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b --pretty false",
+    "typecheck": "tsc -b --pretty false",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@contextbridge/privacy": "workspace:*",
+    "@contextbridge/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "25.9.3",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}

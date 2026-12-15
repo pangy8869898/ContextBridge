@@ -1,0 +1,37 @@
+export { main } from './cli.js';
+export { ContextBridgeError } from './errors.js';
+export { DIGEST_CHUNK, digest, fileDigest } from './digest.js';
+export { LOOPBACK_HOST, evaluateLoopbackRequest } from './http-policy.js';
+export { MAX_HTTP_BODY, startServer } from './server.js';
+export type { RunningServer } from './server.js';
+export { ensureAuthToken, tokenEquals } from './token.js';
+export type { HttpDecision, HttpPolicy, HttpRequestView } from './http-policy.js';
+export { pasteSentence } from './paste.js';
+export {
+  PathGuardError,
+  atomicCreateExclusive,
+  atomicReplace,
+  confine,
+  ensureDirInside,
+  gitignoreStatus,
+  readNamedFile,
+  resolveProjectRoot,
+} from './paths.js';
+export { migrate, migrationVersion, openDatabase, withTransaction } from './db.js';
+export { ContextStore, defaultStorageRoot } from './store.js';
+export type {
+  CreatePacketInput,
+  ExportResult,
+  History,
+  ImportResult,
+  LocatedFinding,
+  NewMessageInput,
+  PacketScan,
+  Project,
+  ReceiptRecord,
+  RecoveryItem,
+  RevisionRecord,
+  StoredPacket,
+  TransferRecord,
+  OperationRecord,
+} from './store.js';

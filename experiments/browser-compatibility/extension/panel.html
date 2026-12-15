@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>ContextBridge check</title>
+    <style>
+      body {
+        font:
+          13px/1.4 ui-sans-serif,
+          system-ui,
+          sans-serif;
+        width: 360px;
+        margin: 12px;
+      }
+      pre {
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <p>
+      This check runs only after you click the button. It does not press Send and it does not read
+      cookies.
+    </p>
+    <button id="run" type="button">Check this tab</button>
+    <pre id="out">Waiting.</pre>
+    <script src="panel.js"></script>
+  </body>
+</html>

@@ -1,0 +1,118 @@
+:root {
+  color-scheme: light;
+  font-family: 'Iowan Old Style', Palatino, 'Palatino Linotype', Georgia, serif;
+  background: #f4f1ea;
+  color: #1d1a16;
+}
+
+body {
+  margin: 0 auto;
+  max-width: 920px;
+  padding: 24px 20px 64px;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  align-items: end;
+  border-bottom: 1px solid #d9d1c3;
+  padding-bottom: 16px;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+h1 {
+  margin: 0;
+  font-size: 32px;
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+nav {
+  display: flex;
+  gap: 8px;
+  margin: 16px 0;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+nav button,
+button {
+  background: #fff;
+  border: 1px solid #c9bfb0;
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+
+nav button.active {
+  background: #1d1a16;
+  color: #f4f1ea;
+}
+
+form {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+label {
+  display: grid;
+  gap: 4px;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 14px;
+}
+
+input,
+select,
+textarea {
+  border: 1px solid #c9bfb0;
+  border-radius: 6px;
+  padding: 8px;
+  background: #fff;
+}
+
+article,
+.card {
+  background: #fff;
+  border: 1px solid #e2dacd;
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin: 10px 0;
+}
+
+pre {
+  white-space: pre-wrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+
+#notice {
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  min-height: 1.2em;
+}
+
+.fail {
+  color: #8d1d1d;
+}
+
+.pass {
+  color: #1d5c32;
+}
