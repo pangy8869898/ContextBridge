@@ -14,6 +14,7 @@ The person trusts their OS account. Another process running as that user can rea
 - Database writes for confirm, import, and receipt append run in a transaction. Packet rows cannot be updated or deleted. SQLite is WAL mode. `context.db` is mode `0600`. The storage directory is mode `0700`.
 - `contextbridge serve` binds `127.0.0.1` only. The dashboard cookie is `HttpOnly` and `SameSite=Strict`. A foreign `Origin` is rejected even if the bearer token is presented. Request logs are method, path, and status. Details are in `docs/api.md`.
 - Export operations are stored before the exchange file is linked. `contextbridge recover` can finish receipts for a file that is already on disk. It does not treat a missing file as a successful delivery.
+- MCP credentials are separate from `config/auth-token`. The database stores SHA-256 of the MCP bearer token. The token is printed once by `mcp-client create`. Revocation is `revoked_at`. An MCP tool can read a packet only after that client and project were approved. `save_reply_draft` does not approve or forward the text. Details are in `docs/mcp.md`.
 
 These checks do not stop a process that runs as the person and can read the token file. The token must not be placed in a ChatGPT page or in the extension's MAIN world. Pairing records an extension id. It does not grant that extension the token by itself.
 

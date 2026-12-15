@@ -39,4 +39,12 @@ Record the page URL shape (not the account), whether state extraction listed the
 7. Write down the URL shape, the DOM count and roles, whether `hasNextDataGlobal` or `hasNextDataScript` is true, and `stateMessages`. If both state fields are false or `stateMessages` is 0 while you can see messages, page-state extraction is not confirmed for that page.
 8. Do not paste cookies, `Authorization` headers, or the ContextBridge token into the popup. The popup does not ask for them.
 
+## Signed-in checks that are still manual
+
+These checks are not implemented here and were not run. Do not call a private backend, and do not copy cookies or account tokens into this repository.
+
+ChatGPT: sign in, open one conversation that contains Chinese text and a code block, leave a few words in the composer, and run the unpacked extension steps above. Record the DOM count, whether page state listed the messages, and whether the draft was still there. Do not press Send.
+
+Grok: sign in at the Grok site you already use, select a reply that contains Chinese text and a code block, and copy it yourself into the ContextBridge Clipboard view with source `grok`. ContextBridge does not read Grok’s page or account. Record only whether the pasted text matched what you selected.
+
 Composer insertion is still not performed by this extension. Copy the Markdown yourself if you need the text in the composer.

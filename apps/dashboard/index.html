@@ -19,6 +19,7 @@
       <button type="button" data-view="projects">Projects</button>
       <button type="button" data-view="context">Context</button>
       <button type="button" data-view="transfers">Transfers</button>
+      <button type="button" data-view="clipboard">Clipboard</button>
       <button type="button" data-view="history">History</button>
     </nav>
     <main>
@@ -80,6 +81,64 @@
           <button type="submit">Prepare transfer</button>
         </form>
         <article id="transfer-detail" hidden></article>
+      </section>
+      <section id="clipboard" hidden>
+        <h2>Clipboard</h2>
+        <p>
+          Paste selected text from Grok, ChatGPT, or another application into the box. ContextBridge
+          does not read the system clipboard and does not send the text until you create a packet
+          and approve a destination.
+        </p>
+        <form id="clipboard-form">
+          <label
+            >Project
+            <select name="projectId" required></select
+          ></label>
+          <label
+            >Source
+            <select name="sourceClient" required></select
+          ></label>
+          <label
+            >Source reference
+            <input name="sourceRef" placeholder="conversation label or URL you type yourself"
+          /></label>
+          <label>Title <input name="title" placeholder="Clipboard import" /></label>
+          <label
+            >Pasted text
+            <textarea
+              name="text"
+              required
+              rows="12"
+              placeholder="Paste here. Newlines stay intact."
+            ></textarea>
+          </label>
+          <button type="button" id="clipboard-preview">Preview and scan</button>
+          <button type="submit">Create packet</button>
+        </form>
+        <article id="clipboard-preview-body" hidden></article>
+        <form id="share-form">
+          <h3>Approve sharing</h3>
+          <label
+            >Packet
+            <select name="packetId" required></select
+          ></label>
+          <label
+            >Destination client
+            <select name="destinationClientId" required></select
+          ></label>
+          <label
+            ><input name="acknowledgeFindings" type="checkbox" /> I reviewed the privacy findings
+            and still want to share this text.</label
+          >
+          <label
+            ><input name="acknowledgeChild" type="checkbox" /> This packet already has a child, and
+            I still want to share this packet.</label
+          >
+          <button type="submit">Approve for this client</button>
+        </form>
+        <h3>Reply drafts</h3>
+        <p>A draft stays unapproved until you accept it. Copy the accepted text back yourself.</p>
+        <div id="draft-list"></div>
       </section>
       <section id="history" hidden>
         <h2>History</h2>

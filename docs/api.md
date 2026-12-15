@@ -24,27 +24,35 @@ Errors are `{ "error": { "code": "…", "message": "…" } }` with no stack. Cod
 
 ## Routes
 
-| Method | Path                             | Body                                                                         | Result                                          |
-| ------ | -------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------- |
-| GET    | `/api/v1/health`                 |                                                                              | `{ status, protocol, bind }`                    |
-| GET    | `/api/v1/status`                 |                                                                              | Projects, recent transfers, operations, clients |
-| GET    | `/api/v1/clients`                |                                                                              | Static client list                              |
-| GET    | `/api/v1/projects`               |                                                                              | Projects                                        |
-| POST   | `/api/v1/projects`               | `{ name, rootPath? }`                                                        | Project                                         |
-| GET    | `/api/v1/projects/:id`           |                                                                              | Project                                         |
-| GET    | `/api/v1/projects/:id/history`   |                                                                              | Packets, revisions, transfers, receipts         |
-| POST   | `/api/v1/packets`                | `{ projectId, sourceClient, sourceRef, title, messages: [{ role, text }] }`  | Packet                                          |
-| GET    | `/api/v1/packets/:id`            |                                                                              | Packet                                          |
-| GET    | `/api/v1/packets/:id/markdown`   |                                                                              | Deterministic Markdown                          |
-| POST   | `/api/v1/packets/:id/scan`       | `{}`                                                                         | Findings and the scanner limitation             |
-| POST   | `/api/v1/packets/import`         | `{ projectId?, requireParent?, envelope }`                                   | Import result                                   |
-| POST   | `/api/v1/packets/:id/export`     | `{ root, relativePath, acceptGitRisk? }`                                     | Manual file export                              |
-| POST   | `/api/v1/transfers`              | `{ packetId, destinationClientId, destinationRoot }`                         | Prepared transfer                               |
-| GET    | `/api/v1/transfers/:id`          |                                                                              | Transfer                                        |
-| POST   | `/api/v1/transfers/:id/confirm`  | `{ confirm: true, acknowledgeFindings?, acknowledgeChild?, acceptGitRisk? }` | Confirmed transfer                              |
-| POST   | `/api/v1/transfers/:id/export`   | `{}`                                                                         | File paths, state, paste sentence               |
-| GET    | `/api/v1/transfers/:id/receipts` |                                                                              | Receipts                                        |
-| POST   | `/api/v1/recovery`               | `{}`                                                                         | Reconciliation report                           |
+| Method | Path                                | Body                                                                                  | Result                                          |
+| ------ | ----------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| GET    | `/api/v1/health`                    |                                                                                       | `{ status, protocol, bind }`                    |
+| GET    | `/api/v1/status`                    |                                                                                       | Projects, recent transfers, operations, clients |
+| GET    | `/api/v1/clients`                   |                                                                                       | Static client list                              |
+| GET    | `/api/v1/projects`                  |                                                                                       | Projects                                        |
+| POST   | `/api/v1/projects`                  | `{ name, rootPath? }`                                                                 | Project                                         |
+| GET    | `/api/v1/projects/:id`              |                                                                                       | Project                                         |
+| GET    | `/api/v1/projects/:id/history`      |                                                                                       | Packets, revisions, transfers, receipts         |
+| POST   | `/api/v1/packets`                   | `{ projectId, sourceClient, sourceRef, title, messages: [{ role, text }] }`           | Packet                                          |
+| GET    | `/api/v1/packets/:id`               |                                                                                       | Packet                                          |
+| GET    | `/api/v1/packets/:id/markdown`      |                                                                                       | Deterministic Markdown                          |
+| POST   | `/api/v1/packets/:id/scan`          | `{}`                                                                                  | Findings and the scanner limitation             |
+| POST   | `/api/v1/packets/import`            | `{ projectId?, requireParent?, envelope }`                                            | Import result                                   |
+| POST   | `/api/v1/packets/:id/export`        | `{ root, relativePath, acceptGitRisk? }`                                              | Manual file export                              |
+| POST   | `/api/v1/transfers`                 | `{ packetId, destinationClientId, destinationRoot }`                                  | Prepared transfer                               |
+| GET    | `/api/v1/transfers/:id`             |                                                                                       | Transfer                                        |
+| POST   | `/api/v1/transfers/:id/confirm`     | `{ confirm: true, acknowledgeFindings?, acknowledgeChild?, acceptGitRisk? }`          | Confirmed transfer                              |
+| POST   | `/api/v1/transfers/:id/export`      | `{}`                                                                                  | File paths, state, paste sentence               |
+| GET    | `/api/v1/transfers/:id/receipts`    |                                                                                       | Receipts                                        |
+| POST   | `/api/v1/recovery`                  | `{}`                                                                                  | Reconciliation report                           |
+| POST   | `/api/v1/privacy/preview`           | `{ text }`                                                                            | Findings for unsaved text                       |
+| POST   | `/api/v1/client-reads`              | `{ packetId, destinationClientId, confirm, acknowledgeFindings?, acknowledgeChild? }` | Read grant. No file is written.                 |
+| GET    | `/api/v1/mcp-clients`               |                                                                                       | Credentials without tokens                      |
+| POST   | `/api/v1/mcp-clients`               | `{ clientId, label, projectIds }`                                                     | Credential plus the token, once                 |
+| POST   | `/api/v1/mcp-clients/:id/revoke`    | `{}`                                                                                  | Revoked credential                              |
+| GET    | `/api/v1/projects/:id/reply-drafts` |                                                                                       | Drafts, including unapproved text               |
+| POST   | `/api/v1/reply-drafts/:id/approve`  | `{ acknowledgeFindings? }`                                                            | Child packet. Not granted to a client.          |
+| POST   | `/api/v1/reply-drafts/:id/reject`   | `{}`                                                                                  | Rejected draft                                  |
 
 `confirm` must be JSON `true`. A finding blocks confirm until `acknowledgeFindings` is true. That is the same rule as `contextbridge transfer confirm --confirm --acknowledge-findings`.
 
@@ -55,3 +63,7 @@ A scan response includes the matched text so the person can review it. The serve
 `POST /api/v1/recovery` and `contextbridge recover` walk the `operations` table. They finish receipts and the manifest when the exchange file already matches the stored hash. They do not create a packet file that was never linked. A missing file stays `interrupted`. A bad hash stays `hash_mismatch` and the file is not replaced. A second call does not insert the same receipt again.
 
 `evaluateLoopbackRequest` in `http-policy.ts` is the earlier pure check. The listener is stricter about a foreign `Origin` and looser about a missing `Origin` when the bearer token matches, so curl can call the API.
+
+## MCP
+
+`POST /mcp` is documented in `docs/mcp.md`. It does not accept the dashboard token. `GET /mcp` and `DELETE /mcp` return 405. The new `/api/v1` routes above still use the dashboard token.

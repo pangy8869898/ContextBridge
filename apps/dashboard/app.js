@@ -67,6 +67,53 @@ document.querySelector('#history-project').addEventListener('change', () => {
   void loadHistory();
 });
 
+document.querySelector('#clipboard-preview').addEventListener('click', () => {
+  void previewClipboard();
+});
+
+document
+  .querySelector('#clipboard-form select[name="projectId"]')
+  .addEventListener('change', () => {
+    void refreshClipboard();
+  });
+
+document.querySelector('#clipboard-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const data = new FormData(event.target);
+  const text = String(data.get('text') ?? '');
+  const sourceRef = String(data.get('sourceRef') || '').trim() || 'clipboard';
+  const title = String(data.get('title') || '').trim() || 'Clipboard import';
+  await api('/api/v1/packets', {
+    method: 'POST',
+    body: JSON.stringify({
+      projectId: data.get('projectId'),
+      sourceClient: data.get('sourceClient'),
+      sourceRef,
+      title,
+      messages: [{ role: 'user', text }],
+    }),
+  });
+  await refreshClipboard();
+  say('Packet stored. Approve a destination before any client can read it.');
+});
+
+document.querySelector('#share-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const data = new FormData(event.target);
+  await api('/api/v1/client-reads', {
+    method: 'POST',
+    body: JSON.stringify({
+      packetId: data.get('packetId'),
+      destinationClientId: data.get('destinationClientId'),
+      confirm: true,
+      acknowledgeFindings: data.get('acknowledgeFindings') === 'on',
+      acknowledgeChild: data.get('acknowledgeChild') === 'on',
+    }),
+  });
+  say('Approved for that client. This does not start the destination or submit a message.');
+  await refreshClipboard();
+});
+
 show('overview');
 void boot();
 
@@ -91,6 +138,7 @@ function show(view) {
   if (view === 'context') void refreshPackets();
   if (view === 'transfers') void refreshPackets();
   if (view === 'history') void loadHistory();
+  if (view === 'clipboard') void refreshClipboard();
 }
 
 async function loadOverview() {
@@ -343,19 +391,127 @@ function clientLine(client) {
 }
 
 function fillClients() {
-  const source = document.querySelector('select[name="sourceClient"]');
-  const destination = document.querySelector('select[name="destinationClientId"]');
+  for (const source of document.querySelectorAll('select[name="sourceClient"]')) {
+    for (const client of state.clients) {
+      const option = document.createElement('option');
+      option.value = client.id;
+      option.textContent = client.id;
+      source.append(option);
+    }
+  }
+  const fileDestination = document.querySelector(
+    '#transfer-form select[name="destinationClientId"]',
+  );
+  const shareDestination = document.querySelector('#share-form select[name="destinationClientId"]');
   for (const client of state.clients) {
-    const option = document.createElement('option');
-    option.value = client.id;
-    option.textContent = client.id;
-    source.append(option);
+    const shared = document.createElement('option');
+    shared.value = client.id;
+    shared.textContent = client.id;
+    shareDestination.append(shared);
     if (client.read_packet_file) {
       const dest = document.createElement('option');
       dest.value = client.id;
       dest.textContent = client.id;
-      destination.append(dest);
+      fileDestination.append(dest);
     }
+  }
+}
+
+async function previewClipboard() {
+  const text = document.querySelector('#clipboard-form textarea').value;
+  const preview = document.querySelector('#clipboard-preview-body');
+  preview.hidden = false;
+  preview.replaceChildren();
+  preview.append(element('h3', 'Exact text'));
+  preview.append(element('pre', text));
+  const scan = await api('/api/v1/privacy/preview', {
+    method: 'POST',
+    body: JSON.stringify({ text }),
+  });
+  preview.append(element('h3', 'Privacy findings'));
+  preview.append(
+    element(
+      'pre',
+      scan.findings.length === 0
+        ? scan.limitation
+        : scan.findings
+            .map((finding) => `${finding.category} at ${finding.start}: ${finding.match}`)
+            .join('\n') + `\n${scan.limitation}`,
+    ),
+  );
+}
+
+async function refreshClipboard() {
+  const projectId = document.querySelector('#clipboard-form select[name="projectId"]').value;
+  const packetSelect = document.querySelector('#share-form select[name="packetId"]');
+  packetSelect.replaceChildren();
+  const drafts = document.querySelector('#draft-list');
+  drafts.replaceChildren();
+  if (!projectId) return;
+  const history = await api(`/api/v1/projects/${encodeURIComponent(projectId)}/history`);
+  for (const packet of history.packets) {
+    const option = document.createElement('option');
+    option.value = packet.id;
+    option.textContent = `${packet.body.source_client} ${packet.id.slice(0, 8)}`;
+    packetSelect.append(option);
+  }
+  const rows = await api(`/api/v1/projects/${encodeURIComponent(projectId)}/reply-drafts`);
+  if (rows.length === 0) {
+    drafts.append(element('p', 'No reply drafts.'));
+    return;
+  }
+  for (const draft of rows) {
+    const block = document.createElement('article');
+    const scan = await api('/api/v1/privacy/preview', {
+      method: 'POST',
+      body: JSON.stringify({ text: draft.text }),
+    });
+    block.append(
+      element('h3', `${draft.status} ${draft.id}`),
+      element('p', `Parent ${draft.parentPacketId}. Source ${draft.sourceClientId}.`),
+      element('pre', draft.text),
+      element(
+        'pre',
+        scan.findings.length === 0
+          ? scan.limitation
+          : scan.findings
+              .map((finding) => `${finding.category} at ${finding.start}: ${finding.match}`)
+              .join('\n'),
+      ),
+    );
+    if (draft.status === 'draft') {
+      const ack = document.createElement('input');
+      ack.type = 'checkbox';
+      const label = document.createElement('label');
+      label.append(ack, document.createTextNode(' I reviewed these findings.'));
+      const approve = document.createElement('button');
+      approve.type = 'button';
+      approve.textContent = 'Approve draft';
+      approve.addEventListener('click', async () => {
+        try {
+          await api(`/api/v1/reply-drafts/${encodeURIComponent(draft.id)}/approve`, {
+            method: 'POST',
+            body: JSON.stringify({ acknowledgeFindings: ack.checked }),
+          });
+          say('Draft stored as a child packet. Copy it back yourself. Nothing was submitted.');
+          await refreshClipboard();
+        } catch (error) {
+          say(error.message);
+        }
+      });
+      block.append(label, approve);
+    }
+    if (draft.status === 'approved') {
+      const copy = document.createElement('button');
+      copy.type = 'button';
+      copy.textContent = 'Copy approved reply';
+      copy.addEventListener('click', async () => {
+        await navigator.clipboard.writeText(draft.text);
+        say('Copied. Paste it into the original application yourself.');
+      });
+      block.append(copy);
+    }
+    drafts.append(block);
   }
 }
 

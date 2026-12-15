@@ -20,6 +20,8 @@ export {
 export { migrate, migrationVersion, openDatabase, withTransaction } from './db.js';
 export { ContextStore, defaultStorageRoot } from './store.js';
 export type {
+  McpPrincipal,
+  ReplyDraft,
   CreatePacketInput,
   ExportResult,
   History,

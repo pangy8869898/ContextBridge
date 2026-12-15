@@ -1,4 +1,4 @@
-export const CLIENT_IDS = ['chatgpt', 'claude-code', 'codex', 'grok'] as const;
+export const CLIENT_IDS = ['chatgpt', 'claude-code', 'codex', 'cursor', 'grok'] as const;
 
 export type ClientId = (typeof CLIENT_IDS)[number];
 
@@ -42,6 +42,15 @@ export const CLIENTS: readonly ClientRecord[] = [
   },
   {
     id: 'codex',
+    kind: 'coding-agent',
+    capture_page: false,
+    insert_composer: false,
+    read_packet_file: true,
+    write_reply_file: true,
+    adapter_shipped: false,
+  },
+  {
+    id: 'cursor',
     kind: 'coding-agent',
     capture_page: false,
     insert_composer: false,

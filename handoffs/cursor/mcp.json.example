@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "contextbridge": {
+      "url": "http://127.0.0.1:47321/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:CONTEXTBRIDGE_CURSOR_TOKEN}"
+      }
+    }
+  }
+}

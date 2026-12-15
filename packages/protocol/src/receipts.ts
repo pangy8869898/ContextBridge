@@ -35,6 +35,7 @@ export const RECEIPT_CHECKS = [
   'destination_override',
   'reply_parent_linked',
   'user_marked_submitted',
+  'client_read_approved',
   'transfer_failed',
 ] as const;
 
@@ -115,6 +116,10 @@ export const RECEIPT_MEANINGS: Record<ReceiptCheck, ReceiptMeaning> = {
   user_marked_submitted: {
     pass: 'The person said they submitted in the destination application.',
     not: 'This does not mean ContextBridge observed the submit, a model acceptance, or task completion.',
+  },
+  client_read_approved: {
+    pass: 'The person approved this client to read this packet.',
+    not: 'This does not mean the client has retrieved the packet, a file was written, or any message was submitted.',
   },
   transfer_failed: {
     pass: 'This check is not recorded as a pass.',

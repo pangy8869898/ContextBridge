@@ -7,6 +7,7 @@ import { RECEIPT_MEANINGS, type ClientId, type ReceiptCheck } from '@contextbrid
 
 import { ContextBridgeError } from './errors.js';
 import { PathGuardError, readNamedFile } from './paths.js';
+import { runMcpStdio } from './mcp-stdio.js';
 import { startServer } from './server.js';
 import { ContextStore, defaultStorageRoot, type NewMessageInput } from './store.js';
 
@@ -34,6 +35,27 @@ interface Parsed {
 export function main(argv: string[], io: Io = defaultIo()): number {
   try {
     const parsed = parse(argv);
+    if (parsed.command[0] === 'mcp-stdio' && parsed.command.length === 1) {
+      const url = process.env.CONTEXTBRIDGE_MCP_URL ?? 'http://127.0.0.1:47321/mcp';
+      const token = process.env.CONTEXTBRIDGE_MCP_TOKEN ?? '';
+      if (token.length < 32) {
+        io.stderr(
+          'CONTEXTBRIDGE_MCP_TOKEN is required. Use the MCP client token, not config/auth-token.',
+        );
+        return 1;
+      }
+      void runMcpStdio({
+        url,
+        token,
+        stdin: process.stdin,
+        stdout: process.stdout,
+        stderr: process.stderr,
+      }).catch((error: unknown) => {
+        io.stderr(error instanceof Error ? error.message : 'MCP stdio adapter failed.');
+        process.exitCode = 1;
+      });
+      return 0;
+    }
     const store = ContextStore.open(parsed.storage);
     if (parsed.command[0] === 'serve' && parsed.command.length === 1) {
       const portText = optional(parsed, 'port');
@@ -213,6 +235,32 @@ function execute(store: ContextStore, parsed: Parsed, io: Io): void {
     emit(store.reconcile());
     return;
   }
+  if (group === 'mcp-client' && action === 'create') {
+    const projectIds = parsed.flags.get('project') ?? [];
+    const created = store.createMcpCredential({
+      clientId: required(parsed, 'client'),
+      label: required(parsed, 'label'),
+      projectIds,
+    });
+    emit(created);
+    if (!parsed.json) {
+      io.stdout('Save this token now. The database stores only its SHA-256.');
+      io.stdout(
+        'Do not commit it. An environment variable such as CONTEXTBRIDGE_CURSOR_TOKEN can hold it.',
+      );
+    }
+    return;
+  }
+  if (group === 'mcp-client' && action === 'list') {
+    emit(store.listMcpCredentials());
+    return;
+  }
+  if (group === 'mcp-client' && action === 'revoke') {
+    const id = rest[0] ?? parsed.positionals[0];
+    if (!id) throw usage('mcp-client revoke ID');
+    emit(store.revokeMcpCredential(id));
+    return;
+  }
   if (group === 'pair-extension') {
     const id = action && !action.startsWith('--') ? action : (rest[0] ?? parsed.positionals[0]);
     if (!id) throw usage('pair-extension EXTENSION_ID');
@@ -279,6 +327,10 @@ contextbridge reply import --file PATH
 contextbridge history --project ID
 contextbridge recover
 contextbridge pair-extension EXTENSION_ID
+contextbridge mcp-client create --client ID --label TEXT --project ID [--project ID]
+contextbridge mcp-client list
+contextbridge mcp-client revoke ID
+contextbridge mcp-stdio
 contextbridge serve [--port PORT]
 
 A verified file does not mean a coding agent has read it.

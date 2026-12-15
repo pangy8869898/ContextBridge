@@ -1,5 +1,7 @@
 node_modules/
 **/.contextbridge/
+.cursor/mcp.json
+**/.cursor/mcp.json
 .pnpm-store/
 dist/
 .tmp/
