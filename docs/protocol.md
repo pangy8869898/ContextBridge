@@ -22,7 +22,7 @@ The hashed body contains only:
 
 Messages have `id`, `role` (`user`, `assistant`, or `unknown`), `text`, `ordinal`, `source_message_id`, and `captured_at`. Ordinals are unique and ascending. `selection.message_ids` is that id list in the same order. The same rule applies to artifacts.
 
-`source_client` is `chatgpt`, `claude-code`, `codex`, or `grok`. `source_ref` is a URL or a label the person supplied. The Core does not search the disk for it.
+`source_client` is `chatgpt`, `claude-code`, `codex`, `cursor`, or `grok`. `source_ref` is a URL or a label the person supplied. The Core does not search the disk for it.
 
 A parent id is either null or the id of an existing packet in the same project. Two children of one parent are two revision rows. Neither write changes the parent body.
 
@@ -57,7 +57,7 @@ Limits: an envelope over 8 MiB is rejected. An attachment over 32 MiB is rejecte
 
 ## Clients
 
-Shipped as data in `packages/protocol/src/clients.ts`. Flags describe a future adapter. They do not authorize the Core to capture a page or start an application. In this slice, `chatgpt`, `claude-code`, and `codex` can receive a file the person carries. `grok` cannot.
+Shipped as data in `packages/protocol/src/clients.ts`. Flags describe a future adapter. They do not authorize the Core to capture a page or start an application. `chatgpt`, `claude-code`, `codex`, and `cursor` can receive a file the person carries. `grok` cannot. Cursor can also read a packet the person approved for an MCP credential. That path is `docs/mcp.md`.
 
 ## Selection scopes
 

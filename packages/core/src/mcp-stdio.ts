@@ -1,0 +1,95 @@
+import http from 'node:http';
+import readline from 'node:readline';
+
+/**
+ * Stdio proxy for clients that cannot open Streamable HTTP themselves.
+ * It does not open the database. The Core process on loopback remains the
+ * only place that reads or writes packets.
+ */
+export async function forwardMcpLine(input: {
+  url: string;
+  token: string;
+  line: string;
+}): Promise<string | undefined> {
+  const line = input.line.trim();
+  if (line.length === 0) return undefined;
+  const endpoint = new URL(input.url);
+  if (
+    endpoint.protocol !== 'http:' ||
+    (endpoint.hostname !== '127.0.0.1' && endpoint.hostname !== 'localhost')
+  ) {
+    throw new Error('The MCP stdio adapter only forwards to http://127.0.0.1 or http://localhost.');
+  }
+  const headers: Record<string, string> = {
+    'content-type': 'application/json',
+    accept: 'application/json, text/event-stream',
+    authorization: `Bearer ${input.token}`,
+  };
+  try {
+    const message = JSON.parse(line) as { method?: unknown; params?: unknown };
+    if (typeof message.method === 'string') headers['mcp-method'] = message.method;
+    const params =
+      typeof message.params === 'object' && message.params !== null
+        ? (message.params as Record<string, unknown>)
+        : undefined;
+    const meta =
+      params && typeof params._meta === 'object' && params._meta !== null
+        ? (params._meta as Record<string, unknown>)
+        : undefined;
+    const version = meta?.['io.modelcontextprotocol/protocolVersion'] ?? params?.protocolVersion;
+    if (typeof version === 'string') headers['mcp-protocol-version'] = version;
+    if (message.method === 'tools/call' && params && typeof params.name === 'string') {
+      headers['mcp-name'] = params.name;
+    }
+  } catch {
+    // The Core returns the parse error. Forward the bytes unchanged.
+  }
+  const response = await post(endpoint, headers, line);
+  if (response.status === 202 || response.body.length === 0) return undefined;
+  return response.body;
+}
+
+export async function runMcpStdio(input: {
+  url: string;
+  token: string;
+  stdin: NodeJS.ReadableStream;
+  stdout: NodeJS.WritableStream;
+  stderr: NodeJS.WritableStream;
+}): Promise<void> {
+  const lines = readline.createInterface({ input: input.stdin, crlfDelay: Infinity });
+  for await (const line of lines) {
+    try {
+      const reply = await forwardMcpLine({ url: input.url, token: input.token, line });
+      if (reply !== undefined) input.stdout.write(`${reply}\n`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'MCP stdio adapter failed.';
+      input.stderr.write(`${message}\n`);
+    }
+  }
+}
+
+function post(
+  endpoint: URL,
+  headers: Record<string, string>,
+  body: string,
+): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      endpoint,
+      { method: 'POST', headers: { ...headers, 'content-length': Buffer.byteLength(body) } },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () =>
+          resolve({
+            status: res.statusCode ?? 0,
+            body: Buffer.concat(chunks).toString('utf8'),
+          }),
+        );
+      },
+    );
+    req.on('error', reject);
+    req.write(body);
+    req.end();
+  });
+}

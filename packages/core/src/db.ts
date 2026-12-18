@@ -219,6 +219,45 @@ CREATE UNIQUE INDEX idx_operations_transfer_kind ON operations(transfer_id, kind
 CREATE INDEX idx_operations_state ON operations(state, updated_at);
 `;
 
+/**
+ * MCP credentials are not the dashboard token. A credential names one client
+ * and the projects that client may see. Reply drafts stay unapproved until
+ * the person reviews them.
+ */
+const MIGRATION_3 = `
+CREATE TABLE mcp_credentials (
+  id TEXT PRIMARY KEY,
+  client_id TEXT NOT NULL REFERENCES clients(id),
+  label TEXT NOT NULL,
+  token_sha256 TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL,
+  revoked_at TEXT
+);
+
+CREATE TABLE mcp_credential_projects (
+  credential_id TEXT NOT NULL REFERENCES mcp_credentials(id),
+  project_id TEXT NOT NULL REFERENCES projects(id),
+  PRIMARY KEY (credential_id, project_id)
+);
+
+CREATE TABLE reply_drafts (
+  id TEXT PRIMARY KEY,
+  parent_packet_id TEXT NOT NULL REFERENCES packets(id),
+  project_id TEXT NOT NULL REFERENCES projects(id),
+  source_client_id TEXT NOT NULL REFERENCES clients(id),
+  credential_id TEXT NOT NULL REFERENCES mcp_credentials(id),
+  body TEXT NOT NULL,
+  status TEXT NOT NULL,
+  packet_id TEXT REFERENCES packets(id),
+  created_at TEXT NOT NULL,
+  reviewed_at TEXT,
+  CHECK (status IN ('draft', 'approved', 'rejected'))
+);
+
+CREATE INDEX idx_reply_drafts_project ON reply_drafts(project_id, created_at);
+CREATE INDEX idx_mcp_credentials_client ON mcp_credentials(client_id, created_at);
+`;
+
 export function migrate(db: DatabaseSync): void {
   const tables = many(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all());
   const names = new Set(tables.map((row) => text(row, 'name')));
@@ -246,6 +285,15 @@ export function migrate(db: DatabaseSync): void {
       db.exec(MIGRATION_2);
       db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(
         2,
+        new Date().toISOString(),
+      );
+    });
+  }
+  if (migrationVersion(db) < 3) {
+    withTransaction(db, () => {
+      db.exec(MIGRATION_3);
+      db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(
+        3,
         new Date().toISOString(),
       );
     });

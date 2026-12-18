@@ -3,10 +3,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { SCANNER_LIMITATION, scanForSecrets } from '@contextbridge/privacy';
 import { CLIENTS, MAX_PACKET_BYTES, type ClientId } from '@contextbridge/protocol';
 
 import { ContextBridgeError } from './errors.js';
 import { LOOPBACK_HOST } from './http-policy.js';
+import { dispatchMcp } from './mcp.js';
 import { PathGuardError } from './paths.js';
 import { ensureAuthToken, tokenEquals } from './token.js';
 import { ContextStore, type NewMessageInput } from './store.js';
@@ -123,6 +125,10 @@ async function handle(
         error: { code: 'PAYLOAD_TOO_LARGE', message: `Body limit is ${MAX_HTTP_BODY} bytes.` },
       });
       req.resume();
+      return;
+    }
+    if (pathname === '/mcp') {
+      status = await serveMcp(store, token, req, res, port, origin);
       return;
     }
     if (method === 'GET' && STATIC_FILES.has(pathname)) {
@@ -315,6 +321,78 @@ async function route(
   }
   if (method === 'POST' && pathname === '/api/v1/recovery') {
     sendJson(res, 200, store.reconcile());
+    return 200;
+  }
+  if (method === 'POST' && pathname === '/api/v1/privacy/preview') {
+    const body = await readJson(req);
+    const text = requiredString(body, 'text');
+    if (Buffer.byteLength(text, 'utf8') > MAX_PACKET_BYTES) {
+      throw new ContextBridgeError(
+        'PAYLOAD_TOO_LARGE',
+        'The preview exceeds the packet byte limit.',
+      );
+    }
+    sendJson(res, 200, { findings: scanForSecrets(text), limitation: SCANNER_LIMITATION });
+    return 200;
+  }
+  if (method === 'POST' && pathname === '/api/v1/client-reads') {
+    const body = await readJson(req);
+    sendJson(
+      res,
+      201,
+      store.approveClientRead({
+        packetId: requiredString(body, 'packetId'),
+        destinationClientId: requiredString(body, 'destinationClientId'),
+        confirm: body.confirm === true,
+        acknowledgeFindings: body.acknowledgeFindings === true,
+        acknowledgeChild: body.acknowledgeChild === true,
+      }),
+    );
+    return 201;
+  }
+  if (method === 'GET' && pathname === '/api/v1/mcp-clients') {
+    sendJson(res, 200, store.listMcpCredentials());
+    return 200;
+  }
+  if (method === 'POST' && pathname === '/api/v1/mcp-clients') {
+    const body = await readJson(req);
+    const projectIds = readProjectIds(body);
+    sendJson(
+      res,
+      201,
+      store.createMcpCredential({
+        clientId: requiredString(body, 'clientId'),
+        label: requiredString(body, 'label'),
+        projectIds,
+      }),
+    );
+    return 201;
+  }
+  const revokeCredential = match(pathname, /^\/api\/v1\/mcp-clients\/([^/]+)\/revoke$/);
+  if (revokeCredential && method === 'POST') {
+    sendJson(res, 200, store.revokeMcpCredential(decodeURIComponent(revokeCredential[1] ?? '')));
+    return 200;
+  }
+  const drafts = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/reply-drafts$/);
+  if (drafts && method === 'GET') {
+    sendJson(res, 200, store.listReplyDrafts(decodeURIComponent(drafts[1] ?? '')));
+    return 200;
+  }
+  const approveDraft = match(pathname, /^\/api\/v1\/reply-drafts\/([^/]+)\/approve$/);
+  if (approveDraft && method === 'POST') {
+    const body = await readJson(req);
+    sendJson(
+      res,
+      200,
+      store.approveReplyDraft(decodeURIComponent(approveDraft[1] ?? ''), {
+        acknowledgeFindings: body.acknowledgeFindings === true,
+      }),
+    );
+    return 200;
+  }
+  const rejectDraft = match(pathname, /^\/api\/v1\/reply-drafts\/([^/]+)\/reject$/);
+  if (rejectDraft && method === 'POST') {
+    sendJson(res, 200, store.rejectReplyDraft(decodeURIComponent(rejectDraft[1] ?? '')));
     return 200;
   }
   sendJson(res, 404, { error: { code: 'NOT_FOUND', message: 'No such API route.' } });
@@ -548,10 +626,93 @@ function scrub(message: string, token: string): string {
   return message.split(token).join('[redacted]').slice(0, 500);
 }
 
+function readProjectIds(body: Record<string, unknown>): string[] {
+  if (!Array.isArray(body.projectIds) || body.projectIds.length === 0) {
+    throw new ContextBridgeError('PROJECT_REQUIRED', 'projectIds must list at least one project.');
+  }
+  return body.projectIds.map((item) => {
+    if (typeof item !== 'string' || item.length === 0) {
+      throw new ContextBridgeError('SCHEMA_INVALID', 'Each project id must be a string.');
+    }
+    return item;
+  });
+}
+
+async function serveMcp(
+  store: ContextStore,
+  dashboardToken: string,
+  req: IncomingMessage,
+  res: ServerResponse,
+  port: number,
+  origin: string | undefined,
+): Promise<number> {
+  const method = req.method ?? 'GET';
+  if (method === 'GET' || method === 'DELETE') {
+    res.writeHead(405, { allow: 'POST', 'cache-control': 'no-store' });
+    res.end();
+    return 405;
+  }
+  if (method !== 'POST') {
+    sendJson(res, 405, { error: { code: 'METHOD', message: 'MCP accepts POST.' } });
+    return 405;
+  }
+  const loopbackOrigin =
+    origin === `http://127.0.0.1:${port}` || origin === `http://localhost:${port}`;
+  if (origin !== undefined && !loopbackOrigin) {
+    sendJson(res, 403, { error: { code: 'ORIGIN', message: 'Origin is not allowed.' } });
+    return 403;
+  }
+  const bearer = bearerToken(req);
+  if (!bearer || tokenEquals(bearer, dashboardToken)) {
+    sendJson(res, 401, {
+      error: { code: 'UNAUTHORIZED', message: 'An MCP client credential is required.' },
+    });
+    return 401;
+  }
+  const principal = store.authenticateMcp(bearer);
+  if (!principal) {
+    sendJson(res, 401, {
+      error: { code: 'UNAUTHORIZED', message: 'An MCP client credential is required.' },
+    });
+    return 401;
+  }
+  const raw = (await readBody(req)).toString('utf8');
+  const accept = header(req, 'accept');
+  const protocolVersion = header(req, 'mcp-protocol-version');
+  const mcpMethod = header(req, 'mcp-method');
+  const mcpName = header(req, 'mcp-name');
+  const result = dispatchMcp({
+    store,
+    principal,
+    rawBody: raw,
+    headers: {
+      ...(accept === undefined ? {} : { accept }),
+      ...(protocolVersion === undefined ? {} : { protocolVersion }),
+      ...(mcpMethod === undefined ? {} : { method: mcpMethod }),
+      ...(mcpName === undefined ? {} : { name: mcpName }),
+    },
+  });
+  if (result.body === undefined) {
+    res.writeHead(result.status, { 'cache-control': 'no-store' });
+    res.end();
+    return result.status;
+  }
+  sendJson(res, result.status, result.body);
+  return result.status;
+}
+
 function statusFor(code: string): number {
   if (code === 'PAYLOAD_TOO_LARGE' || code === 'PACKET_TOO_LARGE') return 413;
-  if (code === 'PROJECT_MISSING' || code === 'PACKET_MISSING' || code === 'TRANSFER_MISSING')
+  if (
+    code === 'PROJECT_MISSING' ||
+    code === 'PACKET_MISSING' ||
+    code === 'TRANSFER_MISSING' ||
+    code === 'CREDENTIAL_MISSING' ||
+    code === 'DRAFT_MISSING'
+  ) {
     return 404;
+  }
+  if (code === 'NOT_APPROVED' || code === 'PROJECT_SCOPE') return 403;
   if (
     code === 'PRIVACY_REVIEW_REQUIRED' ||
     code === 'STALE_PACKET' ||

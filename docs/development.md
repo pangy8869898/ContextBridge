@@ -13,6 +13,8 @@ pnpm run typecheck
 
 `pnpm build` and `pnpm run typecheck` both run `tsc -b`. The build emits `dist/`. Tests import TypeScript source through Vitest and do not need a prior build, except the smoke command below, which runs the compiled CLI.
 
+`@modelcontextprotocol/client` is a devDependency of `@contextbridge/core` so `packages/core/test/mcp.test.ts` can open a real MCP session. The server implements Streamable HTTP with Node’s `http` module and does not import that package.
+
 ```bash
 node packages/core/dist/cli.js --help
 ```

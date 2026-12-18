@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { lstatSync, unlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
@@ -13,6 +13,7 @@ import {
 import {
   CLIENTS,
   MAX_ATTACHMENT_BYTES,
+  MAX_PACKET_BYTES,
   PACKET_MEDIA_TYPE,
   RECEIPT_MEANINGS,
   canonicalize,
@@ -132,6 +133,29 @@ export interface TransferRecord {
   exchangePath: string | null;
   createdAt: string;
   confirmedAt: string | null;
+}
+
+/** An MCP client identity. The bearer token is not stored on this object. */
+export interface McpPrincipal {
+  id: string;
+  clientId: ClientId;
+  label: string;
+  projectIds: string[];
+  createdAt: string;
+  revokedAt: string | null;
+}
+
+export interface ReplyDraft {
+  id: string;
+  parentPacketId: string;
+  projectId: string;
+  sourceClientId: ClientId;
+  credentialId: string;
+  text: string;
+  status: 'draft' | 'approved' | 'rejected';
+  packetId: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
 }
 
 export type OperationState =
@@ -938,6 +962,313 @@ export class ContextStore {
     );
   }
 
+  /**
+   * Approve one client to read one packet. This does not write an exchange
+   * file and does not start the destination. A confirmed or verified file
+   * export to the same client already counts as this approval.
+   */
+  approveClientRead(input: {
+    packetId: string;
+    destinationClientId: string;
+    confirm: boolean;
+    acknowledgeFindings?: boolean;
+    acknowledgeChild?: boolean;
+  }): TransferRecord {
+    if (input.confirm !== true) {
+      throw new ContextBridgeError(
+        'CONFIRMATION_REQUIRED',
+        'Pass confirm: true to approve this client to read the packet.',
+      );
+    }
+    if (!clientById(input.destinationClientId)) {
+      throw new ContextBridgeError('CLIENT_UNKNOWN', 'Unknown destination client.');
+    }
+    const packet = this.getPacket(input.packetId);
+    const existing = this.findReadGrant(packet.id, input.destinationClientId);
+    if (existing) return existing;
+    const findings = this.findingsFor(packet);
+    if (findings.length > 0 && input.acknowledgeFindings !== true) {
+      throw new ContextBridgeError(
+        'PRIVACY_REVIEW_REQUIRED',
+        `Scanner findings require explicit acknowledgement (${countCategories(findings)}). Review them, redact to a child packet, or pass acknowledgeFindings. ${SCANNER_LIMITATION}`,
+      );
+    }
+    const children = this.childCount(packet.id);
+    if (children > 0 && input.acknowledgeChild !== true) {
+      throw new ContextBridgeError(
+        'STALE_PACKET',
+        `This packet already has ${children} child packet(s). Pass acknowledgeChild to approve this packet anyway.`,
+      );
+    }
+    const id = randomUUID();
+    const createdAt = nowIso();
+    withTransaction(this.database, () => {
+      const again = this.findReadGrant(packet.id, input.destinationClientId);
+      if (again) return;
+      this.database
+        .prepare(
+          `INSERT INTO transfers (
+            id, packet_id, destination_client_id, destination_session_id, destination_root,
+            state, kind, exchange_path, created_at, confirmed_at
+          ) VALUES (?, ?, ?, NULL, NULL, 'confirmed', 'export', NULL, ?, ?)`,
+        )
+        .run(id, packet.id, input.destinationClientId, createdAt, createdAt);
+      this.addReceipt(
+        id,
+        'privacy_reviewed',
+        'pass',
+        `findings=${findings.length}. ${RECEIPT_MEANINGS.privacy_reviewed.not}`,
+      );
+      if (findings.length > 0) {
+        this.addReceipt(
+          id,
+          'user_kept_secret',
+          'pass',
+          `categories=${countCategories(findings)}. ${RECEIPT_MEANINGS.user_kept_secret.not}`,
+        );
+      }
+      if (children > 0) {
+        this.addReceipt(
+          id,
+          'stale_warning_shown',
+          'pass',
+          `children=${children}. ${RECEIPT_MEANINGS.stale_warning_shown.not}`,
+        );
+      }
+      this.addReceipt(
+        id,
+        'client_read_approved',
+        'pass',
+        `${RECEIPT_MEANINGS.client_read_approved.pass} ${RECEIPT_MEANINGS.client_read_approved.not}`,
+      );
+    });
+    return this.findReadGrant(packet.id, input.destinationClientId) ?? this.getTransfer(id);
+  }
+
+  createMcpCredential(input: { clientId: string; label: string; projectIds: readonly string[] }): {
+    credential: McpPrincipal;
+    token: string;
+  } {
+    const client = clientById(input.clientId);
+    if (!client) throw new ContextBridgeError('CLIENT_UNKNOWN', 'Unknown MCP client.');
+    const label = input.label.trim();
+    if (label.length === 0 || label.length > 200) {
+      throw new ContextBridgeError(
+        'CREDENTIAL_LABEL',
+        'Credential label must be 1 to 200 characters.',
+      );
+    }
+    const projectIds = [...new Set(input.projectIds)];
+    if (projectIds.length === 0) {
+      throw new ContextBridgeError(
+        'PROJECT_REQUIRED',
+        'An MCP credential needs at least one project.',
+      );
+    }
+    for (const projectId of projectIds) this.getProject(projectId);
+    const token = randomBytes(32).toString('hex');
+    const credential: McpPrincipal = {
+      id: randomUUID(),
+      clientId: client.id,
+      label,
+      projectIds: [...projectIds].sort(),
+      createdAt: nowIso(),
+      revokedAt: null,
+    };
+    withTransaction(this.database, () => {
+      this.database
+        .prepare(
+          `INSERT INTO mcp_credentials (id, client_id, label, token_sha256, created_at, revoked_at)
+           VALUES (?, ?, ?, ?, ?, NULL)`,
+        )
+        .run(
+          credential.id,
+          credential.clientId,
+          credential.label,
+          digest(token),
+          credential.createdAt,
+        );
+      const link = this.database.prepare(
+        'INSERT INTO mcp_credential_projects (credential_id, project_id) VALUES (?, ?)',
+      );
+      for (const projectId of credential.projectIds) link.run(credential.id, projectId);
+    });
+    return { credential, token };
+  }
+
+  listMcpCredentials(): McpPrincipal[] {
+    return many(
+      this.database.prepare('SELECT * FROM mcp_credentials ORDER BY created_at, id').all(),
+    ).map((row) => this.principalFrom(row));
+  }
+
+  revokeMcpCredential(id: string): McpPrincipal {
+    const current = this.mcpCredential(id);
+    if (current.revokedAt) return current;
+    const revokedAt = nowIso();
+    this.database
+      .prepare('UPDATE mcp_credentials SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL')
+      .run(revokedAt, id);
+    return this.mcpCredential(id);
+  }
+
+  /** SHA-256 lookup. The dashboard token is not a row here, so it does not authenticate. */
+  authenticateMcp(token: string): McpPrincipal | undefined {
+    if (token.length < 32) return undefined;
+    const row = one(
+      this.database
+        .prepare('SELECT * FROM mcp_credentials WHERE token_sha256 = ? AND revoked_at IS NULL')
+        .get(digest(token)),
+    );
+    if (!row) return undefined;
+    return this.principalFrom(row);
+  }
+
+  listProjectsForClient(principal: McpPrincipal): Project[] {
+    return this.listProjects().filter((project) => principal.projectIds.includes(project.id));
+  }
+
+  listApprovedPackets(principal: McpPrincipal, projectId?: string): StoredPacket[] {
+    const projects = this.scopedProjectIds(principal, projectId);
+    if (projects.length === 0) return [];
+    return this.packetsGrantedTo(principal.clientId, projects);
+  }
+
+  inboxForClient(principal: McpPrincipal, projectId?: string): StoredPacket[] {
+    const granted = this.listApprovedPackets(principal, projectId);
+    if (granted.length === 0) return [];
+    const answered = new Set(
+      many(
+        this.database
+          .prepare(
+            'SELECT parent_packet_id FROM reply_drafts WHERE credential_id = ? ORDER BY created_at, id',
+          )
+          .all(principal.id),
+      ).map((row) => text(row, 'parent_packet_id')),
+    );
+    return granted.filter((packet) => !answered.has(packet.id));
+  }
+
+  packetForClient(principal: McpPrincipal, packetId: string): StoredPacket {
+    const packet = this.getPacket(packetId);
+    if (!principal.projectIds.includes(packet.projectId)) {
+      throw new ContextBridgeError(
+        'PROJECT_SCOPE',
+        'This project is outside this client credential.',
+      );
+    }
+    if (!this.findReadGrant(packet.id, principal.clientId)) {
+      throw new ContextBridgeError('NOT_APPROVED', 'This packet is not approved for this client.');
+    }
+    return packet;
+  }
+
+  saveReplyDraft(
+    principal: McpPrincipal,
+    input: { parentPacketId: string; text: string },
+  ): ReplyDraft {
+    const parent = this.packetForClient(principal, input.parentPacketId);
+    if (input.text.trim().length === 0) {
+      throw new ContextBridgeError('PACKET_EMPTY', 'A reply draft needs text.');
+    }
+    if (Buffer.byteLength(input.text, 'utf8') > MAX_PACKET_BYTES) {
+      throw new ContextBridgeError(
+        'PACKET_TOO_LARGE',
+        'The reply draft exceeds the packet byte limit.',
+      );
+    }
+    const draft: ReplyDraft = {
+      id: randomUUID(),
+      parentPacketId: parent.id,
+      projectId: parent.projectId,
+      sourceClientId: principal.clientId,
+      credentialId: principal.id,
+      text: input.text,
+      status: 'draft',
+      packetId: null,
+      createdAt: nowIso(),
+      reviewedAt: null,
+    };
+    this.database
+      .prepare(
+        `INSERT INTO reply_drafts (
+          id, parent_packet_id, project_id, source_client_id, credential_id, body,
+          status, packet_id, created_at, reviewed_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 'draft', NULL, ?, NULL)`,
+      )
+      .run(
+        draft.id,
+        draft.parentPacketId,
+        draft.projectId,
+        draft.sourceClientId,
+        draft.credentialId,
+        draft.text,
+        draft.createdAt,
+      );
+    return draft;
+  }
+
+  listReplyDrafts(projectId: string): ReplyDraft[] {
+    this.getProject(projectId);
+    return many(
+      this.database
+        .prepare('SELECT * FROM reply_drafts WHERE project_id = ? ORDER BY created_at, id')
+        .all(projectId),
+    ).map((row) => draftFrom(row));
+  }
+
+  /**
+   * Turn a draft into an immutable child packet after the person reviews it.
+   * The child is not granted to any destination. Nothing is submitted.
+   */
+  approveReplyDraft(draftId: string, options: { acknowledgeFindings?: boolean }): StoredPacket {
+    const draft = this.replyDraft(draftId);
+    if (draft.status === 'approved' && draft.packetId) return this.getPacket(draft.packetId);
+    if (draft.status !== 'draft') {
+      throw new ContextBridgeError('INVALID_STATE', 'Only a draft can be approved.');
+    }
+    const findings = scanForSecrets(draft.text);
+    if (findings.length > 0 && options.acknowledgeFindings !== true) {
+      const counts = findingCounts(findings);
+      throw new ContextBridgeError(
+        'PRIVACY_REVIEW_REQUIRED',
+        `Scanner findings require explicit acknowledgement (${counts}). ${SCANNER_LIMITATION}`,
+      );
+    }
+    const packet = this.createPacket({
+      projectId: draft.projectId,
+      parentPacketId: draft.parentPacketId,
+      branchLabel: 'reply-draft',
+      sourceClient: draft.sourceClientId,
+      sourceRef: `reply-draft:${draft.id}`,
+      title: `Reply draft ${draft.id}`,
+      messages: [{ role: 'assistant', text: draft.text }],
+    });
+    const reviewedAt = nowIso();
+    this.database
+      .prepare(
+        `UPDATE reply_drafts SET status = 'approved', packet_id = ?, reviewed_at = ?
+         WHERE id = ? AND status = 'draft'`,
+      )
+      .run(packet.id, reviewedAt, draft.id);
+    return packet;
+  }
+
+  rejectReplyDraft(draftId: string): ReplyDraft {
+    const draft = this.replyDraft(draftId);
+    if (draft.status === 'rejected') return draft;
+    if (draft.status !== 'draft') {
+      throw new ContextBridgeError('INVALID_STATE', 'Only a draft can be rejected.');
+    }
+    const reviewedAt = nowIso();
+    this.database
+      .prepare(
+        `UPDATE reply_drafts SET status = 'rejected', reviewed_at = ? WHERE id = ? AND status = 'draft'`,
+      )
+      .run(reviewedAt, draftId);
+    return this.replyDraft(draftId);
+  }
+
   exportPacketFile(input: {
     packetId: string;
     root: string;
@@ -1195,6 +1526,82 @@ export class ContextStore {
     const row = one(this.database.prepare('SELECT * FROM transfers WHERE id = ?').get(id));
     if (!row) throw new ContextBridgeError('TRANSFER_MISSING', 'Transfer was not found.');
     return transferFrom(row);
+  }
+
+  private findReadGrant(packetId: string, clientId: string): TransferRecord | undefined {
+    const row = one(
+      this.database
+        .prepare(
+          `SELECT * FROM transfers
+           WHERE packet_id = ? AND destination_client_id = ? AND kind = 'export'
+             AND state IN ('confirmed', 'file_written')
+           ORDER BY created_at, id
+           LIMIT 1`,
+        )
+        .get(packetId, clientId),
+    );
+    return row ? transferFrom(row) : undefined;
+  }
+
+  private mcpCredential(id: string): McpPrincipal {
+    const row = one(this.database.prepare('SELECT * FROM mcp_credentials WHERE id = ?').get(id));
+    if (!row) throw new ContextBridgeError('CREDENTIAL_MISSING', 'MCP credential was not found.');
+    return this.principalFrom(row);
+  }
+
+  private principalFrom(row: SqlRow): McpPrincipal {
+    const id = text(row, 'id');
+    const client = clientById(text(row, 'client_id'));
+    if (!client) throw new ContextBridgeError('DB_ROW', 'MCP credential names an unknown client.');
+    const projectIds = many(
+      this.database
+        .prepare(
+          'SELECT project_id FROM mcp_credential_projects WHERE credential_id = ? ORDER BY project_id',
+        )
+        .all(id),
+    ).map((link) => text(link, 'project_id'));
+    return {
+      id,
+      clientId: client.id,
+      label: text(row, 'label'),
+      projectIds,
+      createdAt: text(row, 'created_at'),
+      revokedAt: textOrNull(row, 'revoked_at'),
+    };
+  }
+
+  private scopedProjectIds(principal: McpPrincipal, projectId: string | undefined): string[] {
+    if (projectId === undefined) return [...principal.projectIds];
+    if (!principal.projectIds.includes(projectId)) {
+      throw new ContextBridgeError(
+        'PROJECT_SCOPE',
+        'This project is outside this client credential.',
+      );
+    }
+    return [projectId];
+  }
+
+  private packetsGrantedTo(clientId: string, projectIds: readonly string[]): StoredPacket[] {
+    const marks = projectIds.map(() => '?').join(', ');
+    return many(
+      this.database
+        .prepare(
+          `SELECT DISTINCT packets.* FROM packets
+           JOIN transfers ON transfers.packet_id = packets.id
+           WHERE transfers.destination_client_id = ?
+             AND transfers.kind = 'export'
+             AND transfers.state IN ('confirmed', 'file_written')
+             AND packets.project_id IN (${marks})
+           ORDER BY packets.created_at, packets.id`,
+        )
+        .all(clientId, ...projectIds),
+    ).map(packetFrom);
+  }
+
+  private replyDraft(id: string): ReplyDraft {
+    const row = one(this.database.prepare('SELECT * FROM reply_drafts WHERE id = ?').get(id));
+    if (!row) throw new ContextBridgeError('DRAFT_MISSING', 'Reply draft was not found.');
+    return draftFrom(row);
   }
 
   private getReceipt(id: string): ReceiptRecord {
@@ -1829,6 +2236,37 @@ function revisionFrom(row: SqlRow): RevisionRecord {
     branchLabel: text(row, 'branch_label'),
     viaTransferId: textOrNull(row, 'via_transfer_id'),
   };
+}
+
+function draftFrom(row: SqlRow): ReplyDraft {
+  const status = text(row, 'status');
+  if (status !== 'draft' && status !== 'approved' && status !== 'rejected') {
+    throw new ContextBridgeError('DB_ROW', 'Unexpected reply draft status.');
+  }
+  const client = clientById(text(row, 'source_client_id'));
+  if (!client) throw new ContextBridgeError('DB_ROW', 'Reply draft names an unknown client.');
+  return {
+    id: text(row, 'id'),
+    parentPacketId: text(row, 'parent_packet_id'),
+    projectId: text(row, 'project_id'),
+    sourceClientId: client.id,
+    credentialId: text(row, 'credential_id'),
+    text: text(row, 'body'),
+    status,
+    packetId: textOrNull(row, 'packet_id'),
+    createdAt: text(row, 'created_at'),
+    reviewedAt: textOrNull(row, 'reviewed_at'),
+  };
+}
+
+function findingCounts(findings: readonly RedactionFinding[]): string {
+  const counts = new Map<string, number>();
+  for (const finding of findings)
+    counts.set(finding.category, (counts.get(finding.category) ?? 0) + 1);
+  return [...counts.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([category, count]) => `${category}=${count}`)
+    .join(',');
 }
 
 function countCategories(findings: readonly LocatedFinding[]): string {

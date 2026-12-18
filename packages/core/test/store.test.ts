@@ -13,9 +13,9 @@ import { tempDir } from './helpers.js';
 describe('local store', () => {
   it('migrates once, keeps packet bytes immutable, and rolls back a failed transaction', () => {
     const { store } = open();
-    expect(store.migrationVersion()).toBe(2);
+    expect(store.migrationVersion()).toBe(3);
     const again = ContextStore.open(store.storageRoot);
-    expect(again.migrationVersion()).toBe(2);
+    expect(again.migrationVersion()).toBe(3);
     again.close();
     expect(statSync(path.join(store.storageRoot, 'context.db')).mode & 0o777).toBe(0o600);
     const packet = makePacket(store);
@@ -389,11 +389,14 @@ describe('local store', () => {
     const projectId = project.id;
     store.close();
     const database = new DatabaseSync(path.join(root, 'context.db'));
-    database.exec('DELETE FROM schema_migrations WHERE version = 2');
-    database.exec('DROP TABLE operations');
+    database.exec('DELETE FROM schema_migrations WHERE version >= 2');
+    database.exec('DROP TABLE IF EXISTS reply_drafts');
+    database.exec('DROP TABLE IF EXISTS mcp_credential_projects');
+    database.exec('DROP TABLE IF EXISTS mcp_credentials');
+    database.exec('DROP TABLE IF EXISTS operations');
     database.close();
     const upgraded = ContextStore.open(root);
-    expect(upgraded.migrationVersion()).toBe(2);
+    expect(upgraded.migrationVersion()).toBe(3);
     expect(upgraded.getProject(projectId).name).toBe('Demo');
     expect(upgraded.listOperations()).toEqual([]);
     upgraded.close();
