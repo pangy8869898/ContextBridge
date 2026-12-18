@@ -50,6 +50,7 @@ final class ContextModel: ObservableObject {
   @Published var selectedSessionId: String?
   @Published var bindingLabel = ""
   @Published var bindingRef = ""
+  @Published var chatLink = ""
   @Published var captureEnabled = false
   private var activeSessionId: String?
   private var ownedCore: Process?
@@ -295,6 +296,78 @@ final class ContextModel: ObservableObject {
     }
   }
 
+  func createChatGPTChat() {
+    if chatgptLink != nil {
+      notice = "A ChatGPT chat is already linked. A second chat was not opened."
+      return
+    }
+    openExternal("codex://threads/new")
+    let name = selectedProject?.name ?? "this project"
+    notice = "ChatGPT.app was asked to open a new local chat. Name it \(name) with Cmd+Option+R, then press Cmd+Option+L and paste the link. No message was typed or sent."
+  }
+
+  func connectChatGPTLink() async {
+    guard let project = selectedProject else {
+      notice = "Select a project first."
+      return
+    }
+    if chatgptLink != nil {
+      notice = "A ChatGPT chat is already linked. A second link was not saved."
+      return
+    }
+    guard let thread = chatgptThreadId(from: chatLink) else {
+      notice = "Paste the link ChatGPT copies with Cmd+Option+L. It starts with codex://threads/ and is not an id typed by ContextBridge."
+      return
+    }
+    await perform {
+      let created = try await self.api.createBinding(
+        projectId: project.id,
+        clientId: "chatgpt",
+        label: project.name,
+        externalRef: thread
+      )
+      _ = try await self.api.confirmBinding(created.id)
+      self.chatLink = ""
+      try await self.loadProject(project.id)
+      self.notice = "Saved the pasted ChatGPT link. The chat title in the sidebar was not read."
+    }
+  }
+
+  func openChatGPTChat() {
+    guard let thread = chatgptLink?.externalRef else {
+      notice = "No ChatGPT link is saved, so no chat was opened."
+      return
+    }
+    openExternal("codex://threads/\(thread)")
+    notice = "Asked ChatGPT.app to reopen the linked chat. That does not show whether the sidebar title matches the project."
+  }
+
+  func openCursorForManualChat() {
+    NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/Cursor.app"))
+    let name = selectedProject?.name ?? "this project"
+    notice = "Cursor is open. Create a chat and name it \(name) yourself. Cursor publishes no link that creates, names, or reopens one agent chat, so nothing was bound."
+  }
+
+  private var chatgptLink: BindingRow? {
+    bindings.first { $0.clientId == "chatgpt" && ($0.externalRef?.isEmpty == false) }
+  }
+
+  private func chatgptThreadId(from raw: String) -> String? {
+    let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let url = URL(string: trimmed), url.scheme == "codex", url.host == "threads" else { return nil }
+    let thread = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    if thread.isEmpty || thread == "new" || thread.contains("/") { return nil }
+    return thread
+  }
+
+  private func openExternal(_ raw: String) {
+    guard let url = URL(string: raw) else {
+      notice = "The chat link could not be opened."
+      return
+    }
+    NSWorkspace.shared.open(url)
+  }
+
   func removeBinding(_ bindingId: String) async {
     guard let id = selectedProjectId else { return }
     await perform {
@@ -394,7 +467,7 @@ final class ContextModel: ObservableObject {
 
 struct ContentView: View {
   @EnvironmentObject private var model: ContextModel
-  @State private var section = "Memory"
+  @State private var section = "Chats"
   @State private var projectName = ""
 
   var body: some View {
@@ -433,12 +506,13 @@ struct ContentView: View {
     } detail: {
       VStack(alignment: .leading, spacing: 0) {
         Picker("Section", selection: $section) {
-          ForEach(["Memory", "Capture", "Context", "Session", "Apps", "Settings"], id: \.self, content: Text.init)
+          ForEach(["Chats", "Memory", "Capture", "Context", "Session", "Apps", "Settings"], id: \.self, content: Text.init)
         }
         .pickerStyle(.segmented)
         .padding(12)
         Group {
           switch section {
+          case "Chats": ChatsPane()
           case "Capture": CapturePane()
           case "Context": ContextPane()
           case "Session": SessionPane()
@@ -498,6 +572,63 @@ struct MemoryPane: View {
       }
     }
     .padding(.horizontal, 12)
+  }
+}
+
+struct ChatsPane: View {
+  @EnvironmentObject private var model: ContextModel
+
+  var body: some View {
+    let projectName = model.selectedProject?.name ?? "No project selected"
+    let chatgpt = model.bindings.first { $0.clientId == "chatgpt" && ($0.externalRef?.isEmpty == false) }
+    VStack(alignment: .leading, spacing: 16) {
+      Text("Project: \(projectName)").font(.title2)
+      chatBlock(
+        title: "ChatGPT",
+        status: chatgpt == nil
+          ? "No chat link. A new chat can be opened in ChatGPT.app. Its name is not set from here."
+          : "Linked to the chat whose link you pasted. The sidebar title was not read.",
+        create: { model.createChatGPTChat() },
+        open: { model.openChatGPTChat() },
+        openEnabled: chatgpt != nil
+      )
+      if let chatgpt {
+        Button("Remove ChatGPT link") { Task { await model.removeBinding(chatgpt.id) } }
+      } else {
+        TextField("Paste the ChatGPT chat link", text: $model.chatLink)
+        Button("Save pasted chat link") { Task { await model.connectChatGPTLink() } }
+          .disabled(model.chatLink.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+      }
+      chatBlock(
+        title: "Cursor",
+        status: "No supported conversation link. A connected MCP server does not create or reopen a named chat.",
+        create: { model.openCursorForManualChat() },
+        open: { model.openCursorForManualChat() },
+        openEnabled: true
+      )
+      Text("Name a ChatGPT chat with Cmd+Option+R. Copy its link with Cmd+Option+L. Cursor has no equivalent link. Nothing is sent automatically.")
+        .font(.caption)
+        .foregroundStyle(.secondary)
+    }
+    .padding(16)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+
+  private func chatBlock(
+    title: String,
+    status: String,
+    create: @escaping () -> Void,
+    open: @escaping () -> Void,
+    openEnabled: Bool
+  ) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text(title).font(.headline)
+      Text(status).font(.callout)
+      HStack {
+        Button("Create or connect conversation", action: create)
+        Button("Open conversation", action: open).disabled(!openEnabled)
+      }
+    }
   }
 }
 

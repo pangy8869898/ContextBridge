@@ -144,7 +144,7 @@ User config is `~/.codex/config.toml`. A project `.codex/config.toml` loads only
 }
 ```
 
-`serve` must already be running. `--storage` on that command is ignored by `mcp-stdio`; the URL is what selects the Core. The token is the MCP credential, not `config/auth-token`. If the process cannot see `CONTEXTBRIDGE_MCP_TOKEN`, set `CONTEXTBRIDGE_MCP_TOKEN_FILE` to a mode `0600` file whose line is `CONTEXTBRIDGE_MCP_TOKEN=...`. The adapter reads that file and does not print it.
+`serve` must already be running. `--storage` on that command is ignored by `mcp-stdio`; the URL is what selects the Core. The token is the MCP credential, not `config/auth-token`. If the process cannot see `CONTEXTBRIDGE_MCP_TOKEN`, pass `--token-file` with a mode `0600` file whose line is `CONTEXTBRIDGE_MCP_TOKEN=...`, or set `CONTEXTBRIDGE_MCP_TOKEN_FILE` to that path. The adapter reads the file and does not print it. On 2026-12-18 the Agents Window started this command and did not apply `envFile`, so the token path has to be an argument.
 
 ## Round trip that still needs you
 

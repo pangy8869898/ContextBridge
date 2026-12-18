@@ -291,6 +291,7 @@ describe('MCP and clipboard', () => {
     expect(resolveMcpToken({ CONTEXTBRIDGE_MCP_TOKEN_FILE: tokenFile })).toBe(
       'abcdef0123456789abcdef0123456789',
     );
+    expect(resolveMcpToken({}, tokenFile)).toBe('abcdef0123456789abcdef0123456789');
     expect(resolveMcpToken({})).toBe('');
     const dashboard = readFileSync(
       path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/dashboard/app.js'),
