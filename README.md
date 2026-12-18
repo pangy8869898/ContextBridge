@@ -73,7 +73,7 @@ node packages/core/dist/cli.js --storage "$HOME/.contextbridge" serve
 
 Open `http://127.0.0.1:47321/`. The page sets an HttpOnly cookie. The token file is `~/.contextbridge/config/auth-token` and is not printed. Routes are in `docs/api.md`.
 
-The Clipboard view takes a paste you make yourself. It does not read the system clipboard. After you approve a destination, that client can read the packet at `POST /mcp` with its own credential. `docs/mcp.md` has the Cursor, Claude Code, and Codex configuration. The dashboard token is not an MCP credential.
+The Clipboard view takes a paste you make yourself. It does not read the system clipboard. After you approve a destination, that client can read the packet at `POST /mcp` with its own credential. `docs/mcp.md` has the Cursor, Claude Code, and Codex configuration. The dashboard token is not an MCP credential. On macOS, the ChatGPT desktop app and Grok inside Cursor can both use that same loopback server; `docs/macos.md` is the setup. chatgpt.com and grok.com cannot open `127.0.0.1`.
 
 If an export is interrupted, `contextbridge recover` finishes receipts when the file hash already matches. It does not invent a missing file. `docs/claude-code-handoff.md` is a workspace waiting for a person to open Claude Code.
 

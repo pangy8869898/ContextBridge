@@ -7,7 +7,7 @@ import { RECEIPT_MEANINGS, type ClientId, type ReceiptCheck } from '@contextbrid
 
 import { ContextBridgeError } from './errors.js';
 import { PathGuardError, readNamedFile } from './paths.js';
-import { runMcpStdio } from './mcp-stdio.js';
+import { resolveMcpToken, runMcpStdio } from './mcp-stdio.js';
 import { startServer } from './server.js';
 import { ContextStore, defaultStorageRoot, type NewMessageInput } from './store.js';
 
@@ -37,10 +37,10 @@ export function main(argv: string[], io: Io = defaultIo()): number {
     const parsed = parse(argv);
     if (parsed.command[0] === 'mcp-stdio' && parsed.command.length === 1) {
       const url = process.env.CONTEXTBRIDGE_MCP_URL ?? 'http://127.0.0.1:47321/mcp';
-      const token = process.env.CONTEXTBRIDGE_MCP_TOKEN ?? '';
+      const token = resolveMcpToken(process.env);
       if (token.length < 32) {
         io.stderr(
-          'CONTEXTBRIDGE_MCP_TOKEN is required. Use the MCP client token, not config/auth-token.',
+          'Set CONTEXTBRIDGE_MCP_TOKEN, or CONTEXTBRIDGE_MCP_TOKEN_FILE to a file that contains CONTEXTBRIDGE_MCP_TOKEN. Use the MCP client token, not config/auth-token.',
         );
         return 1;
       }
@@ -470,5 +470,14 @@ function defaultIo(): Io {
 
 const entry = process.argv[1];
 if (entry && import.meta.url === pathToFileURL(entry).href) {
-  process.exit(main(process.argv.slice(2)));
+  const argv = process.argv.slice(2);
+  const code = main(argv);
+  let hold = false;
+  try {
+    const command = parse(argv).command[0];
+    hold = (command === 'serve' || command === 'mcp-stdio') && code === 0;
+  } catch {
+    hold = false;
+  }
+  if (!hold) process.exit(code);
 }

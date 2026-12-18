@@ -28,3 +28,15 @@ These checks do not stop a process that runs as the person and can read the toke
 - Same-user malware, a copied extension, and a force-add of an ignored file are outside what this program can stop.
 
 No AI account password, session cookie, or API key is stored on purpose. A message the person includes can still contain one. That is what the scanner is for, and it is not a guarantee.
+
+## Phase 4B sessions
+
+Project memory and context sessions live in the same `context.db`. Migration 4 adds tables and columns. It does not rewrite packet bodies. A context session is created and activated only through the dashboard token. An MCP credential cannot activate a session or approve a draft. Retrieval of project memory checks the credential, the target application, the project scope, and that the session is still active and unexpired. Closing or revoking a session stops later retrieval. It does not delete text already copied to ChatGPT or Cursor. Packet read grants are unchanged: `get_packet` still requires its own approval and does not accept a memory message id.
+
+The Mac app reads `config/auth-token` to call loopback. It does not print the token. Accessibility status in the Core diagnostics stays `unverified` until a trusted probe has read a tree. Cursor MCP stays `disconnected` until a client handshake is recorded.
+
+## Phase 4A diagnostic
+
+`apps/macos-accessibility-diagnostic` only counts Accessibility roles. It does not print message text, type, or press Send. On 2026-12-18 the process was not trusted, so it did not read either application. Granting Accessibility to that binary lets it see UI structure. It does not authorize a project session or an MCP read.
+
+A project session that expires or is revoked is not implemented. Today's read grant stays until it is revoked. Ending a future session must not be described as deleting text already retrieved by ChatGPT or Cursor.

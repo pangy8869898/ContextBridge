@@ -72,9 +72,9 @@ These examples are the shapes documented by each product. They were not loaded i
 
 ### Cursor
 
-Source: [Cursor MCP](https://cursor.com/docs/context/mcp), fetched 2026-12-15. Project config is `.cursor/mcp.json`. Global config is `~/.cursor/mcp.json`. A remote server uses `url` and `headers`. Values may use `${env:NAME}`.
+Source: [Cursor MCP](https://cursor.com/docs/context/mcp), fetched 2026-12-15. Project config is `.cursor/mcp.json`. Global config is `~/.cursor/mcp.json`. A remote server uses `url` and `headers`. Values may use `${env:NAME}`. `envFile` works for a stdio server and does not work for a remote URL.
 
-Do not edit `~/.cursor/mcp.json` from this repository. Copy `handoffs/cursor/mcp.json.example` into the demo project only when you open that folder yourself.
+Do not edit `~/.cursor/mcp.json` from this repository. Copy `handoffs/cursor/mcp.json.example` into the demo project only when you open that folder yourself. On macOS, a Cursor app opened from the Dock does not see a shell variable, so an HTTP `Authorization` header of `${env:CONTEXTBRIDGE_CURSOR_TOKEN}` is empty. `docs/macos.md` uses stdio and `envFile` for that app.
 
 ```json
 {
@@ -125,7 +125,7 @@ url = "http://127.0.0.1:47321/mcp"
 bearer_token_env_var = "CONTEXTBRIDGE_CODEX_TOKEN"
 ```
 
-User config is `~/.codex/config.toml`. A project `.codex/config.toml` loads only for a trusted project. This repository does not write either file.
+User config is `~/.codex/config.toml`. A project `.codex/config.toml` loads only for a trusted project. The CLI does not write either file. The ChatGPT Mac app shares the user file with Codex and can start the stdio adapter; `docs/macos.md` is that local setup. chatgpt.com cannot open `127.0.0.1`.
 
 ### Stdio, if a client has no HTTP transport
 
@@ -144,7 +144,7 @@ User config is `~/.codex/config.toml`. A project `.codex/config.toml` loads only
 }
 ```
 
-`serve` must already be running. `--storage` on that command is ignored by `mcp-stdio`; the URL is what selects the Core. The token is the MCP credential, not `config/auth-token`.
+`serve` must already be running. `--storage` on that command is ignored by `mcp-stdio`; the URL is what selects the Core. The token is the MCP credential, not `config/auth-token`. If the process cannot see `CONTEXTBRIDGE_MCP_TOKEN`, set `CONTEXTBRIDGE_MCP_TOKEN_FILE` to a mode `0600` file whose line is `CONTEXTBRIDGE_MCP_TOKEN=...`. The adapter reads that file and does not print it.
 
 ## Round trip that still needs you
 

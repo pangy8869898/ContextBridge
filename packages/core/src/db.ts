@@ -298,6 +298,158 @@ export function migrate(db: DatabaseSync): void {
       );
     });
   }
+  if (migrationVersion(db) < 4) {
+    withTransaction(db, () => {
+      applyMigration4(db);
+      db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(
+        4,
+        new Date().toISOString(),
+      );
+    });
+  }
+}
+
+/**
+ * Project memory and context sessions. Packet rows stay immutable.
+ * `sessions` remains the conversation record created with a packet.
+ * `context_sessions` is the authorization to retrieve project memory.
+ */
+function applyMigration4(db: DatabaseSync): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS workspaces (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL REFERENCES projects(id),
+      client_id TEXT NOT NULL REFERENCES clients(id),
+      external_ref TEXT NOT NULL,
+      title TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      UNIQUE (project_id, client_id, external_ref)
+    );
+
+    CREATE TABLE IF NOT EXISTS project_files (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL REFERENCES projects(id),
+      conversation_id TEXT REFERENCES sessions(id),
+      name TEXT NOT NULL,
+      media_type TEXT NOT NULL,
+      sha256 TEXT NOT NULL,
+      byte_length INTEGER NOT NULL,
+      capture_method TEXT NOT NULL,
+      authorization_status TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      CHECK (authorization_status IN ('draft', 'approved')),
+      CHECK (byte_length >= 0)
+    );
+
+    CREATE TABLE IF NOT EXISTS context_sessions (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL REFERENCES projects(id),
+      target_client_id TEXT REFERENCES clients(id),
+      target_model TEXT,
+      conversation_id TEXT REFERENCES sessions(id),
+      workspace_id TEXT REFERENCES workspaces(id),
+      retrieval_mode TEXT,
+      capture_clipboard INTEGER NOT NULL DEFAULT 1,
+      byte_limit INTEGER NOT NULL,
+      status TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      activated_at TEXT,
+      closed_at TEXT,
+      revoked_at TEXT,
+      CHECK (status IN (
+        'project_selected', 'client_selected', 'context_reviewed',
+        'active', 'closed', 'expired', 'revoked'
+      )),
+      CHECK (retrieval_mode IS NULL OR retrieval_mode IN ('manual', 'recent', 'on_demand')),
+      CHECK (byte_limit > 0)
+    );
+
+    CREATE TABLE IF NOT EXISTS context_session_messages (
+      context_session_id TEXT NOT NULL REFERENCES context_sessions(id),
+      message_id TEXT NOT NULL REFERENCES messages(id),
+      PRIMARY KEY (context_session_id, message_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS context_session_files (
+      context_session_id TEXT NOT NULL REFERENCES context_sessions(id),
+      project_file_id TEXT NOT NULL REFERENCES project_files(id),
+      PRIMARY KEY (context_session_id, project_file_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS session_events (
+      id TEXT PRIMARY KEY,
+      context_session_id TEXT NOT NULL REFERENCES context_sessions(id),
+      check_name TEXT NOT NULL,
+      result TEXT NOT NULL,
+      detail TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      CHECK (result IN ('pass', 'fail'))
+    );
+  `);
+  addColumn(db, 'projects', 'archived_at', 'ALTER TABLE projects ADD COLUMN archived_at TEXT');
+  addColumn(db, 'messages', 'source_model', 'ALTER TABLE messages ADD COLUMN source_model TEXT');
+  addColumn(
+    db,
+    'messages',
+    'capture_method',
+    "ALTER TABLE messages ADD COLUMN capture_method TEXT NOT NULL DEFAULT 'packet'",
+  );
+  addColumn(
+    db,
+    'messages',
+    'authorization_status',
+    "ALTER TABLE messages ADD COLUMN authorization_status TEXT NOT NULL DEFAULT 'packet'",
+  );
+  addColumn(
+    db,
+    'messages',
+    'content_sha256',
+    'ALTER TABLE messages ADD COLUMN content_sha256 TEXT',
+  );
+  addColumn(
+    db,
+    'messages',
+    'pinned',
+    'ALTER TABLE messages ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0',
+  );
+  addColumn(
+    db,
+    'sessions',
+    'workspace_id',
+    'ALTER TABLE sessions ADD COLUMN workspace_id TEXT REFERENCES workspaces(id)',
+  );
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_workspaces_project ON workspaces(project_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_project_files_project ON project_files(project_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_context_sessions_project ON context_sessions(project_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_session_events_session ON session_events(context_session_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_messages_project_auth ON messages(authorization_status, captured_at);
+  `);
+  const fts = one(
+    db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'memory_fts'")
+      .get(),
+  );
+  if (!fts) {
+    db.exec(`
+      CREATE VIRTUAL TABLE memory_fts USING fts5(message_id UNINDEXED, body, tokenize = 'unicode61');
+      CREATE TRIGGER memory_fts_insert AFTER INSERT ON messages BEGIN
+        INSERT INTO memory_fts(message_id, body) VALUES (new.id, new.text);
+      END;
+    `);
+  }
+  db.exec(`
+    INSERT INTO memory_fts(message_id, body)
+    SELECT id, text FROM messages
+    WHERE id NOT IN (SELECT message_id FROM memory_fts WHERE message_id IS NOT NULL);
+  `);
+}
+
+function addColumn(db: DatabaseSync, table: string, column: string, sql: string): void {
+  const rows = many(db.prepare(`PRAGMA table_info(${table})`).all());
+  if (rows.some((row) => text(row, 'name') === column)) return;
+  db.exec(sql);
 }
 
 export function migrationVersion(db: DatabaseSync): number {
