@@ -8,30 +8,41 @@ import { CLIENTS, MAX_PACKET_BYTES, type ClientId } from '@contextbridge/protoco
 
 import { ContextBridgeError } from './errors.js';
 import { LOOPBACK_HOST } from './http-policy.js';
+import { clearCorePid, writeCorePid } from './lifecycle.js';
 import { dispatchMcp } from './mcp.js';
 import { PathGuardError } from './paths.js';
 import { ensureAuthToken, tokenEquals } from './token.js';
 import {
   activateContextSession,
+  approveMessage,
   archiveProject,
+  attachSessionBinding,
   captureFile,
   captureMessage,
   closeContextSession,
+  confirmBinding,
+  createBinding,
   createContextSession,
   createConversation,
   createWorkspace,
   diagnostics,
   getContextSession,
+  listBindings,
   listContextSessions,
   listConversations,
   listMemory,
   listSessionEvents,
+  recordDelivery,
+  recordSessionCapture,
+  removeBinding,
   renameProject,
   reviewContext,
   revokeContextSession,
   selectSessionClient,
   sessionPreview,
   setPinned,
+  setSessionCapture,
+  updateBinding,
   type MemoryRole,
   type RetrievalMode,
 } from './memory.js';
@@ -82,13 +93,22 @@ export function startServer(
         reject(new ContextBridgeError('BIND', 'The server did not bind 127.0.0.1.'));
         return;
       }
+      const pidFile = path.join(store.storageRoot, 'core.pid');
+      writeCorePid(pidFile, process.pid, address.port);
       resolve({
         port: address.port,
         address: address.address,
         token,
         close: () =>
           new Promise((done, fail) => {
-            server.close((error) => (error ? fail(error) : done()));
+            server.close((error) => {
+              if (error) {
+                fail(error);
+                return;
+              }
+              clearCorePid(pidFile, process.pid);
+              done();
+            });
           }),
       });
     });
@@ -461,6 +481,11 @@ async function route(
     );
     return 200;
   }
+  const bindings = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/bindings$/);
+  if (bindings && method === 'GET') {
+    sendJson(res, 200, listBindings(store, decodeURIComponent(bindings[1] ?? '')));
+    return 200;
+  }
   const conversations = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/conversations$/);
   if (conversations && method === 'GET') {
     sendJson(res, 200, listConversations(store, decodeURIComponent(conversations[1] ?? '')));
@@ -545,10 +570,65 @@ async function route(
     );
     return 201;
   }
+  const approveMemory = match(pathname, /^\/api\/v1\/memory\/messages\/([^/]+)\/approve$/);
+  if (approveMemory && method === 'POST') {
+    sendJson(res, 200, approveMessage(store, decodeURIComponent(approveMemory[1] ?? '')));
+    return 200;
+  }
   const pin = match(pathname, /^\/api\/v1\/memory\/messages\/([^/]+)\/pin$/);
   if (pin && method === 'POST') {
     const body = await readJson(req);
     sendJson(res, 200, setPinned(store, decodeURIComponent(pin[1] ?? ''), body.pinned === true));
+    return 200;
+  }
+  if (method === 'POST' && pathname === '/api/v1/bindings') {
+    const body = await readJson(req);
+    sendJson(
+      res,
+      201,
+      createBinding(store, {
+        projectId: requiredString(body, 'projectId'),
+        clientId: requiredString(body, 'clientId'),
+        label: requiredString(body, 'label'),
+        ...(optionalString(body, 'externalRef') === undefined
+          ? {}
+          : { externalRef: optionalString(body, 'externalRef') }),
+        ...(optionalString(body, 'workspaceRef') === undefined
+          ? {}
+          : { workspaceRef: optionalString(body, 'workspaceRef') }),
+        ...(optionalString(body, 'conversationId') === undefined
+          ? {}
+          : { conversationId: optionalString(body, 'conversationId') }),
+      }),
+    );
+    return 201;
+  }
+  const bindingUpdate = match(pathname, /^\/api\/v1\/bindings\/([^/]+)\/update$/);
+  if (bindingUpdate && method === 'POST') {
+    const body = await readJson(req);
+    sendJson(
+      res,
+      200,
+      updateBinding(store, decodeURIComponent(bindingUpdate[1] ?? ''), {
+        ...(optionalString(body, 'label') === undefined ? {} : { label: optionalString(body, 'label') }),
+        ...(optionalString(body, 'externalRef') === undefined
+          ? {}
+          : { externalRef: optionalString(body, 'externalRef') }),
+        ...(optionalString(body, 'workspaceRef') === undefined
+          ? {}
+          : { workspaceRef: optionalString(body, 'workspaceRef') }),
+      }),
+    );
+    return 200;
+  }
+  const bindingConfirm = match(pathname, /^\/api\/v1\/bindings\/([^/]+)\/confirm$/);
+  if (bindingConfirm && method === 'POST') {
+    sendJson(res, 200, confirmBinding(store, decodeURIComponent(bindingConfirm[1] ?? '')));
+    return 200;
+  }
+  const bindingRemove = match(pathname, /^\/api\/v1\/bindings\/([^/]+)\/remove$/);
+  if (bindingRemove && method === 'POST') {
+    sendJson(res, 200, removeBinding(store, decodeURIComponent(bindingRemove[1] ?? '')));
     return 200;
   }
   if (method === 'POST' && pathname === '/api/v1/context-sessions') {
@@ -616,6 +696,63 @@ async function route(
       res,
       200,
       activateContextSession(store, decodeURIComponent(sessionActivate[1] ?? ''), body.confirm === true),
+    );
+    return 200;
+  }
+  const sessionBinding = match(pathname, /^\/api\/v1\/context-sessions\/([^/]+)\/binding$/);
+  if (sessionBinding && method === 'POST') {
+    const body = await readJson(req);
+    sendJson(
+      res,
+      200,
+      attachSessionBinding(
+        store,
+        decodeURIComponent(sessionBinding[1] ?? ''),
+        requiredString(body, 'bindingId'),
+      ),
+    );
+    return 200;
+  }
+  const sessionCaptureFlag = match(pathname, /^\/api\/v1\/context-sessions\/([^/]+)\/capture$/);
+  if (sessionCaptureFlag && method === 'POST') {
+    const body = await readJson(req);
+    sendJson(
+      res,
+      200,
+      setSessionCapture(store, decodeURIComponent(sessionCaptureFlag[1] ?? ''), body.enabled === true),
+    );
+    return 200;
+  }
+  const sessionCapture = match(pathname, /^\/api\/v1\/context-sessions\/([^/]+)\/capture-message$/);
+  if (sessionCapture && method === 'POST') {
+    const body = await readJson(req);
+    sendJson(
+      res,
+      201,
+      recordSessionCapture(store, {
+        sessionId: decodeURIComponent(sessionCapture[1] ?? ''),
+        bindingId: requiredString(body, 'bindingId'),
+        role: requiredRole(body),
+        text: requiredString(body, 'text'),
+        complete: body.complete === true,
+        ...(optionalString(body, 'sourceModel') === undefined
+          ? {}
+          : { sourceModel: optionalString(body, 'sourceModel') }),
+      }),
+    );
+    return 201;
+  }
+  const sessionDelivery = match(pathname, /^\/api\/v1\/context-sessions\/([^/]+)\/delivery$/);
+  if (sessionDelivery && method === 'POST') {
+    const body = await readJson(req);
+    sendJson(
+      res,
+      200,
+      recordDelivery(store, {
+        sessionId: decodeURIComponent(sessionDelivery[1] ?? ''),
+        mechanism: requiredString(body, 'mechanism'),
+        destinationClientId: requiredString(body, 'destinationClientId'),
+      }),
     );
     return 200;
   }
@@ -996,7 +1133,8 @@ function statusFor(code: string): number {
     code === 'DRAFT_MISSING' ||
     code === 'MESSAGE_MISSING' ||
     code === 'FILE_MISSING' ||
-    code === 'SESSION_MISSING'
+    code === 'SESSION_MISSING' ||
+    code === 'BINDING_MISSING'
   ) {
     return 404;
   }
@@ -1016,7 +1154,11 @@ function statusFor(code: string): number {
     code === 'GITIGNORE_REQUIRED' ||
     code === 'HASH_MISMATCH' ||
     code === 'CONFIRMATION_REQUIRED' ||
-    code === 'PROJECT_ARCHIVED'
+    code === 'PROJECT_ARCHIVED' ||
+    code === 'BINDING_MISMATCH' ||
+    code === 'DESTINATION_MISMATCH' ||
+    code === 'STREAM_INCOMPLETE' ||
+    code === 'UNSUPPORTED_DELIVERY'
   ) {
     return 409;
   }

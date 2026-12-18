@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Darwin
 import SwiftUI
 
 @main
@@ -11,6 +12,9 @@ struct ContextBridgeApp: App {
       ContentView()
         .environmentObject(model)
         .frame(minWidth: 960, minHeight: 640)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+          model.stopOwnedCore()
+        }
     }
     .windowStyle(.titleBar)
     .commands {
@@ -39,7 +43,17 @@ final class ContextModel: ObservableObject {
   @Published var captureText = ""
   @Published var filterClient = ""
   @Published var query = ""
+  @Published var coreDetail = "Core has not been checked."
+  @Published var conversations: [ConversationRow] = []
+  @Published var bindings: [BindingRow] = []
+  @Published var selectedConversationId = ""
+  @Published var selectedSessionId: String?
+  @Published var bindingLabel = ""
+  @Published var bindingRef = ""
+  @Published var captureEnabled = false
   private var activeSessionId: String?
+  private var ownedCore: Process?
+  private var permissionRequested = false
   private let api = CoreAPI()
 
   var selectedProject: ProjectRow? {
@@ -47,14 +61,15 @@ final class ContextModel: ObservableObject {
   }
 
   func refresh() async {
+    coreDetail = await ensureCore()
     do {
       coreUp = try await api.health()
       diagnostics = coreUp ? "Core is listening on 127.0.0.1." : "Core did not answer."
+      accessibility = AXIsProcessTrusted() ? "trusted" : "permission_required"
       if coreUp {
         projects = try await api.projects()
         if selectedProjectId == nil { selectedProjectId = projects.first { $0.archivedAt == nil }?.id }
         adapters = try await api.adapters()
-        accessibility = AXIsProcessTrusted() ? "trusted" : "permission_required"
         if let id = selectedProjectId { try await loadProject(id) }
       }
     } catch {
@@ -63,10 +78,67 @@ final class ContextModel: ObservableObject {
     }
   }
 
+  func ensureCore() async -> String {
+    let probe = await api.probe()
+    if probe == .healthy {
+      return "Using the Core already listening on 127.0.0.1. This app did not start it."
+    }
+    if ownedCore?.isRunning == true {
+      return "This app started a Core process, and it is not answering yet."
+    }
+    if let pid = recordedPid(), processAlive(pid) {
+      return "A Core process is recorded (pid \(pid)) but health failed. This app will not stop or replace it."
+    }
+    if probe == .other {
+      return "Port 47321 is open, but it is not a ContextBridge health response. This app did not start another process."
+    }
+    return startOwnedCore()
+  }
+
+  func stopOwnedCore() {
+    guard let process = ownedCore, process.isRunning else { return }
+    process.terminate()
+    ownedCore = nil
+  }
+
+  func recheckAccessibility(prompt: Bool) {
+    if prompt {
+      if permissionRequested {
+        notice = "Permission was already requested during this launch. Turn it on in System Settings, then recheck."
+        accessibility = AXIsProcessTrusted() ? "trusted" : "permission_required"
+        return
+      }
+      permissionRequested = true
+      let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+      let options = [key: true] as CFDictionary
+      _ = AXIsProcessTrustedWithOptions(options)
+    }
+    accessibility = AXIsProcessTrusted() ? "trusted" : "permission_required"
+    notice = accessibility == "trusted"
+      ? "Accessibility is trusted for this app. Conversation capture from the window tree is still unverified."
+      : "Accessibility is not trusted. Clipboard import still works."
+  }
+
+  func openAccessibilitySettings() {
+    let candidates = [
+      "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility",
+      "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
+    ]
+    for raw in candidates {
+      if let url = URL(string: raw), NSWorkspace.shared.open(url) {
+        notice = "System Settings was opened. Enable ContextBridge, then press Recheck. The app does not change the setting itself."
+        return
+      }
+    }
+    notice = "Open System Settings → Privacy & Security → Accessibility, enable ContextBridge, then press Recheck."
+  }
+
   func loadProject(_ id: String) async throws {
     selectedProjectId = id
     messages = try await api.memory(projectId: id, clientId: filterClient, query: query)
     sessions = try await api.sessions(projectId: id)
+    conversations = try await api.conversations(projectId: id)
+    bindings = try await api.bindings(projectId: id)
   }
 
   func createProject(name: String) async {
@@ -113,7 +185,8 @@ final class ContextModel: ObservableObject {
         projectId: id,
         clientId: self.sourceClient,
         role: self.role,
-        text: text
+        text: text,
+        conversationId: self.selectedConversationId
       )
       try await self.loadProject(id)
       self.notice = "Saved \(saved.role) text from \(saved.sourceClient). It was not sent anywhere."
@@ -142,6 +215,7 @@ final class ContextModel: ObservableObject {
       }
       _ = try await self.api.activate(sessionId: session.id)
       self.activeSessionId = session.id
+      self.selectedSessionId = session.id
       self.sessions = try await self.api.sessions(projectId: id)
       self.notice = "Session is active. Copy the preview, then paste it yourself. Nothing was submitted."
     }
@@ -159,24 +233,150 @@ final class ContextModel: ObservableObject {
     }
   }
 
-  func copyPreview() {
+  func copyPreview() async {
     guard !preview.isEmpty else {
       notice = "There is no preview to copy."
       return
     }
-    NSPasteboard.general.clearContents()
-    NSPasteboard.general.setString(preview, forType: .string)
-    notice = "Copied the approved text. Paste it into the other app yourself. ContextBridge did not press Send."
+    guard let sessionId = activeSessionId else {
+      notice = "Activate a session before copying. Nothing was placed on the clipboard."
+      return
+    }
+    await perform {
+      let delivery = try await self.api.recordDelivery(sessionId: sessionId, destinationClientId: self.targetClient)
+      guard delivery.state == "copied" else {
+        self.notice = "The Core did not record a copy. Nothing was placed on the clipboard."
+        return
+      }
+      NSPasteboard.general.clearContents()
+      NSPasteboard.general.setString(self.preview, forType: .string)
+      self.notice = "Copied for \(self.targetClient). It was not inserted, and Send was not pressed."
+    }
   }
 
   func closeSession() async {
-    guard let id = selectedProjectId, let sessionId = activeSessionId ?? sessions.last?.id else { return }
-    await perform {
-      _ = try await self.api.close(sessionId: sessionId)
-      self.sessions = try await self.api.sessions(projectId: id)
-      self.activeSessionId = nil
-      self.notice = "Session closed. Further retrieval through this session is refused."
+    await endSession(revoke: false)
+  }
+
+  func revokeSession() async {
+    await endSession(revoke: true)
+  }
+
+  func saveBinding() async {
+    guard let id = selectedProjectId else {
+      notice = "Select a project first."
+      return
     }
+    let label = bindingLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !label.isEmpty else {
+      notice = "A binding needs a label you choose. A window title is not used."
+      return
+    }
+    await perform {
+      _ = try await self.api.createBinding(
+        projectId: id,
+        clientId: self.targetClient,
+        label: label,
+        externalRef: self.bindingRef
+      )
+      self.bindingLabel = ""
+      self.bindingRef = ""
+      try await self.loadProject(id)
+      self.notice = "Binding saved as unverified. Confirm it before session capture can use it."
+    }
+  }
+
+  func confirmBinding(_ bindingId: String) async {
+    guard let id = selectedProjectId else { return }
+    await perform {
+      _ = try await self.api.confirmBinding(bindingId)
+      try await self.loadProject(id)
+      self.notice = "Binding confirmed by you. This does not read the other application."
+    }
+  }
+
+  func removeBinding(_ bindingId: String) async {
+    guard let id = selectedProjectId else { return }
+    await perform {
+      _ = try await self.api.removeBinding(bindingId)
+      try await self.loadProject(id)
+      self.notice = "Binding removed. New captures will not use it."
+    }
+  }
+
+  func setCapture(_ enabled: Bool) async {
+    guard let sessionId = activeSessionId ?? selectedSessionId else {
+      notice = "Activate or select a session first. Capture was not enabled."
+      captureEnabled = false
+      return
+    }
+    await perform {
+      _ = try await self.api.setCapture(sessionId: sessionId, enabled: enabled)
+      self.captureEnabled = enabled
+      self.notice = enabled
+        ? "Session capture is permitted for a confirmed binding. This app is not reading ChatGPT or Cursor windows."
+        : "Session capture is off."
+    }
+  }
+
+  private func endSession(revoke: Bool) async {
+    guard let id = selectedProjectId else { return }
+    guard let sessionId = selectedSessionId ?? activeSessionId else {
+      notice = "Select a session. The newest row is not closed automatically."
+      return
+    }
+    await perform {
+      if revoke {
+        _ = try await self.api.revoke(sessionId: sessionId)
+        self.notice = "Session revoked. Later retrieval is refused. Text already delivered is unchanged."
+      } else {
+        _ = try await self.api.close(sessionId: sessionId)
+        self.notice = "Session closed. Later retrieval is refused. Text already delivered is unchanged."
+      }
+      self.sessions = try await self.api.sessions(projectId: id)
+      if self.activeSessionId == sessionId { self.activeSessionId = nil }
+      self.captureEnabled = false
+    }
+  }
+
+  private func startOwnedCore() -> String {
+    guard let launch = launchPaths() else {
+      return "This bundle has no Core launch file. Run pnpm run build, then apps/macos/build-app.sh."
+    }
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: launch.node)
+    let storage = NSHomeDirectory() + "/.contextbridge"
+    process.arguments = [launch.cli, "serve", "--port", "47321", "--storage", storage]
+    process.standardOutput = FileHandle.nullDevice
+    process.standardError = FileHandle.nullDevice
+    do {
+      try process.run()
+      ownedCore = process
+      return "This app started the Core. Quit the app to stop only that process. The development CLI is unchanged."
+    } catch {
+      return "The Core did not start. \(error.localizedDescription)"
+    }
+  }
+
+  private func recordedPid() -> Int32? {
+    let file = URL(fileURLWithPath: NSHomeDirectory()).appending(path: ".contextbridge/core.pid")
+    guard let data = try? Data(contentsOf: file),
+          let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let pid = json["pid"] as? Int else { return nil }
+    return Int32(pid)
+  }
+
+  private func processAlive(_ pid: Int32) -> Bool {
+    if kill(pid, 0) == 0 { return true }
+    return errno == EPERM
+  }
+
+  private func launchPaths() -> (node: String, cli: String)? {
+    guard let resource = Bundle.main.url(forResource: "core-launch", withExtension: "txt"),
+          let text = try? String(contentsOf: resource, encoding: .utf8) else { return nil }
+    let lines = text.split(whereSeparator: \.isNewline).map(String.init)
+    guard lines.count >= 2 else { return nil }
+    return (lines[0], lines[1])
   }
 
   func runningBundles() -> Set<String> {
@@ -314,6 +514,12 @@ struct CapturePane: View {
         Text("User input").tag("user")
         Text("Assistant output").tag("assistant")
       }
+      Picker("Conversation", selection: $model.selectedConversationId) {
+        Text("New conversation").tag("")
+        ForEach(model.conversations) { conversation in
+          Text(conversation.title).tag(conversation.id)
+        }
+      }
       TextEditor(text: $model.captureText)
         .font(.body)
         .frame(minHeight: 180)
@@ -351,7 +557,7 @@ struct ContextPane: View {
       HStack {
         Button("Preview and activate") { Task { await model.reviewAndActivate() } }
         Button("Acknowledge findings and activate") { Task { await model.acknowledgeAndActivate() } }
-        Button("Copy approved text") { model.copyPreview() }
+        Button("Copy approved text") { Task { await model.copyPreview() } }
       }
     }
     .padding(16)
@@ -366,17 +572,51 @@ struct SessionPane: View {
       if let project = model.selectedProject {
         Text(project.name).font(.title2)
       }
-      List(model.sessions) { session in
-        VStack(alignment: .leading, spacing: 4) {
-          Text("\(session.targetClientId ?? "no target") · \(session.status)")
-          Text("Expires \(session.expiresAt)").font(.caption).foregroundStyle(.secondary)
-          if let mode = session.retrievalMode {
-            Text("Mode \(mode)").font(.caption).foregroundStyle(.secondary)
+      List(selection: $model.selectedSessionId) {
+        ForEach(model.sessions) { session in
+          VStack(alignment: .leading, spacing: 4) {
+            Text("\(session.targetClientId ?? "no target") · \(session.status)")
+            Text("Expires \(session.expiresAt)").font(.caption).foregroundStyle(.secondary)
+            if let mode = session.retrievalMode {
+              Text("Mode \(mode)").font(.caption).foregroundStyle(.secondary)
+            }
+            if session.captureEnabled {
+              Text("Session capture enabled").font(.caption).foregroundStyle(.secondary)
+            }
           }
+          .tag(session.id)
         }
       }
-      Button("Close latest session") { Task { await model.closeSession() } }
-      Text("Closing a session refuses later retrieval. Text already pasted into another app stays there.")
+      Toggle("Allow session capture for a confirmed binding", isOn: $model.captureEnabled)
+        .onChange(of: model.captureEnabled) { _, enabled in
+          Task { await model.setCapture(enabled) }
+        }
+      Text("Session capture does not read windows in this build. A matching confirmed binding is required before the Core will store a completed draft.")
+        .font(.caption)
+        .foregroundStyle(.secondary)
+      TextField("Binding label", text: $model.bindingLabel)
+      TextField("External conversation id, if you know it", text: $model.bindingRef)
+      HStack {
+        Button("Save binding") { Task { await model.saveBinding() } }
+        Button("Close selected session") { Task { await model.closeSession() } }
+        Button("Revoke selected session") { Task { await model.revokeSession() } }
+      }
+      ForEach(model.bindings) { binding in
+        HStack {
+          VStack(alignment: .leading) {
+            Text("\(binding.label) · \(binding.clientId) · \(binding.verificationStatus)")
+            if let external = binding.externalRef {
+              Text(external).font(.caption).foregroundStyle(.secondary)
+            }
+          }
+          Spacer()
+          if binding.verificationStatus != "user_confirmed" {
+            Button("Confirm") { Task { await model.confirmBinding(binding.id) } }
+          }
+          Button("Remove") { Task { await model.removeBinding(binding.id) } }
+        }
+      }
+      Text("A binding is one you declare. The window title is not an identifier. Closing or revoking a session stops later retrieval and leaves text already pasted where it is.")
         .font(.caption)
         .foregroundStyle(.secondary)
     }
@@ -417,11 +657,21 @@ struct SettingsPane: View {
   var body: some View {
     Form {
       LabeledContent("Core") { Text(model.coreUp ? "Listening on 127.0.0.1" : "Unavailable") }
+      Text(model.coreDetail).font(.caption).foregroundStyle(.secondary)
+      Button("Recheck Core") { Task { await model.refresh() } }
       LabeledContent("Storage") { Text(NSHomeDirectory() + "/.contextbridge") }
       LabeledContent("Accessibility") { Text(model.accessibility) }
+      Text("Accessibility is required to read a ChatGPT or Cursor window. Clipboard import, project memory, and session copy do not need it. Insertion and automatic capture stay unavailable until a trusted probe can read those windows.")
+        .font(.caption)
+        .foregroundStyle(.secondary)
+      HStack {
+        Button("Open Accessibility settings") { model.openAccessibilitySettings() }
+        Button("Recheck") { model.recheckAccessibility(prompt: false) }
+        Button("Request permission once") { model.recheckAccessibility(prompt: true) }
+      }
       LabeledContent("Cursor MCP") { Text("disconnected") }
       Text(model.diagnostics).font(.caption).foregroundStyle(.secondary)
-      Text("The dashboard token stays in the config file. This window does not show it.")
+      Text("The dashboard token stays in the config file. This window does not show it. Rebuilding this app changes its ad-hoc signature, so macOS may forget an Accessibility grant.")
         .font(.caption)
         .foregroundStyle(.secondary)
     }
@@ -445,12 +695,30 @@ struct MemoryRow: Identifiable, Decodable, Hashable {
   let captureMethod: String
 }
 
-struct SessionRow: Identifiable, Decodable {
+struct SessionRow: Identifiable, Decodable, Hashable {
   let id: String
   let targetClientId: String?
   let retrievalMode: String?
   let status: String
   let expiresAt: String
+  let captureEnabled: Bool
+}
+
+struct ConversationRow: Identifiable, Decodable {
+  let id: String
+  let title: String
+}
+
+struct BindingRow: Identifiable, Decodable {
+  let id: String
+  let clientId: String
+  let label: String
+  let externalRef: String?
+  let verificationStatus: String
+}
+
+struct DeliveryRow: Decodable {
+  let state: String
 }
 
 struct AdapterRow: Identifiable, Decodable {
@@ -516,15 +784,50 @@ struct CoreAPI {
     return try await send("GET", path)
   }
 
-  func capture(projectId: String, clientId: String, role: String, text: String) async throws -> MemoryRow {
-    try await send("POST", "/api/v1/memory/messages", [
+  enum CoreProbe { case healthy, down, other }
+
+  func probe() async -> CoreProbe {
+    var request = URLRequest(url: endpointUnsafe("/api/v1/health"))
+    request.timeoutInterval = 1.5
+    do {
+      let (data, response) = try await URLSession.shared.data(for: request)
+      guard let http = response as? HTTPURLResponse else { return .other }
+      if http.statusCode == 200, String(data: data, encoding: .utf8)?.contains("\"ok\"") == true {
+        return .healthy
+      }
+      return .other
+    } catch let error as URLError where error.code == .timedOut {
+      return .other
+    } catch {
+      return .down
+    }
+  }
+
+  func conversations(projectId: String) async throws -> [ConversationRow] {
+    try await send("GET", "/api/v1/projects/\(projectId)/conversations")
+  }
+
+  func bindings(projectId: String) async throws -> [BindingRow] {
+    try await send("GET", "/api/v1/projects/\(projectId)/bindings")
+  }
+
+  func capture(
+    projectId: String,
+    clientId: String,
+    role: String,
+    text: String,
+    conversationId: String
+  ) async throws -> MemoryRow {
+    var body: [String: Any] = [
       "projectId": projectId,
       "clientId": clientId,
       "role": role,
       "text": text,
       "captureMethod": "clipboard",
       "confirm": true,
-    ])
+    ]
+    if !conversationId.isEmpty { body["conversationId"] = conversationId }
+    return try await send("POST", "/api/v1/memory/messages", body)
   }
 
   func sessions(projectId: String) async throws -> [SessionRow] {
@@ -555,6 +858,37 @@ struct CoreAPI {
     try await send("POST", "/api/v1/context-sessions/\(sessionId)/close")
   }
 
+  func revoke(sessionId: String) async throws -> SessionRow {
+    try await send("POST", "/api/v1/context-sessions/\(sessionId)/revoke")
+  }
+
+  func recordDelivery(sessionId: String, destinationClientId: String) async throws -> DeliveryRow {
+    try await send("POST", "/api/v1/context-sessions/\(sessionId)/delivery", [
+      "mechanism": "clipboard",
+      "destinationClientId": destinationClientId,
+    ])
+  }
+
+  func createBinding(projectId: String, clientId: String, label: String, externalRef: String) async throws -> BindingRow {
+    var body: [String: Any] = ["projectId": projectId, "clientId": clientId, "label": label]
+    if !externalRef.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+      body["externalRef"] = externalRef
+    }
+    return try await send("POST", "/api/v1/bindings", body)
+  }
+
+  func confirmBinding(_ id: String) async throws -> BindingRow {
+    try await send("POST", "/api/v1/bindings/\(id)/confirm")
+  }
+
+  func removeBinding(_ id: String) async throws -> BindingRow {
+    try await send("POST", "/api/v1/bindings/\(id)/remove")
+  }
+
+  func setCapture(sessionId: String, enabled: Bool) async throws -> SessionRow {
+    try await send("POST", "/api/v1/context-sessions/\(sessionId)/capture", ["enabled": enabled])
+  }
+
   func adapters() async throws -> [AdapterRow] { try await send("GET", "/api/v1/adapters") }
 
   private func send<T: Decodable>(_ method: String, _ path: String, _ body: [String: Any]? = nil) async throws -> T {
@@ -566,10 +900,23 @@ struct CoreAPI {
     let (data, response) = try await URLSession.shared.data(for: request)
     let http = response as? HTTPURLResponse
     guard let http, (200..<300).contains(http.statusCode) else {
-      let message = String(data: data, encoding: .utf8) ?? "The Core refused the request."
+      let raw = String(data: data, encoding: .utf8) ?? "The Core refused the request."
+      let message = Self.apiMessage(raw)
       throw NSError(domain: "ContextBridge", code: http?.statusCode ?? 0, userInfo: [NSLocalizedDescriptionKey: message])
     }
     return try JSONDecoder().decode(T.self, from: data)
+  }
+
+  private static func apiMessage(_ raw: String) -> String {
+    guard let data = raw.data(using: .utf8),
+          let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let error = json["error"] as? [String: Any],
+          let message = error["message"] as? String else { return raw }
+    return message
+  }
+
+  private func endpointUnsafe(_ path: String) -> URL {
+    URL(string: path, relativeTo: base)?.absoluteURL ?? base
   }
 
   private func endpoint(_ path: String) throws -> URL {

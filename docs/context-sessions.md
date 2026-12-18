@@ -15,3 +15,7 @@ On activation the Core records `session_activated`. That receipt does not mean t
 Expiry is checked in the Core on read. Close and revoke set the status and refuse later retrieval. They do not delete packets, messages, or text that was already copied out.
 
 Two active sessions do not share a selection. A message from another project is rejected at review time.
+
+Migration 5 adds `conversation_bindings` and `capture_enabled`. A binding is `user_declared`. The Core rejects any other method, including a window title. Changing the external id or workspace id sets the binding back to `unverified`. Session capture stores a completed message as a draft only when the session is active, capture is enabled, and the request names the confirmed binding attached to that session. A second identical role and hash in that conversation returns the existing row. Close, revoke, expiry, and binding removal stop further capture. The draft is not added to the session and is not a packet grant.
+
+`POST /api/v1/context-sessions/:id/delivery` records `clipboard` for the session's target client. Any other mechanism, or a different client, is refused. The refusal does not copy the text instead. The receipt says copied. It does not say inserted or submitted.

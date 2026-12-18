@@ -27,7 +27,7 @@ export type SessionStatus =
   | 'expired'
   | 'revoked';
 export type MemoryRole = 'user' | 'assistant' | 'unknown';
-export type CaptureMethod = 'packet' | 'clipboard' | 'mcp_draft' | 'manual';
+export type CaptureMethod = 'packet' | 'clipboard' | 'mcp_draft' | 'manual' | 'session';
 export type AuthorizationStatus = 'packet' | 'draft' | 'approved';
 
 export interface MemoryMessage {
@@ -67,6 +67,8 @@ export interface ContextSession {
   workspaceId: string | null;
   retrievalMode: RetrievalMode | null;
   captureClipboard: boolean;
+  captureEnabled: boolean;
+  bindingId: string | null;
   byteLimit: number;
   status: SessionStatus;
   createdAt: string;
@@ -186,7 +188,7 @@ export function captureMessage(
     text: string;
     sourceModel?: string | undefined;
     conversationId?: string | undefined;
-    captureMethod: 'clipboard' | 'manual' | 'mcp_draft';
+    captureMethod: 'clipboard' | 'manual' | 'mcp_draft' | 'session';
     confirm: boolean;
   },
 ): MemoryMessage {
@@ -209,7 +211,8 @@ export function captureMessage(
       title: input.text.slice(0, 80),
     }).id;
   requireConversation(store, conversationId, input.projectId, input.clientId);
-  const approved = input.confirm === true && input.captureMethod !== 'mcp_draft';
+  const approved =
+    input.confirm === true && input.captureMethod !== 'mcp_draft' && input.captureMethod !== 'session';
   const status: AuthorizationStatus = approved ? 'approved' : 'draft';
   const hash = digest(input.text);
   const id = randomUUID();
@@ -691,6 +694,279 @@ export function saveInteractionDraft(
   return message;
 }
 
+export interface ConversationBinding {
+  id: string;
+  projectId: string;
+  clientId: ClientId;
+  externalRef: string | null;
+  workspaceRef: string | null;
+  label: string;
+  bindingMethod: 'user_declared';
+  verificationStatus: 'unverified' | 'user_confirmed';
+  conversationId: string | null;
+  createdAt: string;
+  removedAt: string | null;
+}
+
+export function createBinding(
+  store: ContextStore,
+  input: {
+    projectId: string;
+    clientId: string;
+    label: string;
+    externalRef?: string | undefined;
+    workspaceRef?: string | undefined;
+    conversationId?: string | undefined;
+  },
+): ConversationBinding {
+  requireClient(input.clientId);
+  requireOpenProject(store, input.projectId);
+  const label = input.label.trim();
+  if (label.length === 0 || label.length > 200) {
+    throw new ContextBridgeError('SCHEMA_INVALID', 'A binding label must be 1 to 200 characters.');
+  }
+  if (input.conversationId) {
+    requireConversation(store, input.conversationId, input.projectId, input.clientId);
+  }
+  const id = randomUUID();
+  const createdAt = nowIso();
+  store.database
+    .prepare(
+      `INSERT INTO conversation_bindings (
+        id, project_id, client_id, external_ref, workspace_ref, label,
+        binding_method, verification_status, conversation_id, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, 'user_declared', 'unverified', ?, ?)`,
+    )
+    .run(
+      id,
+      input.projectId,
+      input.clientId,
+      optionalClip(input.externalRef, 300),
+      optionalClip(input.workspaceRef, 300),
+      label,
+      input.conversationId ?? null,
+      createdAt,
+    );
+  return loadBinding(store, id);
+}
+
+export function updateBinding(
+  store: ContextStore,
+  id: string,
+  input: { label?: string | undefined; externalRef?: string | undefined; workspaceRef?: string | undefined },
+): ConversationBinding {
+  const binding = requireOpenBinding(store, id);
+  const label = input.label === undefined ? binding.label : input.label.trim();
+  if (label.length === 0 || label.length > 200) {
+    throw new ContextBridgeError('SCHEMA_INVALID', 'A binding label must be 1 to 200 characters.');
+  }
+  const externalRef = input.externalRef === undefined ? binding.externalRef : optionalClip(input.externalRef, 300);
+  const workspaceRef =
+    input.workspaceRef === undefined ? binding.workspaceRef : optionalClip(input.workspaceRef, 300);
+  const identityChanged = externalRef !== binding.externalRef || workspaceRef !== binding.workspaceRef;
+  store.database
+    .prepare(
+      `UPDATE conversation_bindings
+       SET label = ?, external_ref = ?, workspace_ref = ?,
+           verification_status = ?
+       WHERE id = ?`,
+    )
+    .run(
+      label,
+      externalRef,
+      workspaceRef,
+      identityChanged ? 'unverified' : binding.verificationStatus,
+      binding.id,
+    );
+  return loadBinding(store, binding.id);
+}
+
+export function confirmBinding(store: ContextStore, id: string): ConversationBinding {
+  const binding = requireOpenBinding(store, id);
+  store.database
+    .prepare(`UPDATE conversation_bindings SET verification_status = 'user_confirmed' WHERE id = ?`)
+    .run(binding.id);
+  return loadBinding(store, binding.id);
+}
+
+export function removeBinding(store: ContextStore, id: string): ConversationBinding {
+  const binding = loadBinding(store, id);
+  if (binding.removedAt === null) {
+    store.database
+      .prepare('UPDATE conversation_bindings SET removed_at = ? WHERE id = ?')
+      .run(nowIso(), binding.id);
+  }
+  return loadBinding(store, binding.id);
+}
+
+export function listBindings(store: ContextStore, projectId: string): ConversationBinding[] {
+  store.getProject(projectId);
+  return many(
+    store.database
+      .prepare(
+        `SELECT id FROM conversation_bindings
+         WHERE project_id = ? AND removed_at IS NULL
+         ORDER BY created_at, id`,
+      )
+      .all(projectId),
+  ).map((row) => loadBinding(store, text(row, 'id')));
+}
+
+export function attachSessionBinding(store: ContextStore, sessionId: string, bindingId: string): ContextSession {
+  return withTransaction(store.database, () => {
+    const session = settle(store, loadSession(store, sessionId));
+    if (session.status === 'closed' || session.status === 'revoked' || session.status === 'expired') {
+      throw new ContextBridgeError('SESSION_INACTIVE', 'This session can no longer take a binding.');
+    }
+    if (session.status === 'project_selected' || session.targetClientId === null) {
+      throw new ContextBridgeError('INVALID_STATE', 'Select the target application before binding a conversation.');
+    }
+    const binding = requireOpenBinding(store, bindingId);
+    if (binding.projectId !== session.projectId || binding.clientId !== session.targetClientId) {
+      throw new ContextBridgeError(
+        'BINDING_MISMATCH',
+        'That binding belongs to a different project or application.',
+      );
+    }
+    store.database.prepare('UPDATE context_sessions SET binding_id = ? WHERE id = ?').run(binding.id, session.id);
+    addEvent(store, session.id, 'binding_attached', 'pass', 'The user attached a declared conversation binding.');
+    return loadSession(store, session.id);
+  });
+}
+
+export function setSessionCapture(store: ContextStore, sessionId: string, enabled: boolean): ContextSession {
+  return withTransaction(store.database, () => {
+    const session = settle(store, loadSession(store, sessionId));
+    if (session.status !== 'client_selected' && session.status !== 'context_reviewed' && session.status !== 'active') {
+      throw new ContextBridgeError('INVALID_STATE', 'Select a target application before changing capture.');
+    }
+    store.database
+      .prepare('UPDATE context_sessions SET capture_enabled = ? WHERE id = ?')
+      .run(enabled ? 1 : 0, session.id);
+    addEvent(
+      store,
+      session.id,
+      enabled ? 'capture_enabled' : 'capture_disabled',
+      'pass',
+      enabled
+        ? 'Session capture may store drafts only while this session stays active and the binding matches.'
+        : 'Session capture is off.',
+    );
+    return loadSession(store, session.id);
+  });
+}
+
+export function recordSessionCapture(
+  store: ContextStore,
+  input: {
+    sessionId: string;
+    bindingId: string;
+    role: MemoryRole;
+    text: string;
+    complete: boolean;
+    sourceModel?: string | undefined;
+  },
+): MemoryMessage {
+  if (input.complete !== true) {
+    throw new ContextBridgeError('STREAM_INCOMPLETE', 'An unfinished response is not stored.');
+  }
+  return withTransaction(store.database, () => {
+    const session = settle(store, loadSession(store, input.sessionId));
+    if (session.status !== 'active') {
+      throw new ContextBridgeError('SESSION_INACTIVE', 'Capture is refused unless the session is active.');
+    }
+    if (!session.captureEnabled) {
+      throw new ContextBridgeError('NOT_APPROVED', 'Session capture is not enabled.');
+    }
+    if (session.bindingId !== input.bindingId) {
+      throw new ContextBridgeError(
+        'BINDING_MISMATCH',
+        'This capture is not for the conversation bound to the session.',
+      );
+    }
+    const binding = requireOpenBinding(store, input.bindingId);
+    if (binding.projectId !== session.projectId || binding.clientId !== session.targetClientId) {
+      throw new ContextBridgeError('BINDING_MISMATCH', 'The binding does not match this session.');
+    }
+    if (binding.verificationStatus !== 'user_confirmed') {
+      throw new ContextBridgeError('NOT_APPROVED', 'Confirm the conversation binding before capture.');
+    }
+    const conversationId = conversationForBinding(store, binding);
+    const hash = digest(input.text);
+    const existing = one(
+      store.database
+        .prepare(
+          `SELECT m.id FROM messages m
+           WHERE m.session_id = ? AND m.role = ? AND m.content_sha256 = ?
+           LIMIT 1`,
+        )
+        .get(conversationId, input.role, hash),
+    );
+    if (existing) return loadMessage(store, text(existing, 'id'));
+    const message = captureMessage(store, {
+      projectId: session.projectId,
+      clientId: binding.clientId,
+      role: input.role,
+      text: input.text,
+      sourceModel: input.sourceModel,
+      conversationId,
+      captureMethod: 'session',
+      confirm: false,
+    });
+    addEvent(
+      store,
+      session.id,
+      'capture_stored',
+      'pass',
+      'A completed message was stored as a draft. It is not part of this session and has not been shared.',
+    );
+    return message;
+  });
+}
+
+export function approveMessage(store: ContextStore, messageId: string): MemoryMessage {
+  const message = loadMessage(store, messageId);
+  if (message.authorizationStatus === 'packet') {
+    throw new ContextBridgeError('NOT_APPROVED', 'A packet copy is not approved through project memory.');
+  }
+  if (message.authorizationStatus === 'draft') {
+    store.database
+      .prepare(`UPDATE messages SET authorization_status = 'approved' WHERE id = ? AND authorization_status = 'draft'`)
+      .run(message.id);
+  }
+  return loadMessage(store, message.id);
+}
+
+export function recordDelivery(
+  store: ContextStore,
+  input: { sessionId: string; mechanism: string; destinationClientId: string },
+): { mechanism: 'clipboard'; state: 'copied'; inserted: false; submitted: false } {
+  const session = settle(store, loadSession(store, input.sessionId));
+  if (session.status !== 'active') {
+    throw new ContextBridgeError('SESSION_INACTIVE', 'Copy is refused unless the session is active.');
+  }
+  if (input.destinationClientId !== session.targetClientId) {
+    throw new ContextBridgeError(
+      'DESTINATION_MISMATCH',
+      'The destination does not match this session. Nothing was copied or inserted.',
+    );
+  }
+  if (input.mechanism !== 'clipboard') {
+    throw new ContextBridgeError(
+      'UNSUPPORTED_DELIVERY',
+      'That delivery mechanism is not available. Nothing was copied, inserted, or submitted.',
+    );
+  }
+  addEvent(
+    store,
+    session.id,
+    'delivery_copied',
+    'pass',
+    'Clipboard copy was recorded. The text was not inserted and Send was not pressed.',
+  );
+  return { mechanism: 'clipboard', state: 'copied', inserted: false, submitted: false };
+}
+
 export function diagnostics(store: ContextStore): {
   core: { status: 'ok'; migration: number; bind: '127.0.0.1' };
   accessibility: 'unverified';
@@ -1030,6 +1306,8 @@ function loadSession(store: ContextStore, id: string): ContextSession {
     workspaceId: textOrNull(row, 'workspace_id'),
     retrievalMode: mode as RetrievalMode | null,
     captureClipboard: Number(row.capture_clipboard) === 1,
+    captureEnabled: Number(row.capture_enabled) === 1,
+    bindingId: textOrNull(row, 'binding_id'),
     byteLimit: Number(row.byte_limit),
     status,
     createdAt: text(row, 'created_at'),
@@ -1161,6 +1439,58 @@ function clampTtl(value: number | undefined): number {
     throw new ContextBridgeError('SCHEMA_INVALID', 'ttlSeconds must be from 60 to 86400.');
   }
   return value;
+}
+
+function optionalClip(value: string | undefined, max: number): string | null {
+  if (value === undefined) return null;
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return null;
+  return clip(trimmed, max);
+}
+
+function loadBinding(store: ContextStore, id: string): ConversationBinding {
+  const row = one(store.database.prepare('SELECT * FROM conversation_bindings WHERE id = ?').get(id));
+  if (!row) throw new ContextBridgeError('BINDING_MISSING', 'Conversation binding was not found.');
+  const method = text(row, 'binding_method');
+  const verification = text(row, 'verification_status');
+  if (method !== 'user_declared' || (verification !== 'unverified' && verification !== 'user_confirmed')) {
+    throw new ContextBridgeError('DB_ROW', 'Unexpected binding row.');
+  }
+  return {
+    id: text(row, 'id'),
+    projectId: text(row, 'project_id'),
+    clientId: text(row, 'client_id') as ClientId,
+    externalRef: textOrNull(row, 'external_ref'),
+    workspaceRef: textOrNull(row, 'workspace_ref'),
+    label: text(row, 'label'),
+    bindingMethod: 'user_declared',
+    verificationStatus: verification,
+    conversationId: textOrNull(row, 'conversation_id'),
+    createdAt: text(row, 'created_at'),
+    removedAt: textOrNull(row, 'removed_at'),
+  };
+}
+
+function requireOpenBinding(store: ContextStore, id: string): ConversationBinding {
+  const binding = loadBinding(store, id);
+  if (binding.removedAt !== null) {
+    throw new ContextBridgeError('BINDING_MISSING', 'That conversation binding was removed.');
+  }
+  return binding;
+}
+
+function conversationForBinding(store: ContextStore, binding: ConversationBinding): string {
+  if (binding.conversationId) return binding.conversationId;
+  const created = createConversation(store, {
+    projectId: binding.projectId,
+    clientId: binding.clientId,
+    title: binding.label,
+    externalRef: binding.externalRef ?? binding.id,
+  });
+  store.database
+    .prepare('UPDATE conversation_bindings SET conversation_id = ? WHERE id = ?')
+    .run(created.id, binding.id);
+  return created.id;
 }
 
 function clip(value: string, max: number): string {

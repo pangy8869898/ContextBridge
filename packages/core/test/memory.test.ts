@@ -5,18 +5,27 @@ import { describe, expect, it } from 'vitest';
 import { dispatchMcp } from '../src/mcp.js';
 import {
   activateContextSession,
+  approveMessage,
   archiveProject,
+  attachSessionBinding,
   captureFile,
   captureMessage,
   closeContextSession,
+  confirmBinding,
+  createBinding,
   createContextSession,
   createConversation,
   diagnostics,
   listMemory,
+  recordDelivery,
+  recordSessionCapture,
+  removeBinding,
   reviewContext,
   revokeContextSession,
   selectSessionClient,
   setPinned,
+  setSessionCapture,
+  updateBinding,
 } from '../src/memory.js';
 import { ContextBridgeError, ContextStore } from '../src/index.js';
 import { tempDir } from './helpers.js';
@@ -26,7 +35,7 @@ const ACCEPT = 'application/json, text/event-stream';
 describe('project memory and context sessions', () => {
   it('keeps an existing packet and records clipboard messages with provenance', () => {
     const store = open();
-    expect(store.migrationVersion()).toBe(4);
+    expect(store.migrationVersion()).toBe(5);
     const project = store.createProject({ name: 'Project A' });
     const packet = store.createPacket({
       projectId: project.id,
@@ -68,10 +77,15 @@ describe('project memory and context sessions', () => {
     expect(input.captureMethod).toBe('clipboard');
     expect(input.authorizationStatus).toBe('approved');
     expect(input.contentSha256).toHaveLength(64);
-    expect(listMemory(store, { projectId: project.id }).map((message) => message.id)).toEqual([
-      output.id,
-      input.id,
-    ]);
+    const listed = listMemory(store, { projectId: project.id });
+    expect(listed.map((message) => message.id)).toEqual(
+      [input, output]
+        .sort((left, right) => {
+          if (left.capturedAt !== right.capturedAt) return left.capturedAt < right.capturedAt ? 1 : -1;
+          return left.id < right.id ? -1 : 1;
+        })
+        .map((message) => message.id),
+    );
     expect(listMemory(store, { projectId: project.id, query: 'output' }).map((item) => item.id)).toEqual([
       output.id,
     ]);
@@ -328,7 +342,174 @@ describe('project memory and context sessions', () => {
     );
     store.close();
   });
+
+  it('binds a conversation, captures only a confirmed match, and keeps packet grants', () => {
+    const store = open();
+    const project = store.createProject({ name: 'ContextBridge Development' });
+    const other = store.createProject({ name: 'Other' });
+    const message = captureMessage(store, {
+      projectId: project.id,
+      clientId: 'chatgpt',
+      role: 'user',
+      text: 'harmless architecture question',
+      captureMethod: 'clipboard',
+      confirm: true,
+    });
+    const packet = store.createPacket({
+      projectId: project.id,
+      sourceClient: 'chatgpt',
+      sourceRef: 'persistent',
+      title: 'Persistent',
+      messages: [{ role: 'user', text: 'persistent grant stays' }],
+    });
+    store.approveClientRead({ packetId: packet.id, destinationClientId: 'cursor', confirm: true });
+    const binding = createBinding(store, {
+      projectId: project.id,
+      clientId: 'cursor',
+      label: 'Cursor chat',
+      externalRef: 'cursor-chat-1',
+    });
+    expect(binding.bindingMethod).toBe('user_declared');
+    expect(binding.verificationStatus).toBe('unverified');
+    const changed = updateBinding(store, binding.id, { externalRef: 'cursor-chat-2' });
+    expect(changed.verificationStatus).toBe('unverified');
+    const confirmed = confirmBinding(store, binding.id);
+    expect(confirmed.verificationStatus).toBe('user_confirmed');
+    const foreign = createBinding(store, {
+      projectId: other.id,
+      clientId: 'cursor',
+      label: 'Elsewhere',
+      externalRef: 'other-chat',
+    });
+    const session = activateManual(store, project.id, 'cursor', [message.id], []);
+    expect(() => attachSessionBinding(store, session.id, foreign.id)).toThrow(/different project/);
+    attachSessionBinding(store, session.id, binding.id);
+    expect(() =>
+      recordSessionCapture(store, {
+        sessionId: session.id,
+        bindingId: binding.id,
+        role: 'assistant',
+        text: 'partial',
+        complete: false,
+      }),
+    ).toThrow(/unfinished/);
+    expect(() =>
+      recordSessionCapture(store, {
+        sessionId: session.id,
+        bindingId: binding.id,
+        role: 'assistant',
+        text: 'finished cursor answer',
+        complete: true,
+      }),
+    ).toThrow(/not enabled/);
+    setSessionCapture(store, session.id, true);
+    const unrelated = confirmBinding(
+      store,
+      createBinding(store, {
+        projectId: project.id,
+        clientId: 'cursor',
+        label: 'Another chat',
+        externalRef: 'cursor-chat-9',
+      }).id,
+    );
+    expect(() =>
+      recordSessionCapture(store, {
+        sessionId: session.id,
+        bindingId: unrelated.id,
+        role: 'assistant',
+        text: 'wrong conversation',
+        complete: true,
+      }),
+    ).toThrow(/not for the conversation/);
+    const captured = recordSessionCapture(store, {
+      sessionId: session.id,
+      bindingId: binding.id,
+      role: 'assistant',
+      text: 'finished cursor answer',
+      complete: true,
+      sourceModel: 'grok-4.7',
+    });
+    const again = recordSessionCapture(store, {
+      sessionId: session.id,
+      bindingId: binding.id,
+      role: 'assistant',
+      text: 'finished cursor answer',
+      complete: true,
+    });
+    expect(again.id).toBe(captured.id);
+    expect(captured.authorizationStatus).toBe('draft');
+    expect(captured.captureMethod).toBe('session');
+    expect(listMemory(store, { projectId: project.id }).some((item) => item.id === captured.id)).toBe(false);
+    expect(() => tool(store, credential(store, project.id).token, 'get_message', {
+      sessionId: session.id,
+      messageId: captured.id,
+    })).toThrow(/not in this session/);
+    const grants = store.database
+      .prepare('SELECT COUNT(*) AS count FROM transfers WHERE packet_id = ?')
+      .get(captured.id) as { count: number };
+    expect(Number(grants.count)).toBe(0);
+    approveMessage(store, captured.id);
+    expect(listMemory(store, { projectId: project.id }).some((item) => item.id === captured.id)).toBe(true);
+    const copied = recordDelivery(store, {
+      sessionId: session.id,
+      mechanism: 'clipboard',
+      destinationClientId: 'cursor',
+    });
+    expect(copied).toEqual({ mechanism: 'clipboard', state: 'copied', inserted: false, submitted: false });
+    expect(() =>
+      recordDelivery(store, {
+        sessionId: session.id,
+        mechanism: 'accessibility',
+        destinationClientId: 'cursor',
+      }),
+    ).toThrow(/not available/);
+    expect(() =>
+      recordDelivery(store, {
+        sessionId: session.id,
+        mechanism: 'clipboard',
+        destinationClientId: 'chatgpt',
+      }),
+    ).toThrow(/does not match/);
+    removeBinding(store, binding.id);
+    expect(() =>
+      recordSessionCapture(store, {
+        sessionId: session.id,
+        bindingId: binding.id,
+        role: 'user',
+        text: 'after removal',
+        complete: true,
+      }),
+    ).toThrow(/removed/);
+    closeContextSession(store, session.id);
+    expect(() =>
+      recordSessionCapture(store, {
+        sessionId: session.id,
+        bindingId: unrelated.id,
+        role: 'user',
+        text: 'after close',
+        complete: true,
+      }),
+    ).toThrow(/unless the session is active/);
+    const cursor = credential(store, project.id);
+    expect(
+      (tool(store, cursor.token, 'get_packet', { packetId: packet.id }) as { messages: { text: string }[] })
+        .messages[0]?.text,
+    ).toBe('persistent grant stays');
+    expect(() => tool(store, cursor.token, 'get_project_context', { sessionId: session.id })).toThrow(
+      /no longer retrieve/,
+    );
+    expect(() => tool(store, cursor.token, 'get_packet', { packetId: captured.id })).toThrow();
+    store.close();
+  });
 });
+
+function credential(store: ContextStore, projectId: string) {
+  return store.createMcpCredential({
+    clientId: 'cursor',
+    label: 'Cursor',
+    projectIds: [projectId],
+  });
+}
 
 function open(): ContextStore {
   return ContextStore.open(path.join(tempDir(), 'storage'));

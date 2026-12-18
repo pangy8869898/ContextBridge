@@ -9,7 +9,7 @@ A project is still a row in `projects`. Migration 4 adds `archived_at`. Rename u
 `messages` remains the message row. New columns, all with defaults so older inserts still work:
 
 - `source_model`, empty when the source did not say
-- `capture_method`: `packet`, `clipboard`, `manual`, or `mcp_draft`
+- `capture_method`: `packet`, `clipboard`, `manual`, `mcp_draft`, or `session`
 - `authorization_status`: `packet`, `draft`, or `approved`
 - `content_sha256` for captures made through the memory API
 - `pinned`

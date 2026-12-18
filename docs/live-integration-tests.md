@@ -59,6 +59,16 @@ Steps 1–10 were API calls standing in for the button presses. Copying that del
 
 `.tmp/ContextBridge.app` launched as pid 78098, bundle `dev.contextbridge.macos`. A screenshot was not taken. Screen Recording for this session is off, and System Events could not read the window.
 
+## Connectivity recheck, 2026-12-18
+
+After migration 5, health on `127.0.0.1:47321` was `ok` and `contextbridge init` reported migration 5. `pnpm test` then passed 81 tests: privacy 15, protocol 18, browser experiment 15, core 31, root 2. The earlier run in this same session, before the order assertion was aligned with `captured_at DESC, id ASC`, had one failing memory assertion and 77 other passes.
+
+`.tmp/cb-ax-diag` again printed `trusted false` and `prompt false`. It named ChatGPT Classic and Cursor and did not read a tree. `--prompt` was not passed.
+
+`workbench.mcp.oauth.log` for window 5 still has one ContextBridge line, `none → disconnected` at 10:11. There is no `createClient` line and no ContextBridge MCP log file. This session's tool list does not include `get_active_session`, `get_project_context`, or `search_project_memory`. The project MCP config was not rewritten.
+
+`.tmp/ContextBridge.app` was rebuilt, ad-hoc signed as `dev.contextbridge.macos`, and launched as pid 98403. Screen Recording for this session is off, so the window was not seen and no control was clicked. That is not a UI pass.
+
 ## Not done
 
 `get_inbox`, `get_packet`, and `save_reply_draft` from the running Cursor agent. Any Accessibility role count. Insertion of a marker. A ChatGPT tool call. The ChatGPT-to-Cursor round trip.

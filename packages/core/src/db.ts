@@ -307,6 +307,15 @@ export function migrate(db: DatabaseSync): void {
       );
     });
   }
+  if (migrationVersion(db) < 5) {
+    withTransaction(db, () => {
+      applyMigration5(db);
+      db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(
+        5,
+        new Date().toISOString(),
+      );
+    });
+  }
 }
 
 /**
@@ -444,6 +453,43 @@ function applyMigration4(db: DatabaseSync): void {
     SELECT id, text FROM messages
     WHERE id NOT IN (SELECT message_id FROM memory_fts WHERE message_id IS NOT NULL);
   `);
+}
+
+/**
+ * User-declared links between a project and an external conversation.
+ * A window title is not accepted as an identifier.
+ */
+function applyMigration5(db: DatabaseSync): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS conversation_bindings (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL REFERENCES projects(id),
+      client_id TEXT NOT NULL REFERENCES clients(id),
+      external_ref TEXT,
+      workspace_ref TEXT,
+      label TEXT NOT NULL,
+      binding_method TEXT NOT NULL,
+      verification_status TEXT NOT NULL,
+      conversation_id TEXT REFERENCES sessions(id),
+      created_at TEXT NOT NULL,
+      removed_at TEXT,
+      CHECK (binding_method IN ('user_declared')),
+      CHECK (verification_status IN ('unverified', 'user_confirmed'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_bindings_project ON conversation_bindings(project_id, created_at);
+  `);
+  addColumn(
+    db,
+    'context_sessions',
+    'binding_id',
+    'ALTER TABLE context_sessions ADD COLUMN binding_id TEXT REFERENCES conversation_bindings(id)',
+  );
+  addColumn(
+    db,
+    'context_sessions',
+    'capture_enabled',
+    'ALTER TABLE context_sessions ADD COLUMN capture_enabled INTEGER NOT NULL DEFAULT 0',
+  );
 }
 
 function addColumn(db: DatabaseSync, table: string, column: string, sql: string): void {

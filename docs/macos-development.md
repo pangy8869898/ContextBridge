@@ -7,7 +7,9 @@ apps/macos/build-app.sh
 open .tmp/ContextBridge.app
 ```
 
-The script writes `.tmp/ContextBridge.app`, which is gitignored. The Core must already be listening on `127.0.0.1:47321` with the built `packages/core/dist/cli.js`. If that process is still an older build, restart it after `pnpm run build`. The window shows Core unavailable when health fails. It does not start a second server by itself.
+The script writes `.tmp/ContextBridge.app`, which is gitignored. Run `pnpm run build` first so `packages/core/dist/cli.js` exists. The script records that path in the bundle. If health on `127.0.0.1:47321` succeeds, the window uses that Core and does not start another. If `~/.contextbridge/core.pid` names a live process that is not healthy, the app leaves it alone. If the port is open but is not ContextBridge, the app reports the conflict. It starts `contextbridge serve` only when the port is closed and no recorded process is alive. Quitting the app stops only a process it started.
+
+`build-app.sh` signs in `/tmp` and copies the bundle to `.tmp/ContextBridge.app`. Signing directly on the Desktop fails because file-provider attributes are treated as extra resource forks. The script uses an Apple Development identity when one is in the keychain. On this machine none was listed, so the signature is ad-hoc. Rebuilding an ad-hoc app changes the hash, and macOS can drop an Accessibility grant. The app opens System Settings and can request permission once per launch. It does not change the checkbox itself. Recheck only reads the current trust bit.
 
 SwiftUI tests were not added. The session and memory checks run under `pnpm test`.
 
