@@ -73,6 +73,7 @@ export interface Project {
   name: string;
   createdAt: string;
   rootPath: string | null;
+  archivedAt: string | null;
 }
 
 export interface StoredPacket {
@@ -336,7 +337,13 @@ export class ContextStore {
       throw new ContextBridgeError('PROJECT_NAME', 'Project name must be 1 to 200 characters.');
     }
     const rootPath = input.rootPath === undefined ? null : resolveProjectRoot(input.rootPath);
-    const project: Project = { id: randomUUID(), name, createdAt: nowIso(), rootPath };
+    const project: Project = {
+      id: randomUUID(),
+      name,
+      createdAt: nowIso(),
+      rootPath,
+      archivedAt: null,
+    };
     withTransaction(this.database, () => {
       this.database
         .prepare('INSERT INTO projects (id, name, created_at, root_path) VALUES (?, ?, ?, ?)')
@@ -2146,6 +2153,7 @@ function projectFrom(row: SqlRow): Project {
     name: text(row, 'name'),
     createdAt: text(row, 'created_at'),
     rootPath: textOrNull(row, 'root_path'),
+    archivedAt: textOrNull(row, 'archived_at'),
   };
 }
 

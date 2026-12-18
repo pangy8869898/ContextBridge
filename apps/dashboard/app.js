@@ -81,9 +81,20 @@ document.querySelector('#clipboard-form').addEventListener('submit', async (even
   event.preventDefault();
   const data = new FormData(event.target);
   const text = String(data.get('text') ?? '');
-  const sourceRef = String(data.get('sourceRef') || '').trim() || 'clipboard';
+  const sourceRef = 'clipboard';
   const title = String(data.get('title') || '').trim() || 'Clipboard import';
-  await api('/api/v1/packets', {
+  const processor = String(data.get('processorClient') || '');
+  const acknowledged = data.get('acknowledgeFindings') === 'on';
+  const scan = await api('/api/v1/privacy/preview', {
+    method: 'POST',
+    body: JSON.stringify({ text }),
+  });
+  if (scan.findings.length > 0 && !acknowledged) {
+    await previewClipboard();
+    say('扫描有结果。勾选已审阅后，才能交给所选模型。');
+    return;
+  }
+  const packet = await api('/api/v1/packets', {
     method: 'POST',
     body: JSON.stringify({
       projectId: data.get('projectId'),
@@ -93,28 +104,21 @@ document.querySelector('#clipboard-form').addEventListener('submit', async (even
       messages: [{ role: 'user', text }],
     }),
   });
-  await refreshClipboard();
-  say('Packet stored. Approve a destination before any client can read it.');
-});
-
-document.querySelector('#share-form').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const data = new FormData(event.target);
   await api('/api/v1/client-reads', {
     method: 'POST',
     body: JSON.stringify({
-      packetId: data.get('packetId'),
-      destinationClientId: data.get('destinationClientId'),
+      packetId: packet.id,
+      destinationClientId: processor,
       confirm: true,
-      acknowledgeFindings: data.get('acknowledgeFindings') === 'on',
-      acknowledgeChild: data.get('acknowledgeChild') === 'on',
+      acknowledgeFindings: acknowledged,
     }),
   });
-  say('Approved for that client. This does not start the destination or submit a message.');
+  event.target.querySelector('textarea').value = '';
   await refreshClipboard();
+  say(`已批准 ${clientLabel(processor)} 读取这份输入。没有打开它，也没有发送。`);
 });
 
-show('overview');
+show('clipboard');
 void boot();
 
 async function boot() {
@@ -125,6 +129,7 @@ async function boot() {
   fillClients();
   await refreshProjects();
   await loadOverview();
+  if (!document.querySelector('#clipboard').hidden) await refreshClipboard();
 }
 
 function show(view) {
@@ -390,30 +395,41 @@ function clientLine(client) {
   return `${client.id} (${client.kind}, ${file})`;
 }
 
+function clientLabel(id) {
+  const names = {
+    chatgpt: 'ChatGPT',
+    grok: 'Grok',
+    cursor: 'Cursor',
+    'claude-code': 'Claude Code',
+    codex: 'Codex',
+  };
+  return names[id] || id;
+}
+
+function clientOptions() {
+  return state.clients.map((client) => {
+    const option = document.createElement('option');
+    option.value = client.id;
+    option.textContent = clientLabel(client.id);
+    return option;
+  });
+}
+
 function fillClients() {
-  for (const source of document.querySelectorAll('select[name="sourceClient"]')) {
-    for (const client of state.clients) {
-      const option = document.createElement('option');
-      option.value = client.id;
-      option.textContent = client.id;
-      source.append(option);
-    }
+  for (const source of document.querySelectorAll(
+    'select[name="sourceClient"], select[name="processorClient"]',
+  )) {
+    source.replaceChildren(...clientOptions());
   }
   const fileDestination = document.querySelector(
     '#transfer-form select[name="destinationClientId"]',
   );
-  const shareDestination = document.querySelector('#share-form select[name="destinationClientId"]');
   for (const client of state.clients) {
-    const shared = document.createElement('option');
-    shared.value = client.id;
-    shared.textContent = client.id;
-    shareDestination.append(shared);
-    if (client.read_packet_file) {
-      const dest = document.createElement('option');
-      dest.value = client.id;
-      dest.textContent = client.id;
-      fileDestination.append(dest);
-    }
+    if (!client.read_packet_file) continue;
+    const dest = document.createElement('option');
+    dest.value = client.id;
+    dest.textContent = client.id;
+    fileDestination.append(dest);
   }
 }
 
@@ -443,32 +459,41 @@ async function previewClipboard() {
 
 async function refreshClipboard() {
   const projectId = document.querySelector('#clipboard-form select[name="projectId"]').value;
-  const packetSelect = document.querySelector('#share-form select[name="packetId"]');
-  packetSelect.replaceChildren();
   const drafts = document.querySelector('#draft-list');
   drafts.replaceChildren();
   if (!projectId) return;
   const history = await api(`/api/v1/projects/${encodeURIComponent(projectId)}/history`);
-  for (const packet of history.packets) {
-    const option = document.createElement('option');
-    option.value = packet.id;
-    option.textContent = `${packet.body.source_client} ${packet.id.slice(0, 8)}`;
-    packetSelect.append(option);
-  }
   const rows = await api(`/api/v1/projects/${encodeURIComponent(projectId)}/reply-drafts`);
   if (rows.length === 0) {
-    drafts.append(element('p', 'No reply drafts.'));
+    drafts.append(element('p', '还没有模型回复。第一个模型读完输入后，回复会留在这里。'));
     return;
   }
   for (const draft of rows) {
+    const parent = history.packets.find((packet) => packet.id === draft.parentPacketId);
+    const original = (parent?.body.messages ?? []).map((message) => message.text).join('\n\n');
     const block = document.createElement('article');
     const scan = await api('/api/v1/privacy/preview', {
       method: 'POST',
-      body: JSON.stringify({ text: draft.text }),
+      body: JSON.stringify({ text: `${original}\n${draft.text}` }),
     });
+    if (draft.status === 'rejected') {
+      block.append(element('p', '这份回复已拒绝，不会转交。'));
+      drafts.append(block);
+      continue;
+    }
+    const reader = document.createElement('select');
+    reader.append(...clientOptions());
+    const processor = draft.sourceClientId;
+    const other = [...reader.options].find((option) => option.value !== processor);
+    if (other) reader.value = other.value;
     block.append(
-      element('h3', `${draft.status} ${draft.id}`),
-      element('p', `Parent ${draft.parentPacketId}. Source ${draft.sourceClientId}.`),
+      element(
+        'h3',
+        `${clientLabel(processor)} 的输出 · ${draft.status === 'draft' ? '尚未转交' : '已保存'}`,
+      ),
+      element('p', '原始输入，也就是前一个模型在做的事'),
+      element('pre', original || '找不到原始输入。'),
+      element('p', '模型输出'),
       element('pre', draft.text),
       element(
         'pre',
@@ -479,40 +504,74 @@ async function refreshClipboard() {
               .join('\n'),
       ),
     );
-    if (draft.status === 'draft') {
-      const ack = document.createElement('input');
-      ack.type = 'checkbox';
-      const label = document.createElement('label');
-      label.append(ack, document.createTextNode(' I reviewed these findings.'));
-      const approve = document.createElement('button');
-      approve.type = 'button';
-      approve.textContent = 'Approve draft';
-      approve.addEventListener('click', async () => {
-        try {
-          await api(`/api/v1/reply-drafts/${encodeURIComponent(draft.id)}/approve`, {
-            method: 'POST',
-            body: JSON.stringify({ acknowledgeFindings: ack.checked }),
-          });
-          say('Draft stored as a child packet. Copy it back yourself. Nothing was submitted.');
-          await refreshClipboard();
-        } catch (error) {
-          say(error.message);
-        }
-      });
-      block.append(label, approve);
-    }
-    if (draft.status === 'approved') {
-      const copy = document.createElement('button');
-      copy.type = 'button';
-      copy.textContent = 'Copy approved reply';
-      copy.addEventListener('click', async () => {
-        await navigator.clipboard.writeText(draft.text);
-        say('Copied. Paste it into the original application yourself.');
-      });
-      block.append(copy);
-    }
+    const ack = document.createElement('input');
+    ack.type = 'checkbox';
+    const ackLabel = document.createElement('label');
+    ackLabel.append(ack, document.createTextNode(' 我看过扫描结果，仍然让所选模型读取。'));
+    const hand = document.createElement('button');
+    hand.type = 'button';
+    hand.textContent = '让所选模型理解这份输出';
+    hand.addEventListener('click', () => {
+      void handOutputToReader({ draft, parent, readerId: reader.value, acknowledged: ack.checked });
+    });
+    const actions = document.createElement('div');
+    actions.className = 'row-actions';
+    actions.append(reader, hand);
+    block.append(ackLabel, actions);
     drafts.append(block);
   }
+}
+
+async function handOutputToReader({ draft, parent, readerId, acknowledged }) {
+  const original = (parent?.body.messages ?? []).map((message) => message.text).join('\n\n');
+  const briefing = `${original}\n${draft.text}`;
+  const scan = await api('/api/v1/privacy/preview', {
+    method: 'POST',
+    body: JSON.stringify({ text: briefing }),
+  });
+  if (scan.findings.length > 0 && !acknowledged) {
+    say('扫描有结果。勾选已审阅后，才能让下一个模型读取。');
+    return;
+  }
+  const replyPacket =
+    draft.status === 'draft'
+      ? await api(`/api/v1/reply-drafts/${encodeURIComponent(draft.id)}/approve`, {
+          method: 'POST',
+          body: JSON.stringify({ acknowledgeFindings: acknowledged }),
+        })
+      : { id: draft.packetId };
+  if (!replyPacket.id) {
+    say('这份回复还没有保存成 packet。');
+    return;
+  }
+  const composed = await api('/api/v1/packets', {
+    method: 'POST',
+    body: JSON.stringify({
+      projectId: draft.projectId,
+      parentPacketId: replyPacket.id,
+      sourceClient: draft.sourceClientId,
+      sourceRef: `understand:${draft.id}`,
+      title: `理解 ${clientLabel(draft.sourceClientId)} 的输出`,
+      messages: [
+        {
+          role: 'user',
+          text: `请根据下面的原始输入，理解前一个模型在做什么，并阅读它的输出。\n\n原始输入：\n${original}`,
+        },
+        { role: 'assistant', text: draft.text },
+      ],
+    }),
+  });
+  await api('/api/v1/client-reads', {
+    method: 'POST',
+    body: JSON.stringify({
+      packetId: composed.id,
+      destinationClientId: readerId,
+      confirm: true,
+      acknowledgeFindings: acknowledged,
+    }),
+  });
+  say(`已批准 ${clientLabel(readerId)} 读取原始输入和这份输出。没有打开它，也没有发送。`);
+  await refreshClipboard();
 }
 
 function card(title, text) {

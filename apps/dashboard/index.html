@@ -15,15 +15,15 @@
       <p id="service-line">Checking the local service.</p>
     </header>
     <nav>
-      <button type="button" data-view="overview" class="active">Overview</button>
+      <button type="button" data-view="clipboard" class="active">交接</button>
+      <button type="button" data-view="overview">Overview</button>
       <button type="button" data-view="projects">Projects</button>
       <button type="button" data-view="context">Context</button>
       <button type="button" data-view="transfers">Transfers</button>
-      <button type="button" data-view="clipboard">Clipboard</button>
       <button type="button" data-view="history">History</button>
     </nav>
     <main>
-      <section id="overview">
+      <section id="overview" hidden>
         <h2>Overview</h2>
         <div id="overview-body"></div>
       </section>
@@ -82,63 +82,51 @@
         </form>
         <article id="transfer-detail" hidden></article>
       </section>
-      <section id="clipboard" hidden>
-        <h2>Clipboard</h2>
+      <section id="clipboard">
+        <h2>交给一个模型，再让另一个模型理解</h2>
         <p>
-          Paste selected text from Grok, ChatGPT, or another application into the box. ContextBridge
-          does not read the system clipboard and does not send the text until you create a packet
-          and approve a destination.
+          你选择谁处理输入，以及谁来读它的输出。ContextBridge
+          不调用模型，不打开应用，也不代你发送。没有批准的模型读不到内容。
         </p>
-        <form id="clipboard-form">
+        <form id="clipboard-form" class="handoff-step">
+          <h3>1. 输入，选择处理它的模型</h3>
           <label
-            >Project
-            <select name="projectId" required></select
-          ></label>
+            >项目
+            <select name="projectId" required></select>
+          </label>
           <label
-            >Source
-            <select name="sourceClient" required></select
-          ></label>
+            >这段输入来自
+            <select name="sourceClient" required></select>
+          </label>
           <label
-            >Source reference
-            <input name="sourceRef" placeholder="conversation label or URL you type yourself"
-          /></label>
-          <label>Title <input name="title" placeholder="Clipboard import" /></label>
+            >交给哪个模型处理
+            <select name="processorClient" required></select>
+          </label>
+          <label>标题 <input name="title" placeholder="例如：解释这段接口" /></label>
           <label
-            >Pasted text
+            >输入
             <textarea
               name="text"
               required
               rows="12"
-              placeholder="Paste here. Newlines stay intact."
+              placeholder="写下要处理的内容。换行会原样保留。"
             ></textarea>
           </label>
-          <button type="button" id="clipboard-preview">Preview and scan</button>
-          <button type="submit">Create packet</button>
+          <label
+            ><input name="acknowledgeFindings" type="checkbox" />
+            我看过扫描结果，仍然批准所选模型读取。</label
+          >
+          <button type="button" id="clipboard-preview">预览并扫描</button>
+          <button type="submit">交给这个模型</button>
         </form>
         <article id="clipboard-preview-body" hidden></article>
-        <form id="share-form">
-          <h3>Approve sharing</h3>
-          <label
-            >Packet
-            <select name="packetId" required></select
-          ></label>
-          <label
-            >Destination client
-            <select name="destinationClientId" required></select
-          ></label>
-          <label
-            ><input name="acknowledgeFindings" type="checkbox" /> I reviewed the privacy findings
-            and still want to share this text.</label
-          >
-          <label
-            ><input name="acknowledgeChild" type="checkbox" /> This packet already has a child, and
-            I still want to share this packet.</label
-          >
-          <button type="submit">Approve for this client</button>
-        </form>
-        <h3>Reply drafts</h3>
-        <p>A draft stays unapproved until you accept it. Copy the accepted text back yourself.</p>
-        <div id="draft-list"></div>
+        <div class="handoff-step">
+          <h3>2. 选择另一个模型来理解输出</h3>
+          <p>
+            前一个模型的回复存成草稿后会出现在这里。你再选一个模型。它读到的是原始输入加上这份输出，因此能看到前一个模型在做什么。草稿在你按下按钮之前不会转交。
+          </p>
+          <div id="draft-list"></div>
+        </div>
       </section>
       <section id="history" hidden>
         <h2>History</h2>

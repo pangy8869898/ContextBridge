@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { Readable, Writable } from 'node:stream';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -90,6 +90,12 @@ describe('MCP and clipboard', () => {
       'get_packet_markdown',
       'get_inbox',
       'save_reply_draft',
+      'get_active_session',
+      'get_project_context',
+      'search_project_memory',
+      'get_message',
+      'get_recent_activity',
+      'save_interaction_draft',
     ]);
     for (const tool of listed.tools) {
       expect(tool.inputSchema).toMatchObject({ type: 'object' });
@@ -221,7 +227,7 @@ describe('MCP and clipboard', () => {
     expect(legacy.client.getProtocolEra()).toBe('legacy');
     expect(legacy.client.getNegotiatedProtocolVersion()).toBe('2025-11-25');
     const legacyTools = await legacy.client.listTools();
-    expect(legacyTools.tools).toHaveLength(6);
+    expect(legacyTools.tools).toHaveLength(12);
 
     const forwarded = await forwardMcpLine({
       url: `http://127.0.0.1:${running.port}/mcp`,
@@ -279,6 +285,13 @@ describe('MCP and clipboard', () => {
       stderr: () => undefined,
     });
     expect(missing).toBe(1);
+    const { resolveMcpToken } = await import('../src/mcp-stdio.js');
+    const tokenFile = path.join(tempDir(), 'mcp.env');
+    writeFileSync(tokenFile, 'CONTEXTBRIDGE_MCP_TOKEN=abcdef0123456789abcdef0123456789\n');
+    expect(resolveMcpToken({ CONTEXTBRIDGE_MCP_TOKEN_FILE: tokenFile })).toBe(
+      'abcdef0123456789abcdef0123456789',
+    );
+    expect(resolveMcpToken({})).toBe('');
     const dashboard = readFileSync(
       path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/dashboard/app.js'),
       'utf8',

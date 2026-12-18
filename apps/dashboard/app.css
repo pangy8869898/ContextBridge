@@ -104,6 +104,23 @@ pre {
   font-size: 13px;
 }
 
+.handoff-step {
+  border-left: 3px solid #1d1a16;
+  padding-left: 14px;
+  margin: 18px 0;
+}
+
+.handoff-step h3 {
+  margin-top: 0;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
 #notice {
   font-family: ui-sans-serif, system-ui, sans-serif;
   min-height: 1.2em;

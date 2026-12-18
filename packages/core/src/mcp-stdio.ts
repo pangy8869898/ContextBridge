@@ -1,5 +1,26 @@
+import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import readline from 'node:readline';
+
+/** Prefer the environment variable. A file path is for macOS apps that can pass a path and cannot see a shell variable. */
+export function resolveMcpToken(env: NodeJS.ProcessEnv): string {
+  const direct = env.CONTEXTBRIDGE_MCP_TOKEN ?? '';
+  if (direct.length >= 32) return direct;
+  const filePath = env.CONTEXTBRIDGE_MCP_TOKEN_FILE;
+  if (filePath === undefined || filePath.length === 0) return '';
+  let text: string;
+  try {
+    text = readFileSync(filePath, 'utf8');
+  } catch {
+    return '';
+  }
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('CONTEXTBRIDGE_MCP_TOKEN=')) continue;
+    return trimmed.slice('CONTEXTBRIDGE_MCP_TOKEN='.length).trim();
+  }
+  return '';
+}
 
 /**
  * Stdio proxy for clients that cannot open Streamable HTTP themselves.
