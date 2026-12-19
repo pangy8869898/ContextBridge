@@ -2,11 +2,15 @@ import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import readline from 'node:readline';
 
-/** Prefer the environment variable. A file path is for macOS apps that can pass a path and cannot see a shell variable. */
-export function resolveMcpToken(env: NodeJS.ProcessEnv): string {
+/**
+ * Prefer CONTEXTBRIDGE_MCP_TOKEN. Otherwise read CONTEXTBRIDGE_MCP_TOKEN from a file.
+ * `tokenFile` is the path passed on the command line. The Agents Window can pass args
+ * and still drop envFile, so the path has to travel as an argument.
+ */
+export function resolveMcpToken(env: NodeJS.ProcessEnv, tokenFile?: string): string {
   const direct = env.CONTEXTBRIDGE_MCP_TOKEN ?? '';
   if (direct.length >= 32) return direct;
-  const filePath = env.CONTEXTBRIDGE_MCP_TOKEN_FILE;
+  const filePath = tokenFile && tokenFile.length > 0 ? tokenFile : env.CONTEXTBRIDGE_MCP_TOKEN_FILE;
   if (filePath === undefined || filePath.length === 0) return '';
   let text: string;
   try {

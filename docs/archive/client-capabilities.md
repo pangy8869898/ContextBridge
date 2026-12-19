@@ -32,3 +32,11 @@ The protocol id `grok` is a listed client with `read_packet_file: false`. It is 
 | Clipboard transfer | Partially supported as a product path: the dashboard accepts pasted text and does not read the system clipboard. No paste from ChatGPT was taken in this session. | Same dashboard path. No paste from Cursor was taken in this session. |
 
 Official Cursor MCP documentation fetched from `https://cursor.com/docs/context/mcp` on 2026-12-18 (page updated 2026-12-09) describes the Agents Window, requires `type: "stdio"` for a local command, and documents `envFile` for stdio only. The installed app's bundle id matches Cursor's stable channel id in Cursor's deployment docs.
+
+## Named conversations, 2026-12-18
+
+Project `test 1` exists (`1bc41534-b9df-4426-8381-1595977ab550`). It has no conversation rows and no bindings. That database state is not a chat in either application.
+
+ChatGPT.app, bundle `com.openai.codex`, documents `codex://threads/new` for a new local chat and `codex://threads/<thread-id>` to reopen one. The commands page also documents Rename chat (`Cmd+Option+R`) and Copy chat deep link (`Cmd+Option+L`). There is no title parameter. `open codex://threads/new` returned success once during this check, and ChatGPT.app was running. Screen Recording was off, so the new chat was not seen and its name was not checked. No thread id was copied, so none was stored. ChatGPT Classic’s `chatgpt://` scheme has no documented thread route.
+
+Cursor’s documented deeplinks are prompt, command, and rule. The prompt link fills a composer and does not submit. Cursor staff have said there is no link that opens a new agent chat. No Cursor chat named `test 1` was created or observed. MCP being connected does not add one.

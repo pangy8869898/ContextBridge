@@ -69,6 +69,10 @@ After migration 5, health on `127.0.0.1:47321` was `ok` and `contextbridge init`
 
 `.tmp/ContextBridge.app` was rebuilt, ad-hoc signed as `dev.contextbridge.macos`, and launched as pid 98403. Screen Recording for this session is off, so the window was not seen and no control was clicked. That is not a UI pass.
 
+## Named conversation test, 2026-12-18
+
+Project `test 1` is in the local store and has no binding. `open codex://threads/new` was issued once. The command exited 0, and `/Applications/ChatGPT.app` (`com.openai.codex`) was running. The window was not visible to this session, so a chat titled `test 1` was not confirmed. Cursor was not given a prompt link, because that link does not create a named agent chat.
+
 ## Not done
 
 `get_inbox`, `get_packet`, and `save_reply_draft` from the running Cursor agent. Any Accessibility role count. Insertion of a marker. A ChatGPT tool call. The ChatGPT-to-Cursor round trip.

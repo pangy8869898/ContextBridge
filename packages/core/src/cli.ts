@@ -37,7 +37,7 @@ export function main(argv: string[], io: Io = defaultIo()): number {
     const parsed = parse(argv);
     if (parsed.command[0] === 'mcp-stdio' && parsed.command.length === 1) {
       const url = process.env.CONTEXTBRIDGE_MCP_URL ?? 'http://127.0.0.1:47321/mcp';
-      const token = resolveMcpToken(process.env);
+      const token = resolveMcpToken(process.env, optional(parsed, 'token-file'));
       if (token.length < 32) {
         io.stderr(
           'Set CONTEXTBRIDGE_MCP_TOKEN, or CONTEXTBRIDGE_MCP_TOKEN_FILE to a file that contains CONTEXTBRIDGE_MCP_TOKEN. Use the MCP client token, not config/auth-token.',
