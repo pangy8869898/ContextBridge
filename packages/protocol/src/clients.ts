@@ -1,10 +1,10 @@
-export const CLIENT_IDS = ['chatgpt', 'claude-code', 'codex', 'cursor', 'grok'] as const;
+export const CLIENT_IDS = ['chatgpt', 'claude-code', 'codex', 'cursor', 'grok', 'claude-desktop'] as const;
 
 export type ClientId = (typeof CLIENT_IDS)[number];
 
 export interface ClientRecord {
   id: ClientId;
-  kind: 'browser' | 'coding-agent';
+  kind: 'browser' | 'coding-agent' | 'desktop-app';
   /** The adapter can read a page the person already has open, after they click capture. */
   capture_page: boolean;
   /** The adapter can append into a composer. It cannot press Send. */
@@ -67,13 +67,22 @@ export const CLIENTS: readonly ClientRecord[] = [
     write_reply_file: false,
     adapter_shipped: false,
   },
+  {
+    id: 'claude-desktop',
+    kind: 'desktop-app',
+    capture_page: false,
+    insert_composer: false,
+    read_packet_file: false,
+    write_reply_file: false,
+    adapter_shipped: false,
+  },
 ];
 
 export function clientById(id: string): ClientRecord | undefined {
   return CLIENTS.find((client) => client.id === id);
 }
 
-/** Phase 1 file handoff. Grok is listed and is not a file destination yet. */
+/** File handoff. Grok and Claude Desktop are listed and are not file destinations. */
 export function supportsFileExport(id: string): boolean {
   return clientById(id)?.read_packet_file === true;
 }

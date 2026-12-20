@@ -50,11 +50,12 @@ final class ContextModel: ObservableObject {
   @Published var selectedSessionId: String?
   @Published var bindingLabel = ""
   @Published var bindingRef = ""
-  @Published var chatLink = ""
+  @Published var chatLinks: [String: String] = [:]
   @Published var captureEnabled = false
   private var activeSessionId: String?
   private var ownedCore: Process?
   private var permissionRequested = false
+  private var statusCache: (at: Date, values: [String: [IntegrationLine]]) = (.distantPast, [:])
   private let api = CoreAPI()
 
   var selectedProject: ProjectRow? {
@@ -296,60 +297,95 @@ final class ContextModel: ObservableObject {
     }
   }
 
-  func createChatGPTChat() {
-    if chatgptLink != nil {
-      notice = "A ChatGPT chat is already linked. A second chat was not opened."
+  func createOrConnect(_ app: DesktopChatApp) {
+    if linkedBinding(app.id) != nil {
+      notice = "A \(app.title) chat is already linked. A second chat was not opened."
       return
     }
-    openExternal("codex://threads/new")
     let name = selectedProject?.name ?? "this project"
-    notice = "ChatGPT.app was asked to open a new local chat. Name it \(name) with Cmd+Option+R, then press Cmd+Option+L and paste the link. No message was typed or sent."
+    switch app.id {
+    case "chatgpt":
+      openExternal("codex://threads/new")
+      notice = "ChatGPT.app was asked to open a new local chat. Name it \(name) with Cmd+Option+R, then press Cmd+Option+L and paste the link. No message was typed or sent."
+    case "cursor":
+      openApplication(app)
+      notice = "Cursor is open. Create a chat and name it \(name) yourself. Cursor publishes no link that creates, names, or reopens one agent chat, so nothing was bound."
+    case "claude-desktop":
+      openExternal("claude://claude.ai/new")
+      notice = "Claude Desktop was asked to open a new chat. It has no title parameter, so name it \(name) yourself and paste the chat URL. No prompt was filled and nothing was sent."
+    default:
+      openApplication(app)
+      notice = "\(app.title) was opened. This application has no conversation link, so nothing was bound."
+    }
   }
 
-  func connectChatGPTLink() async {
+  func connectChatLink(_ app: DesktopChatApp) async {
+    guard app.canBind else { return }
     guard let project = selectedProject else {
       notice = "Select a project first."
       return
     }
-    if chatgptLink != nil {
-      notice = "A ChatGPT chat is already linked. A second link was not saved."
+    if linkedBinding(app.id) != nil {
+      notice = "A \(app.title) chat is already linked. A second link was not saved."
       return
     }
-    guard let thread = chatgptThreadId(from: chatLink) else {
-      notice = "Paste the link ChatGPT copies with Cmd+Option+L. It starts with codex://threads/ and is not an id typed by ContextBridge."
+    guard let external = conversationRef(app.id, from: chatLinks[app.id] ?? "") else {
+      notice = app.id == "claude-desktop"
+        ? "Paste the Claude chat URL. It contains /chat/ and the conversation id. ContextBridge does not invent one."
+        : "Paste the link ChatGPT copies with Cmd+Option+L. It starts with codex://threads/ and is not an id typed by ContextBridge."
       return
     }
     await perform {
       let created = try await self.api.createBinding(
         projectId: project.id,
-        clientId: "chatgpt",
+        clientId: app.id,
         label: project.name,
-        externalRef: thread
+        externalRef: external
       )
       _ = try await self.api.confirmBinding(created.id)
-      self.chatLink = ""
+      var links = self.chatLinks
+      links[app.id] = ""
+      self.chatLinks = links
       try await self.loadProject(project.id)
-      self.notice = "Saved the pasted ChatGPT link. The chat title in the sidebar was not read."
+      self.notice = "Saved the pasted \(app.title) link. The sidebar title was not read."
     }
   }
 
-  func openChatGPTChat() {
-    guard let thread = chatgptLink?.externalRef else {
-      notice = "No ChatGPT link is saved, so no chat was opened."
-      return
+  func openChat(_ app: DesktopChatApp) {
+    switch app.id {
+    case "chatgpt":
+      guard let thread = linkedBinding(app.id)?.externalRef else {
+        notice = "No ChatGPT link is saved, so no chat was opened."
+        return
+      }
+      openExternal("codex://threads/\(thread)")
+      notice = "Asked ChatGPT.app to reopen the linked chat. That does not show whether the sidebar title matches the project."
+    case "claude-desktop":
+      guard let thread = linkedBinding(app.id)?.externalRef else {
+        notice = "No Claude Desktop link is saved, so no chat was opened."
+        return
+      }
+      openExternal("claude://claude.ai/chat/\(thread)")
+      notice = "Asked Claude Desktop to reopen the linked chat. An invalid id opens recent chats instead, and the sidebar title was not read."
+    default:
+      openApplication(app)
+      if app.id == "cursor" {
+        let name = selectedProject?.name ?? "this project"
+        notice = "Cursor is open. Create a chat and name it \(name) yourself. Nothing was bound."
+      }
     }
-    openExternal("codex://threads/\(thread)")
-    notice = "Asked ChatGPT.app to reopen the linked chat. That does not show whether the sidebar title matches the project."
   }
 
-  func openCursorForManualChat() {
-    NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/Cursor.app"))
-    let name = selectedProject?.name ?? "this project"
-    notice = "Cursor is open. Create a chat and name it \(name) yourself. Cursor publishes no link that creates, names, or reopens one agent chat, so nothing was bound."
+  func linkedBinding(_ clientId: String) -> BindingRow? {
+    bindings.first { $0.clientId == clientId && ($0.externalRef?.isEmpty == false) }
   }
 
-  private var chatgptLink: BindingRow? {
-    bindings.first { $0.clientId == "chatgpt" && ($0.externalRef?.isEmpty == false) }
+  private func conversationRef(_ clientId: String, from raw: String) -> String? {
+    switch clientId {
+    case "chatgpt": return chatgptThreadId(from: raw)
+    case "claude-desktop": return claudeConversationId(from: raw)
+    default: return nil
+    }
   }
 
   private func chatgptThreadId(from raw: String) -> String? {
@@ -358,6 +394,32 @@ final class ContextModel: ObservableObject {
     let thread = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
     if thread.isEmpty || thread == "new" || thread.contains("/") { return nil }
     return thread
+  }
+
+  private func claudeConversationId(from raw: String) -> String? {
+    let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let url = URL(string: trimmed) else { return nil }
+    let host = url.host?.lowercased()
+    let scheme = url.scheme?.lowercased()
+    let allowed = (scheme == "claude" && host == "claude.ai") || (scheme == "https" && host == "claude.ai")
+    guard allowed else { return nil }
+    let parts = url.path.split(separator: "/").map(String.init)
+    guard parts.count == 2, parts[0] == "chat", isConversationUuid(parts[1]) else { return nil }
+    return parts[1].lowercased()
+  }
+
+  private func isConversationUuid(_ value: String) -> Bool {
+    let parts = value.split(separator: "-").map(String.init)
+    let lengths = [8, 4, 4, 4, 12]
+    guard parts.count == lengths.count else { return false }
+    for (part, length) in zip(parts, lengths) {
+      if part.count != length || part.contains(where: { !$0.isHexDigit }) { return false }
+    }
+    return true
+  }
+
+  private func openApplication(_ app: DesktopChatApp) {
+    NSWorkspace.shared.open(URL(fileURLWithPath: app.bundlePath))
   }
 
   private func openExternal(_ raw: String) {
@@ -387,7 +449,7 @@ final class ContextModel: ObservableObject {
       _ = try await self.api.setCapture(sessionId: sessionId, enabled: enabled)
       self.captureEnabled = enabled
       self.notice = enabled
-        ? "Session capture is permitted for a confirmed binding. This app is not reading ChatGPT or Cursor windows."
+        ? "Session capture is permitted for a confirmed binding. This app is not reading application windows."
         : "Session capture is off."
     }
   }
@@ -454,6 +516,83 @@ final class ContextModel: ObservableObject {
 
   func runningBundles() -> Set<String> {
     Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+  }
+
+  func statusLines(for app: DesktopChatApp) -> [IntegrationLine] {
+    if Date().timeIntervalSince(statusCache.at) < 2, let cached = statusCache.values[app.id] {
+      return cached
+    }
+    let running = runningBundles()
+    let detected = app.bundleIds.contains { running.contains($0) }
+    var lines = [
+      IntegrationLine(label: "Application", value: detected ? "detected" : "not detected"),
+    ]
+    if app.id == "claude-desktop" {
+      lines.append(IntegrationLine(label: "MCP config", value: claudeMcpConfigured() ? "configured" : "not configured"))
+      lines.append(IntegrationLine(label: "MCP process", value: commandContains("claude-desktop-mcp.env") ? "started by Claude" : "not started"))
+      let log = claudeMcpLog()
+      lines.append(IntegrationLine(label: "MCP handshake", value: log.initialize ? "initialize seen in Claude's log" : "not seen"))
+      lines.append(IntegrationLine(label: "Tool discovery", value: log.toolsList ? "tools/list seen in Claude's log" : "not seen"))
+    } else if app.id == "cursor" {
+      lines.append(IntegrationLine(label: "MCP process", value: commandContains("cursor-mcp.env") ? "started" : "not started"))
+      lines.append(IntegrationLine(label: "MCP handshake", value: "not recorded by the Core"))
+    } else {
+      lines.append(IntegrationLine(label: "MCP config", value: "not configured"))
+    }
+    let bound = linkedBinding(app.id) != nil
+    lines.append(IntegrationLine(label: "Conversation", value: bound ? "bound" : "not bound"))
+    lines.append(IntegrationLine(label: "Reopen", value: "not verified"))
+    lines.append(IntegrationLine(label: "Project memory", value: "not recorded"))
+    var values = statusCache.values
+    values[app.id] = lines
+    statusCache = (Date(), values)
+    return lines
+  }
+
+  private func claudeMcpConfigured() -> Bool {
+    let url = URL(fileURLWithPath: NSHomeDirectory())
+      .appending(path: "Library/Application Support/Claude/claude_desktop_config.json")
+    guard let data = try? Data(contentsOf: url),
+          let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let servers = json["mcpServers"] as? [String: Any],
+          let entry = servers["contextbridge"] as? [String: Any],
+          let command = entry["command"] as? String,
+          command == "/opt/homebrew/bin/node",
+          let args = entry["args"] as? [String],
+          args.contains("mcp-stdio"),
+          args.contains(where: { $0.hasSuffix("claude-desktop-mcp.env") })
+    else { return false }
+    let raw = String(data: data, encoding: .utf8) ?? ""
+    return !raw.contains("CONTEXTBRIDGE_MCP_TOKEN=")
+  }
+
+  private func claudeMcpLog() -> (initialize: Bool, toolsList: Bool) {
+    let url = URL(fileURLWithPath: NSHomeDirectory()).appending(path: "Library/Logs/Claude/mcp.log")
+    guard let text = try? String(contentsOf: url, encoding: .utf8) else { return (false, false) }
+    let lines = text.split(separator: "\n").suffix(80)
+    let relevant = lines.filter { $0.contains("[contextbridge]") }
+    return (
+      relevant.contains { $0.contains("method=\"initialize\"") },
+      relevant.contains { $0.contains("method=\"tools/list\"") }
+    )
+  }
+
+  private func commandContains(_ needle: String) -> Bool {
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: "/bin/ps")
+    process.arguments = ["-ax", "-o", "command="]
+    let pipe = Pipe()
+    process.standardOutput = pipe
+    process.standardError = Pipe()
+    do {
+      try process.run()
+      process.waitUntilExit()
+    } catch {
+      return false
+    }
+    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    let text = String(data: data, encoding: .utf8) ?? ""
+    return text.contains(needle)
   }
 
   private func perform(_ work: () async throws -> Void) async {
@@ -548,8 +687,9 @@ struct MemoryPane: View {
         TextField("Search", text: $model.query)
         Picker("Application", selection: $model.filterClient) {
           Text("All").tag("")
-          Text("ChatGPT").tag("chatgpt")
-          Text("Cursor").tag("cursor")
+          ForEach(desktopChatApps) { app in
+            Text(app.title).tag(app.id)
+          }
         }
         .frame(width: 160)
         Button("Apply") {
@@ -575,43 +715,106 @@ struct MemoryPane: View {
   }
 }
 
+struct DesktopChatApp: Identifiable {
+  let id: String
+  let title: String
+  let bundlePath: String
+  let bundleIds: [String]
+  let unlinkedStatus: String
+  let linkedStatus: String
+  let pasteLabel: String
+  let canBind: Bool
+}
+
+struct IntegrationLine: Identifiable {
+  var id: String { label }
+  let label: String
+  let value: String
+}
+
+let desktopChatApps: [DesktopChatApp] = [
+  DesktopChatApp(
+    id: "chatgpt",
+    title: "ChatGPT",
+    bundlePath: "/Applications/ChatGPT.app",
+    bundleIds: ["com.openai.chat", "com.openai.codex"],
+    unlinkedStatus: "No chat link. A new chat can be opened in ChatGPT.app. Its name is not set from here.",
+    linkedStatus: "Linked to the chat whose link you pasted. The sidebar title was not read.",
+    pasteLabel: "Paste the ChatGPT chat link",
+    canBind: true
+  ),
+  DesktopChatApp(
+    id: "cursor",
+    title: "Cursor",
+    bundlePath: "/Applications/Cursor.app",
+    bundleIds: ["com.todesktop.230313mzl4w4u92"],
+    unlinkedStatus: "No supported conversation link. A connected MCP server does not create or reopen a named chat.",
+    linkedStatus: "No supported conversation link. A connected MCP server does not create or reopen a named chat.",
+    pasteLabel: "",
+    canBind: false
+  ),
+  DesktopChatApp(
+    id: "claude-desktop",
+    title: "Claude Desktop",
+    bundlePath: "/Applications/Claude.app",
+    bundleIds: ["com.anthropic.claudefordesktop"],
+    unlinkedStatus: "No chat link. Claude Desktop can open a new chat, and it cannot name that chat from here.",
+    linkedStatus: "Linked to the chat id you pasted. The sidebar title was not read.",
+    pasteLabel: "Paste the Claude chat link",
+    canBind: true
+  ),
+]
+
 struct ChatsPane: View {
   @EnvironmentObject private var model: ContextModel
 
   var body: some View {
     let projectName = model.selectedProject?.name ?? "No project selected"
-    let chatgpt = model.bindings.first { $0.clientId == "chatgpt" && ($0.externalRef?.isEmpty == false) }
     VStack(alignment: .leading, spacing: 16) {
       Text("Project: \(projectName)").font(.title2)
-      chatBlock(
-        title: "ChatGPT",
-        status: chatgpt == nil
-          ? "No chat link. A new chat can be opened in ChatGPT.app. Its name is not set from here."
-          : "Linked to the chat whose link you pasted. The sidebar title was not read.",
-        create: { model.createChatGPTChat() },
-        open: { model.openChatGPTChat() },
-        openEnabled: chatgpt != nil
-      )
-      if let chatgpt {
-        Button("Remove ChatGPT link") { Task { await model.removeBinding(chatgpt.id) } }
-      } else {
-        TextField("Paste the ChatGPT chat link", text: $model.chatLink)
-        Button("Save pasted chat link") { Task { await model.connectChatGPTLink() } }
-          .disabled(model.chatLink.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+      ForEach(desktopChatApps) { app in
+        let linked = model.linkedBinding(app.id)
+        VStack(alignment: .leading, spacing: 8) {
+          chatBlock(
+            title: app.title,
+            status: linked == nil ? app.unlinkedStatus : app.linkedStatus,
+            create: { model.createOrConnect(app) },
+            open: { model.openChat(app) },
+            openEnabled: app.canBind ? linked != nil : true
+          )
+          if app.canBind {
+            if let linked {
+              Button("Remove \(app.title) link") { Task { await model.removeBinding(linked.id) } }
+            } else {
+              TextField(app.pasteLabel, text: chatLink(app))
+              Button("Save pasted chat link") { Task { await model.connectChatLink(app) } }
+                .disabled((model.chatLinks[app.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+          }
+          ForEach(model.statusLines(for: app)) { line in
+            Text("\(line.label): \(line.value)")
+              .font(.caption2)
+              .foregroundStyle(.secondary)
+          }
+        }
       }
-      chatBlock(
-        title: "Cursor",
-        status: "No supported conversation link. A connected MCP server does not create or reopen a named chat.",
-        create: { model.openCursorForManualChat() },
-        open: { model.openCursorForManualChat() },
-        openEnabled: true
-      )
-      Text("Name a ChatGPT chat with Cmd+Option+R. Copy its link with Cmd+Option+L. Cursor has no equivalent link. Nothing is sent automatically.")
+      Text("Name a ChatGPT chat with Cmd+Option+R and copy its link with Cmd+Option+L. Claude Desktop has no title parameter; paste the chat URL, which ends in the conversation id. Cursor has no equivalent link. Nothing is sent automatically.")
         .font(.caption)
         .foregroundStyle(.secondary)
     }
     .padding(16)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+
+  private func chatLink(_ app: DesktopChatApp) -> Binding<String> {
+    Binding(
+      get: { model.chatLinks[app.id] ?? "" },
+      set: { value in
+        var links = model.chatLinks
+        links[app.id] = value
+        model.chatLinks = links
+      }
+    )
   }
 
   private func chatBlock(
@@ -638,8 +841,9 @@ struct CapturePane: View {
   var body: some View {
     Form {
       Picker("Source application", selection: $model.sourceClient) {
-        Text("ChatGPT").tag("chatgpt")
-        Text("Cursor").tag("cursor")
+        ForEach(desktopChatApps) { app in
+          Text(app.title).tag(app.id)
+        }
       }
       Picker("Role", selection: $model.role) {
         Text("User input").tag("user")
@@ -670,8 +874,9 @@ struct ContextPane: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       Picker("Target application", selection: $model.targetClient) {
-        Text("Cursor").tag("cursor")
-        Text("ChatGPT").tag("chatgpt")
+        ForEach(desktopChatApps) { app in
+          Text(app.title).tag(app.id)
+        }
       }
       .frame(width: 240)
       Text("Mode: manual. The preview is the exact text that Copy will place on the clipboard.")
@@ -776,7 +981,7 @@ struct AppsPane: View {
       }
       .padding(.vertical, 6)
     }
-    Text("A detected process is not a connection. Cursor MCP stays disconnected until a real handshake is observed.")
+    Text("A detected process, a config entry, and a log line are separate checks. None of them is a Connected state. The Core does not store a handshake.")
       .font(.caption)
       .padding(12)
   }
@@ -792,7 +997,7 @@ struct SettingsPane: View {
       Button("Recheck Core") { Task { await model.refresh() } }
       LabeledContent("Storage") { Text(NSHomeDirectory() + "/.contextbridge") }
       LabeledContent("Accessibility") { Text(model.accessibility) }
-      Text("Accessibility is required to read a ChatGPT or Cursor window. Clipboard import, project memory, and session copy do not need it. Insertion and automatic capture stay unavailable until a trusted probe can read those windows.")
+      Text("Accessibility is required to read a ChatGPT, Cursor, or Claude Desktop window. Clipboard import, project memory, and session copy do not need it. Insertion and automatic capture stay unavailable until a trusted probe can read those windows.")
         .font(.caption)
         .foregroundStyle(.secondary)
       HStack {
@@ -800,7 +1005,13 @@ struct SettingsPane: View {
         Button("Recheck") { model.recheckAccessibility(prompt: false) }
         Button("Request permission once") { model.recheckAccessibility(prompt: true) }
       }
-      LabeledContent("Cursor MCP") { Text("disconnected") }
+      ForEach(desktopChatApps) { app in
+        Section(app.title) {
+          ForEach(model.statusLines(for: app)) { line in
+            LabeledContent(line.label) { Text(line.value) }
+          }
+        }
+      }
       Text(model.diagnostics).font(.caption).foregroundStyle(.secondary)
       Text("The dashboard token stays in the config file. This window does not show it. Rebuilding this app changes its ad-hoc signature, so macOS may forget an Accessibility grant.")
         .font(.caption)
@@ -853,7 +1064,7 @@ struct DeliveryRow: Decodable {
 }
 
 struct AdapterRow: Identifiable, Decodable {
-  var id: String { displayName }
+  let id: String
   let displayName: String
   let bundleIds: [String]
   let capabilities: [CapabilityRow]

@@ -970,7 +970,7 @@ export function recordDelivery(
 export function diagnostics(store: ContextStore): {
   core: { status: 'ok'; migration: number; bind: '127.0.0.1' };
   accessibility: 'unverified';
-  mcp: { handshakeObserved: false; cursor: 'disconnected'; note: string };
+  mcp: { handshakeObserved: false; cursor: 'disconnected'; claudeDesktop: 'disconnected'; note: string };
   adapters: ReturnType<typeof adapterReports>;
 } {
   return {
@@ -979,7 +979,8 @@ export function diagnostics(store: ContextStore): {
     mcp: {
       handshakeObserved: false,
       cursor: 'disconnected',
-      note: 'No Cursor MCP handshake has been recorded. A running process is not a connection.',
+      claudeDesktop: 'disconnected',
+      note: 'No Cursor or Claude Desktop MCP handshake has been recorded. A running process is not a connection.',
     },
     adapters: adapterReports(),
   };
