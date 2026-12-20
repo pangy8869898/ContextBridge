@@ -4,7 +4,7 @@ This page records observed results with real applications, kept apart from autom
 
 The summary of these results is the [capability matrix](../integrations/capability-matrix.md).
 
-The Claude Desktop checks ran against a local build that registers client id `claude-desktop`. That client id is not in the committed source on this branch. The results below are what was observed. They are not a claim that a checkout of this branch can repeat the setup.
+The Claude Desktop checks ran on 2026-12-18 against a build that registers client id `claude-desktop`. This branch now includes that client id. The results below are what was observed.
 
 ## Evidence rules
 
@@ -91,6 +91,10 @@ Result: no conversation with a chosen name was created or confirmed in any appli
 ## 2026-12-18: macOS app
 
 `.tmp/ContextBridge.app` was built, ad-hoc signed as `dev.contextbridge.macos`, and launched against the running Core. Screen Recording was off for the agent session, so the window was not captured and controls were not clicked by automation. No screenshot exists.
+
+## 2026-12-20: macOS window capture
+
+The app was rebuilt from the current source and launched. The process started. No window was available to Accessibility or Screen Recording, so no screenshot was taken. The Core was not listening on `127.0.0.1:47321` during that attempt.
 
 ## Not yet observed
 

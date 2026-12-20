@@ -4,18 +4,25 @@
 
 _Your subscriptions. Your models. Your memory._
 
-ContextBridge is a local-first, model-independent context layer. It gives you three things: freedom to choose the AI application that fits the task, project memory that is not locked inside one application, and control over what is shared, which application receives it, and when access ends. ContextBridge runs no model, needs no API key, and keeps everything on your Mac.
+ContextBridge is a local-first context layer for the AI applications you already use. It runs no model, needs no API key, and keeps project memory on your Mac.
+
+| Theme                 | What it means                                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| **AI Taste**          | Choose the application and model that fit the task. Keep the subscriptions and interfaces you already have.              |
+| **Agent Memory**      | Project context lives in one local store, so it is not locked inside a single application.                               |
+| **Agent Governance**  | You decide what is shared, which application receives it, and when that access ends.                                     |
+| **Great Convergence** | Independent AI platforms keep their own history. ContextBridge is a step toward carrying authorized context across them. |
 
 ## The problem
 
-Every AI application keeps its own history. Decisions made in one chat do not reach the next tool, so you re-explain the project, paste fragments by hand, and lose track of what was agreed. The more tools you use, the worse it gets.
+Every AI application keeps its own history. A decision made in one chat does not reach the next tool, so you re-explain the project, paste fragments by hand, and lose track of what was agreed.
 
 ## What ContextBridge does
 
 - **Keeps project memory in one place.** Approved notes and decisions live in a local SQLite store, organized by project.
 - **Lets each application read only what you authorize.** A context session grants one application a fixed set of approved records for a limited time. You can close or revoke it at any time.
 - **Brings work back as drafts.** An application can save its output to ContextBridge. Nothing becomes shared memory until you approve it.
-- **Works with what you already pay for.** Applications connect over MCP (Model Context Protocol) where they support it. Everywhere else, the clipboard works. ContextBridge never chooses or calls a model, never presses Send, and never reads another product's private API.
+- **Works with what you already pay for.** Applications connect over MCP where they support it. Everywhere else, the clipboard works. ContextBridge never chooses or calls a model, never presses Send, and never reads another product's private API.
 
 ## Workflow
 
@@ -62,36 +69,55 @@ flowchart LR
 
 One local Node.js process owns the database and serves a loopback HTTP API, a dashboard, and a Streamable HTTP MCP endpoint with twelve tools. A SwiftUI macOS app manages projects, memory, and sessions through that API. See [system design](docs/architecture/system-design.md).
 
+The interactive product demo and the architecture visualization are in [`apps/showcase`](apps/showcase/README.md). The demo is a browser simulation with sample data. It does not read `~/.contextbridge` and does not call an AI application.
+
+## Product demo
+
+From the repository root, with Node.js 22.13 or newer:
+
+```bash
+pnpm install
+pnpm --filter @contextbridge/showcase dev
+```
+
+The showcase source is in this repository. GitHub Pages is not published yet. See [showcase hosting](apps/showcase/README.md#github-pages).
+
 ## Verified so far
 
-Observed with the real applications on 2026-12-18. Evidence is in [integration results](docs/validation/integration-results.md).
+Observed with the real applications on 2026-12-18. Evidence is in [integration results](docs/validation/integration-results.md). A handshake is not interoperability: each later step is recorded separately.
 
 - **Claude Desktop.** It connected over MCP, retrieved approved project memory from an active session (`get_project_context` and `search_project_memory`), and saved its result back as a draft. The draft was then approved and the session revoked.
 - **Cursor.** It connected over MCP, listed the ContextBridge tools in an agent chat, and called `get_active_session`.
 - **Authorization boundary.** Retrieval is limited to the session's application, project, and selected records, and stops after the session expires, closes, or is revoked. This is covered by the automated suite.
-- **Model independence.** The committed suite is 81 automated tests, including a check that the code depends on no model, embedding, or provider SDK.
-
-Not yet verified: a full Claude Desktop → Cursor transfer (blocked by credential scope), any ChatGPT MCP call, and automatic conversation capture.
-
-The Claude Desktop checks used a local build that registers client id `claude-desktop`. The committed source on this branch does not include that client id. On a checkout of this branch, `mcp-client create --client claude-desktop` is rejected. See the [capability matrix](docs/integrations/capability-matrix.md).
+- **Model independence.** The suite is 82 automated tests, including a check that the code depends on no model, embedding, or provider SDK.
 
 ## Integration status
 
-| Application    | MCP connection   | Memory retrieval             | Drafts back                  | Clipboard   |
-| -------------- | ---------------- | ---------------------------- | ---------------------------- | ----------- |
-| Claude Desktop | Verified locally | Verified locally             | Verified locally             | Implemented |
-| Cursor         | Verified         | Implemented, not live-tested | Implemented, not live-tested | Implemented |
-| ChatGPT        | In progress      | In progress                  | In progress                  | Implemented |
+| Application    | MCP connection           | Memory retrieval             | Drafts back                  | Clipboard                    |
+| -------------- | ------------------------ | ---------------------------- | ---------------------------- | ---------------------------- |
+| Claude Desktop | Implemented and verified | Implemented and verified     | Implemented and verified     | Implemented, not live-tested |
+| Cursor         | Implemented and verified | Implemented, not live-tested | Implemented, not live-tested | Implemented, not live-tested |
+| ChatGPT        | In progress              | In progress                  | In progress                  | Implemented, not live-tested |
 
-Conversation creation, reopening, automatic capture, and synchronization are tracked separately in the full [capability matrix](docs/integrations/capability-matrix.md), the single source of truth.
+| Capability                                          | Status                                                                                                                                                  |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cross-application transfer, Claude Desktop → Cursor | In progress. The Claude Desktop leg was verified. Cursor retrieval has not run, because the current Cursor credential is scoped to a different project. |
+| Conversation creation, binding, and reopening       | Experimental or unsupported, depending on the application. No named conversation was created or confirmed.                                              |
+| Automatic conversation capture                      | In progress. The Core capture endpoint exists. No adapter feeds it.                                                                                     |
+| ChatGPT in a browser                                | Experimental. Fixture checks only, isolated from the Core.                                                                                              |
+| Claude Code and Codex file handoff                  | Implemented, not live-tested.                                                                                                                           |
+| Automatic chat synchronization                      | Unsupported. This is not a goal.                                                                                                                        |
+| Agentic teams                                       | Planned future direction. ContextBridge does not run or coordinate agents.                                                                              |
 
-## Screenshots and demo
+The full [capability matrix](docs/integrations/capability-matrix.md) is the single source of truth.
 
-There are no product screenshots in this repository. Screen capture was unavailable when the macOS app was tested. A showcase site with a simulated demo exists only as uncommitted local work, so this branch does not link to it.
+## Screenshots
+
+There are no product screenshots in this repository. The macOS app was rebuilt and launched for this presentation, and the process started, but no window was available to capture. The showcase site uses labeled placeholders. Those frames are not reconstructions of the native interface.
 
 ## Stack
 
-TypeScript (strict) on Node.js 22.13+, with the built-in `node:sqlite` and FTS5, and a Streamable HTTP and stdio MCP server built on Node's `http` module. The macOS app is SwiftUI. Testing uses Vitest, and the workspace uses pnpm. The Core has no runtime dependency on any model provider.
+TypeScript (strict) on Node.js 22.13+, with the built-in `node:sqlite` and FTS5, and a Streamable HTTP and stdio MCP server built on Node's `http` module. The macOS app is SwiftUI. The showcase is React, Vite, and Tailwind. Testing uses Vitest, and the workspace uses pnpm. The Core has no runtime dependency on any model provider.
 
 ## Getting started
 
@@ -106,7 +132,8 @@ node packages/core/dist/cli.js serve        # Core on 127.0.0.1:47321
 ```
 
 - **macOS app.** Run `apps/macos/build-app.sh && open .tmp/ContextBridge.app`.
-- **Connect an application.** See [Claude Desktop](docs/integrations/claude-desktop.md), [Cursor](docs/integrations/cursor.md), [ChatGPT](docs/integrations/chatgpt.md), or [coding agents](docs/integrations/coding-agents.md). Claude Desktop setup requires the uncommitted client id described above.
+- **Connect an application.** See [Claude Desktop](docs/integrations/claude-desktop.md), [Cursor](docs/integrations/cursor.md), [ChatGPT](docs/integrations/chatgpt.md), or [coding agents](docs/integrations/coding-agents.md).
+- **Showcase.** See [apps/showcase/README.md](apps/showcase/README.md).
 
 Full instructions are in [development setup](docs/development/setup.md).
 

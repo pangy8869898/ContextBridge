@@ -4,15 +4,15 @@
 
 ## Current result
 
-The committed suite is 81 tests. A local uncommitted memory test brings the working tree to 82. Both counts passed when last run.
+The suite is 82 tests. That count passed when last run on 2026-12-20.
 
-| Package                               | Files | Tests | Covers                                                                                                                                                                          |
-| ------------------------------------- | ----- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/privacy`                    | 1     | 15    | Secret and personal-data detection, redaction into a child packet.                                                                                                              |
-| `packages/protocol`                   | 4     | 18    | Canonical JSON and the known hash vector, schemas, selection scopes, composer checks.                                                                                           |
-| `experiments/browser-compatibility`   | 2     | 15    | Fixture page extraction and composer state. No live site.                                                                                                                       |
-| `packages/core`                       | 8     | 31    | Store, path confinement, recovery, HTTP auth and origin rules, MCP protocol and authorization, memory, sessions, bindings, capture, app lifecycle. The uncommitted tree has 32. |
-| Root `tests/no-model-runtime.test.ts` | 1     | 2     | No model, embedding, or provider SDK dependency. No provider call, vendor CLI spawn, or private ChatGPT API.                                                                    |
+| Package                               | Files | Tests | Covers                                                                                                                                             |
+| ------------------------------------- | ----- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/privacy`                    | 1     | 15    | Secret and personal-data detection, redaction into a child packet.                                                                                 |
+| `packages/protocol`                   | 4     | 18    | Canonical JSON and the known hash vector, schemas, selection scopes, composer checks.                                                              |
+| `experiments/browser-compatibility`   | 2     | 15    | Fixture page extraction and composer state. No live site.                                                                                          |
+| `packages/core`                       | 8     | 32    | Store, path confinement, recovery, HTTP auth and origin rules, MCP protocol and authorization, memory, sessions, bindings, capture, app lifecycle. |
+| Root `tests/no-model-runtime.test.ts` | 1     | 2     | No model, embedding, or provider SDK dependency. No provider call, vendor CLI spawn, or private ChatGPT API.                                       |
 
 The MCP tests connect a real `@modelcontextprotocol/client` to the Core over loopback. They negotiate `2025-11-25` through `initialize` and `2026-07-28` through `server/discover`. They also cover tool schemas, credential authentication and revocation, project scope, cross-client refusal, packet approval, reply drafts, session expiry, and the session target check.
 

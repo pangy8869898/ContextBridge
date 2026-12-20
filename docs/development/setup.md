@@ -30,14 +30,15 @@ node packages/core/dist/cli.js        # prints usage and exits 2; --help is not 
 
 ## Workspace
 
-| Package                                | Path                                | Notes                                                   |
-| -------------------------------------- | ----------------------------------- | ------------------------------------------------------- |
-| `@contextbridge/protocol`              | `packages/protocol`                 | Schemas, canonical JSON, hashing. No I/O.               |
-| `@contextbridge/privacy`               | `packages/privacy`                  | Scanner. No I/O.                                        |
-| `@contextbridge/core`                  | `packages/core`                     | Store, HTTP and MCP server, the `contextbridge` binary. |
-| `@contextbridge/browser-compatibility` | `experiments/browser-compatibility` | Fixture-only experiment. Never imported by the Core.    |
+| Package                                | Path                                | Notes                                                    |
+| -------------------------------------- | ----------------------------------- | -------------------------------------------------------- |
+| `@contextbridge/protocol`              | `packages/protocol`                 | Schemas, canonical JSON, hashing. No I/O.                |
+| `@contextbridge/privacy`               | `packages/privacy`                  | Scanner. No I/O.                                         |
+| `@contextbridge/core`                  | `packages/core`                     | Store, HTTP and MCP server, the `contextbridge` binary.  |
+| `@contextbridge/browser-compatibility` | `experiments/browser-compatibility` | Fixture-only experiment. Never imported by the Core.     |
+| `@contextbridge/showcase`              | `apps/showcase`                     | Static product site and browser-only demo. Not the Core. |
 
-`apps/dashboard` is static files served by the Core. `apps/macos` and `apps/macos-accessibility-diagnostic` are Swift, outside pnpm.
+`apps/dashboard` is static files served by the Core. `apps/macos` and `apps/macos-accessibility-diagnostic` are Swift, outside pnpm. The showcase is documented in [`apps/showcase/README.md`](../../apps/showcase/README.md).
 
 **Dependency rules**
 

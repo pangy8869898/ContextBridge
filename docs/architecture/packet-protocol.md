@@ -22,7 +22,7 @@ The hashed body contains only:
 
 Messages have `id`, `role` (`user`, `assistant`, or `unknown`), `text`, `ordinal`, `source_message_id`, and `captured_at`. Ordinals are unique and ascending. `selection.message_ids` is that id list in the same order. The same rule applies to artifacts.
 
-On the committed source, `source_client` is `chatgpt`, `claude-code`, `codex`, `cursor`, or `grok`. A local uncommitted change also accepts `claude-desktop`, the Claude Desktop application. It is not Claude Code and not a model name. `source_ref` is a URL or a label the person supplied. The Core does not search the disk for it.
+`source_client` is `chatgpt`, `claude-code`, `claude-desktop`, `codex`, `cursor`, or `grok`. `claude-desktop` is the Claude Desktop application. It is not Claude Code and not a model name. `source_ref` is a URL or a label the person supplied. The Core does not search the disk for it.
 
 A parent id is either null or the id of an existing packet in the same project. Two children of one parent are two revision rows. Neither write changes the parent body.
 
@@ -59,7 +59,7 @@ Limits: an envelope over 8 MiB is rejected. An attachment over 32 MiB is rejecte
 
 Shipped as data in `packages/protocol/src/clients.ts`. Flags describe a future adapter. They do not authorize the Core to capture a page or start an application.
 
-- **File handoff.** `chatgpt`, `claude-code`, `codex`, and `cursor` can receive a file the person carries. `grok` cannot. The uncommitted `claude-desktop` client also cannot.
+- **File handoff.** `chatgpt`, `claude-code`, `codex`, and `cursor` can receive a file the person carries. `grok` and `claude-desktop` cannot.
 - **MCP.** Any client with an MCP credential can read a packet the person approved for that client. See [MCP integration](mcp-integration.md).
 
 ## Selection scopes

@@ -4,17 +4,17 @@ All notable changes. Dates are commit dates. Live observations with real applica
 
 ## Unreleased
 
-These items exist in the local working tree and are not part of the documentation commit.
-
 ### Added
 
 - **Claude Desktop support.** Client id `claude-desktop`, an adapter declaration, and Chats pane support in the macOS app for opening `claude://` links and storing a pasted chat link. A test shows that Claude Desktop sessions follow the same session boundary as Cursor sessions.
-- **Showcase site.** `apps/showcase`, a React, Vite, and Tailwind product site with a browser-only simulated demo.
+- **Showcase site.** `apps/showcase`, a React, Vite, and Tailwind product site with a browser-only simulated demo and an architecture visualization.
+- **Showcase workflow.** `.github/workflows/showcase.yml` builds the site on relevant pull requests. Publishing stays a manual `workflow_dispatch` after GitHub Pages is enabled.
 
 ### Changed
 
 - **macOS Chats pane.** The pane covers ChatGPT, Claude Desktop, and Cursor, and it opens a new conversation only when no link is saved.
 - **Diagnostics and dashboard.** Diagnostics report a Claude Desktop MCP state, which is still declared, not observed. The dashboard labels the new client.
+- **README.** The public README leads with the product headline and the four themes, and it separates verified, experimental, and planned capabilities.
 
 ## Documentation consolidation
 

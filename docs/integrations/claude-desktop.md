@@ -2,7 +2,7 @@
 
 Client id `claude-desktop`, bundle `com.anthropic.claudefordesktop`. This is the desktop chat application. It is not Claude Code (`claude-code`) and not a model name.
 
-Status: MCP connectivity, authorized memory retrieval, and draft creation were verified on 2026-12-18 against a local build. The committed source on this branch does not register `claude-desktop`, so the setup below fails on a checkout of this branch until that client id is committed. See the [capability matrix](capability-matrix.md) and the [2026-12-18 results](../validation/integration-results.md#2026-12-18-claude-desktop-mcp).
+Status: MCP connectivity, authorized memory retrieval, and draft creation were verified on 2026-12-18. See the [capability matrix](capability-matrix.md) and the [2026-12-18 results](../validation/integration-results.md#2026-12-18-claude-desktop-mcp).
 
 ## Setup
 

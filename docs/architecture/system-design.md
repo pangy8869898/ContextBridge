@@ -90,7 +90,7 @@ The format is in the [packet protocol](packet-protocol.md).
 
 ## Adapter declarations
 
-On the committed source, `packages/core/src/adapters.ts` declares capability states for ChatGPT and Cursor, and the macOS Apps pane displays them. A local uncommitted change adds Claude Desktop. The states are `supported`, `unverified`, `permission_required`, `disconnected`, and `unsupported`. Nothing is probed to produce them. A detected process is shown separately and is never a connection.
+`packages/core/src/adapters.ts` declares capability states for ChatGPT, Cursor, and Claude Desktop, and the macOS Apps pane displays them. The states are `supported`, `unverified`, `permission_required`, `disconnected`, and `unsupported`. Nothing is probed to produce them. A detected process is shown separately and is never a connection.
 
 `packages/protocol/src/clients.ts` keeps static flags per client: page capture, composer insertion, packet file read, and reply file write. `adapter_shipped` is `false` for every client, and the flags never authorize the Core to act. A new application should be a new client id plus an adapter, not a change to packet hashing.
 
@@ -105,7 +105,7 @@ Four identities stay separate:
 - **Workspace:** the folder an application has open. It is not a client id.
 - **MCP client:** the credential's `clientId`. A credential for `cursor` cannot read a session created for `claude-desktop`.
 
-The committed client ids are `chatgpt`, `claude-code`, `codex`, `cursor`, and `grok` (`packages/protocol/src/clients.ts`). A local uncommitted change adds `claude-desktop` for the desktop app. `claude-code` is the coding agent, not the desktop app.
+The client ids are `chatgpt`, `claude-code`, `claude-desktop`, `codex`, `cursor`, and `grok` (`packages/protocol/src/clients.ts`). `claude-code` is the coding agent, not the desktop app.
 
 ## macOS app and Core lifecycle
 
