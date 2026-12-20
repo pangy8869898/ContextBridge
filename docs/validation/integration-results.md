@@ -1,0 +1,101 @@
+# Integration results
+
+This page records observed results with real applications, kept apart from automated tests. Each entry gives a date, what was observed, and what was not. Process ids, credential ids, session ids, hashes, and machine paths have been removed. The earlier step-by-step log is the archived [live integration log](../archive/live-integration-tests.md).
+
+The summary of these results is the [capability matrix](../integrations/capability-matrix.md).
+
+The Claude Desktop checks ran against a local build that registers client id `claude-desktop`. That client id is not in the committed source on this branch. The results below are what was observed. They are not a claim that a checkout of this branch can repeat the setup.
+
+## Evidence rules
+
+- An automated test, a process the repository started, and a call made by the real application are three different kinds of evidence. Only the third counts as a live result.
+- A running process, a configured server, or a log line about a handshake shows connectivity. None of them shows that memory moved.
+- Where an application's log does not name the tool, a call is matched to a Core `session_events` row recorded within milliseconds.
+- A file hash shows the bytes on disk match. It does not show that an agent read the file.
+
+## Automated suite
+
+`pnpm test` passes. The count and breakdown are in [testing](../development/testing.md). The protocol tests use `@modelcontextprotocol/client` to negotiate both `2025-11-25` (`initialize`) and `2026-07-28` (`server/discover`) against the Core. Those are not live application results.
+
+## 2026-12-18: application identity
+
+- **Cursor.** The app is bundle `com.todesktop.230313mzl4w4u92`, executable `Cursor`. Its localized display name is Grok Build, but it is one application. Grok Bot (`com.anysphere.sand`) is a separate app.
+- **ChatGPT.** ChatGPT Classic (`com.openai.chat`) and the newer ChatGPT app (`com.openai.codex`) are different bundles.
+- **Claude Desktop.** The app is bundle `com.anthropic.claudefordesktop`, signed by Anthropic. It is not Claude Code.
+- **Model.** Cursor's own log named a model string. That string is a model, not an application id or an MCP client id.
+
+## 2026-12-18: clipboard workflow through the loopback API
+
+The macOS app calls these same endpoints. API calls stood in for button presses, using harmless text:
+
+1. Two projects were created. Messages were stored as approved memory in each.
+2. A session targeted at `cursor` in manual mode selected two messages from project A. The 105-byte delivery had zero scanner findings, contained both A sentences, and did not contain project B's marker.
+3. The session was activated. A second session targeted at `chatgpt` delivered exactly one stored Cursor sentence.
+4. Both sessions were closed. A later preview returned HTTP 409 `INVALID_STATE`.
+
+Not done: pasting into the real Cursor or ChatGPT window, and pressing Send.
+
+## 2026-12-18: Cursor MCP connectivity
+
+1. **First attempt.** A project-level stdio config pointed at the token through `envFile`. Cursor's Agents Window started `node` without applying `envFile`, so the proxy had no token and exited.
+2. **Fix.** `mcp-stdio` gained `--token-file`. The config was changed to pass the token file path as an argument. The token stayed in its mode `0600` file and never appeared in the JSON or the logs.
+3. **Result.** After the server was toggled off and on in Cursor:
+   - Cursor ran `cli.js mcp-stdio --token-file`.
+   - A new agent chat listed the ContextBridge tools, including `get_active_session`, `get_project_context`, `search_project_memory`, `get_inbox`, and `save_reply_draft`.
+   - A call to `get_active_session` from Cursor returned an empty session list.
+
+Not done: `get_project_context` or `search_project_memory` returning text to Cursor. The only active Cursor credential is scoped to a different project from the one holding the Cursor session.
+
+## 2026-12-18: Claude Desktop MCP
+
+1. **Configuration.** With the person's approval, `mcpServers.contextbridge` was added to Claude Desktop's config file. The existing keys were kept, and the previous bytes were backed up. The token was passed as `--token-file` and not written into the JSON.
+2. **Handshake.** After a full restart, Claude's helper started `node … mcp-stdio`. Claude's MCP log recorded `initialize`, `notifications/initialized`, `tools/list`, and server results.
+3. **First calls, 20:25 UTC.** There were three `tools/call` requests. The replies shown in Claude matched `get_active_session` with no sessions, and `SESSION_MISSING` for an invalid id. No session was active yet.
+4. **Retrieval, 20:37 UTC.** The person stored and approved a test sentence in a test project, then activated a Claude Desktop session. Claude's log does not name tools, so each call is matched to the Core event recorded within milliseconds:
+
+   | Claude MCP log        | Core `session_events`                           |
+   | --------------------- | ----------------------------------------------- |
+   | `tools/call` 20:37:17 | none, which is how `get_active_session` behaves |
+   | `tools/call` 20:37:19 | `context_retrieved` (`get_project_context`)     |
+   | `tools/call` 20:37:20 | `context_searched` (`search_project_memory`)    |
+   | `tools/call` 20:37:55 | `draft_saved` (`save_interaction_draft`)        |
+
+5. **Draft.** The draft was an `assistant` record, `capture_method = mcp_draft`, source `claude-desktop`. Its text said that both retrieval tools returned the project test sentence.
+6. **Approval.** The draft was approved through the loopback API. Only `authorization_status` changed. The text, source, and content hash were unchanged, and no project's message count changed.
+7. **Revocation.** The Claude Desktop session was revoked. Claude made no later tool call, so a live refusal was not observed. Refusal after revocation is covered by automated tests.
+8. **Cursor session.** A new session for client `cursor` on the same project was activated. It contains only the approved Claude record. Nothing was sent to either application.
+
+Not done:
+
+- The Cursor retrieval leg, blocked by the credential scope described above.
+- A live refusal after revocation.
+
+## 2026-12-18: conversation creation and binding
+
+- **ChatGPT.app.** `open codex://threads/new` exited 0 while ChatGPT.app was running. The app documents Rename (`Cmd+Option+R`) and Copy chat deep link (`Cmd+Option+L`), but no title parameter. The new chat was not visually confirmed, and no thread id was stored.
+- **ChatGPT Classic.** Its `chatgpt://` scheme has no documented thread route.
+- **Claude Desktop.** `open claude://claude.ai/new` without `q` opened an empty composer, and the window title stayed `Claude`. The File menu has New Chat, and neither Rename nor Copy Link. No conversation id was visible, so none was stored.
+- **Cursor.** The documented deeplinks are prompt, command, and rule. A prompt link fills the composer without submitting, and no link creates an agent chat.
+
+Result: no conversation with a chosen name was created or confirmed in any application. Reopening was not attempted.
+
+## 2026-12-18: Accessibility
+
+- **Earlier probe.** `apps/macos-accessibility-diagnostic` printed `trusted false`, so it read nothing.
+- **After trust was granted.** Menus and window titles became readable:
+  - ChatGPT.app: File → New Chat, New Temporary Chat, New Project…
+  - ChatGPT Classic: a Chats menu of existing titles.
+  - Cursor: New Agent, with the window title only.
+- **Limits.** No menu listed Rename or Copy chat deep link for agent chats. No chat body text was read, no field was written, and Send was never pressed.
+
+## 2026-12-18: macOS app
+
+`.tmp/ContextBridge.app` was built, ad-hoc signed as `dev.contextbridge.macos`, and launched against the running Core. Screen Recording was off for the agent session, so the window was not captured and controls were not clicked by automation. No screenshot exists.
+
+## Not yet observed
+
+- Any ChatGPT tool call.
+- Cursor retrieving memory text.
+- A refusal after a live session is revoked.
+- Claude Code or Codex reading an exported packet.
+- The browser experiment on a live ChatGPT tab.

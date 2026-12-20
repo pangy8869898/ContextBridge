@@ -26,13 +26,9 @@ node packages/core/dist/cli.js --storage "$HOME/.contextbridge" mcp-client creat
   --client cursor --label "Cursor round trip" --project PROJECT_ID
 ```
 
-The token is printed once. Export it in the shell that launches Cursor:
+The token is printed once. Store it in a mode `0600` file and pass that file with `--token-file`. The recommended setup is in [docs/integrations/cursor.md](../../docs/integrations/cursor.md). Do not commit the token.
 
-```bash
-export CONTEXTBRIDGE_CURSOR_TOKEN='paste-the-token'
-```
-
-Do not commit the token. Copy `mcp.json.example` to `.cursor/mcp.json` in this folder only when you are about to open this folder in Cursor. The example reads the environment variable. It does not contain a token.
+`mcp.json.example` is the older HTTP form. It reads an environment variable and does not contain a token. Cursor's Agents Window did not apply `envFile`, and a Dock-launched Cursor does not see a shell export, so stdio with `--token-file` is the setup that connected.
 
 ## Move text
 

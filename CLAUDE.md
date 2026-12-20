@@ -10,4 +10,4 @@ A receipt that says the file hash matched does not mean this session read the fi
 
 Do not add model calls, API keys, or a Stop hook to this repository. Tests belong in temporary directories. `pnpm test` is the suite. `experiments/browser-compatibility` is not production code.
 
-The protocol hash is SHA-256 of canonical JSON, defined in `docs/protocol.md`. Markdown is a rendering. Do not "fix" a packet by rewriting its body in place.
+The protocol hash is SHA-256 of canonical JSON, defined in `docs/architecture/packet-protocol.md`. Markdown is a rendering. Do not "fix" a packet by rewriting its body in place.

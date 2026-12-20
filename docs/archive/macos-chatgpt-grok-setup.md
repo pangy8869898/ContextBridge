@@ -1,5 +1,7 @@
 # macOS: ChatGPT and Grok on one Core
 
+> **Archived 2026-12-18.** Superseded by the [ChatGPT](../integrations/chatgpt.md) and [Cursor](../integrations/cursor.md) integration pages. It describes an `envFile` setup that Cursor did not apply; use `--token-file`. Kept for history. Process ids, credential and record ids, hashes, and home-directory paths are replaced with placeholders. Paths such as `docs/mcp.md` refer to files that were merged during the documentation consolidation.
+
 ChatGPT and Grok meet in the Core that is already running at `http://127.0.0.1:47321/`. There is no second API and no clipboard read. A packet is in that store. Each app sees it only after you approve that app's client.
 
 Two web apps cannot open this address. chatgpt.com reaches a public HTTPS plugin or OpenAI's tunnel, and grok.com rejects `127.0.0.1`. This setup does not publish the server. The apps that can join are the ones that run MCP on this Mac:
@@ -11,7 +13,7 @@ A direct HTTP call from this repository is not either app calling a tool. Restar
 
 ## What is on this Mac
 
-The store is `~/.contextbridge`. The demonstration project is `79fa7b9c-6b1b-42f3-a7f7-1cbf980360d0` ("Cursor round trip", root `handoffs/cursor`).
+The store is `~/.contextbridge`. The demonstration project is `<id>` ("Cursor round trip", root `handoffs/cursor`).
 
 | App                                  | Client id | Credential file                           | Config                                      |
 | ------------------------------------ | --------- | ----------------------------------------- | ------------------------------------------- |
@@ -30,4 +32,4 @@ The ChatGPT entry starts the same adapter with `CONTEXTBRIDGE_MCP_TOKEN_FILE` se
 
 Approving destination `cursor` lets Cursor's Grok call `get_inbox` and `get_packet`. Approving destination `chatgpt` does the same for the ChatGPT app. One approval does not cover the other client. `save_reply_draft` stores an unapproved draft and does not send it. Approve the draft in the dashboard, then approve the child packet for the other client, before that client can read the reply.
 
-Remove Cursor's entry by deleting the `contextbridge` key in `.cursor/mcp.json`, or revoke credential `f4291d1e-a4c7-4965-abd0-6940d57fc301`. Remove the ChatGPT entry by deleting the `mcp_servers.contextbridge` tables in `~/.codex/config.toml`, and revoke credential `f1f05a46-adea-43eb-9e2f-a7e8fab8f306`.
+Remove Cursor's entry by deleting the `contextbridge` key in `.cursor/mcp.json`, or revoke credential `<id>`. Remove the ChatGPT entry by deleting the `mcp_servers.contextbridge` tables in `~/.codex/config.toml`, and revoke credential `<id>`.
