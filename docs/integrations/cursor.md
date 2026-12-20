@@ -2,7 +2,7 @@
 
 Client id `cursor`, bundle `com.todesktop.230313mzl4w4u92`. Some builds localize the display name as Grok Build. It is the same application. The model Cursor uses, such as a Grok model, is not the client id.
 
-Status: MCP connectivity is verified. Memory retrieval is implemented and not yet live-tested. See the [capability matrix](capability-matrix.md) and the [2026-12-18 results](../validation/integration-results.md#2026-12-18-cursor-mcp-connectivity).
+Status: MCP connectivity and authorized memory retrieval are verified. See the [capability matrix](capability-matrix.md) and the [2026-12-20 results](../validation/integration-results.md#2026-12-20-claude-desktop-to-cursor).
 
 ## Setup
 
@@ -50,7 +50,7 @@ A remote HTTP entry (`url` plus `headers`) is also documented by Cursor. It need
 ## Limits
 
 - **No conversation link.** Cursor documents prompt, command, and rule deeplinks. None of them creates or reopens an agent chat, and Cursor exposes no conversation id. ContextBridge cannot bind to a Cursor chat.
-- **Status display.** The Core's adapter report still shows `disconnected`. See the [known inconsistency](capability-matrix.md#known-inconsistency).
+- **Status display.** MCP state becomes `connected` after the Core records an authenticated request. A handshake is not memory retrieval.
 
 ## Remove
 

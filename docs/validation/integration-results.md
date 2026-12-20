@@ -96,10 +96,45 @@ Result: no conversation with a chosen name was created or confirmed in any appli
 
 The app was rebuilt from the current source and launched. The process started. No window was available to Accessibility or Screen Recording, so no screenshot was taken. The Core was not listening on `127.0.0.1:47321` during that attempt.
 
+## 2026-12-20: Claude Desktop to Cursor
+
+The transfer project already held an approved Claude Desktop record from 2026-12-18. The Cursor credential in use that day was scoped to a different project. A new Cursor credential was created for the transfer project only. The previous Cursor credential, the ChatGPT credential, and the Claude Desktop credential stayed active. The Cursor token file was updated and stayed mode `0600`. The running Cursor MCP process reads that file. After Cursor restarted the proxy, `list_projects` returned only the transfer project.
+
+The earlier Cursor session had expired. Cursor's `get_project_context` on that session returned `SESSION_EXPIRED`. A new Cursor session was activated with only the approved Claude Desktop record.
+
+Cursor then called:
+
+| Tool | Result |
+| --- | --- |
+| `get_active_session` | One active session, project name included, no message text. The call did not activate a session. |
+| `get_project_context` | The approved Claude Desktop text, unchanged. A `context_retrieved` event was recorded. |
+| `search_project_memory` | The same record. A `context_searched` event was recorded. |
+| `get_message` | The same text, source `claude-desktop`, role `assistant`. |
+
+Cursor then called `save_interaction_draft` with a unique marker. Search and `get_message` did not return that draft. The loopback API approved it. The text stayed the same and the source stayed `cursor`. A Claude Desktop session was activated with only that approved record. Claude Desktop has not yet called `get_project_context` for it.
+
+## 2026-12-20: live governance
+
+These checks used Cursor's own MCP calls.
+
+- **Cross-project.** The transfer credential received `PROJECT_SCOPE` for a session in another project. A credential scoped to a synthetic governance project saw only that project and received `PROJECT_SCOPE` for the transfer session.
+- **Unapproved draft.** The Cursor draft was refused with `NOT_APPROVED` and did not appear in search.
+- **Session revocation.** After the transfer session was revoked, `get_project_context` returned `SESSION_INACTIVE`, and `get_active_session` listed no session.
+- **Session expiration.** A 60-second session returned the approved text while it was active. After `expires_at`, the same call returned `SESSION_EXPIRED`.
+- **Credential revocation.** A dedicated governance credential retrieved a synthetic sentence. After that credential was revoked, the Core returned HTTP `401`. The stdio proxy at that moment forwarded the HTTP body, and Cursor's tool call timed out. The proxy now returns a JSON-RPC error for `401` and `403`. A second dedicated credential was revoked, and Cursor's next `list_projects` returned `An MCP client credential is required.` The transfer credential was then restored. The earlier Cursor credential and the Claude Desktop credential were not revoked.
+
+## 2026-12-20: macOS Work pane
+
+The app was rebuilt, ad-hoc signed, and launched. It started a Core from the bundle. The window opened on Work and showed the project list, Choose your AI, the authorization sentence, approved-memory status, and Continue. The selected project in that view had no approved memory. A later click to select the transfer project was refused because the Mac screen was locked.
+
+## 2026-12-20: Accessibility signing
+
+`security find-identity -p codesigning -v` reported no identities. The built app is ad-hoc signed, with no team identifier. That is why a rebuild can drop an Accessibility grant. The grant was not changed in this pass, and no window text was read.
+
 ## Not yet observed
 
 - Any ChatGPT tool call.
-- Cursor retrieving memory text.
-- A refusal after a live session is revoked.
+- Claude Desktop retrieving the approved Cursor record.
 - Claude Code or Codex reading an exported packet.
 - The browser experiment on a live ChatGPT tab.
+- A conversation id captured and reopened.

@@ -71,7 +71,36 @@ export async function forwardMcpLine(input: {
   }
   const response = await post(endpoint, headers, line);
   if (response.status === 202 || response.body.length === 0) return undefined;
+  if (response.status === 401 || response.status === 403) {
+    return jsonRpcRefusal(line, response.body) ?? response.body;
+  }
   return response.body;
+}
+
+/** A revoked or missing credential is an HTTP 401. Stdio clients wait for JSON-RPC. */
+function jsonRpcRefusal(line: string, body: string): string | undefined {
+  let id: unknown;
+  try {
+    const request = JSON.parse(line) as { id?: unknown };
+    if (request.id === undefined) return undefined;
+    id = request.id;
+  } catch {
+    return undefined;
+  }
+  let message = 'The MCP request was refused.';
+  try {
+    const parsed = JSON.parse(body) as { error?: { message?: unknown } };
+    if (typeof parsed.error?.message === 'string' && parsed.error.message.length > 0) {
+      message = parsed.error.message;
+    }
+  } catch {
+    // Keep the generic refusal. The HTTP body is not a JSON-RPC response.
+  }
+  return JSON.stringify({
+    jsonrpc: '2.0',
+    id,
+    error: { code: -32001, message },
+  });
 }
 
 export async function runMcpStdio(input: {

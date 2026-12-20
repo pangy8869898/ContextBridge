@@ -66,7 +66,8 @@ open .tmp/ContextBridge.app
 
 - **Output.** The script compiles `apps/macos/Sources/ContextBridgeApp.swift` and writes `.tmp/ContextBridge.app` (gitignored). It copies the built Core, protocol, privacy, dashboard, and `zod` into the bundle so launch does not depend on reading the repository path.
 - **Signing.** The script signs in a temporary directory and then copies the bundle. Signing inside a file-provider folder such as Desktop fails on extended attributes. It uses an Apple Development identity if one exists, and ad-hoc signing otherwise.
-- **Accessibility grants.** Rebuilding an ad-hoc-signed app changes its hash, so macOS can drop an Accessibility grant.
+- **Accessibility grants.** On 2026-12-20 this Mac had no code-signing identity, so the build was ad-hoc. An ad-hoc signature has no team identifier, and each rebuild produces a new hash. macOS stores the Accessibility grant against that identity, so the grant disappears after a rebuild. `apps/macos/install-app.sh` copies the current signed bundle to `~/Applications/ContextBridge.app` without signing it again. The grant stays with that copy until the bundle is replaced. A stable Apple Development or Developer ID signature is what keeps the grant across rebuilds. The app does not change the Accessibility setting itself.
+- **Install.** After a build, `apps/macos/install-app.sh` installs that same signed copy.
 - **Tests.** There are no SwiftUI tests. The session and memory behavior the app relies on is tested under `pnpm test`.
 
 The app's Core lifecycle is described in [system design](../architecture/system-design.md#macos-app-and-core-lifecycle).

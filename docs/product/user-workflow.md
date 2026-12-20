@@ -19,6 +19,8 @@ flowchart LR
   F -. close / revoke / expire .-> H[Access ends]
 ```
 
+The macOS app opens on **Work**: select a project, choose the application, authorize the memory it may read, then continue in that application. The steps below are the same workflow.
+
 1. **Select a project.** Create, rename, or archive a project in the macOS app sidebar, or through the loopback API.
 2. **Save memory.** Text enters as a memory record in one of three ways:
    - The person pastes or imports clipboard text and confirms it. It is stored as `approved`.

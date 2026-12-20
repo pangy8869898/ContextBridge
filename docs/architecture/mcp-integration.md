@@ -29,6 +29,7 @@ Desktop applications usually launch local servers over stdio. `contextbridge mcp
 - **Token.** It is read from `--token-file <path>`, `CONTEXTBRIDGE_MCP_TOKEN_FILE`, or `CONTEXTBRIDGE_MCP_TOKEN`. The file holds one line, `CONTEXTBRIDGE_MCP_TOKEN=...`, and should be mode `0600`. The proxy never prints it.
 - **URL.** `CONTEXTBRIDGE_MCP_URL` defaults to `http://127.0.0.1:47321/mcp`. Any host other than `127.0.0.1` or `localhost` is refused.
 - **Storage.** It never opens `context.db`, and `--storage` is ignored. `contextbridge serve` must already be running.
+- **Refusal.** If the Core answers `401` or `403`, the proxy returns a JSON-RPC error with the same request id. A stdio client would otherwise wait, because the HTTP body is not a JSON-RPC response.
 
 Some launchers ignore an `envFile` setting. Passing `--token-file` as an argument works for every launcher tested so far.
 

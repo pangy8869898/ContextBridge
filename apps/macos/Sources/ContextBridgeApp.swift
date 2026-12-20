@@ -123,6 +123,17 @@ final class ContextModel: ObservableObject {
     projects.first { $0.id == selectedProjectId }
   }
 
+  var authorizationSummary: String {
+    let title = appTitleFor(targetClient)
+    if sessions.contains(where: { $0.status == "active" && $0.targetClientId == targetClient }) {
+      return "\(title) is authorized to read the selected memory until this session ends."
+    }
+    if sessions.contains(where: { $0.targetClientId == targetClient && ($0.status == "revoked" || $0.status == "expired" || $0.status == "closed") }) {
+      return "\(title) is not authorized. The previous session ended."
+    }
+    return "\(title) is not authorized yet. Select approved memory, then authorize it."
+  }
+
   var visibleProjects: [ProjectRow] {
     let needle = projectQuery.trimmingCharacters(in: .whitespacesAndNewlines)
     if needle.isEmpty { return projects }
@@ -728,7 +739,7 @@ final class ContextModel: ObservableObject {
 
 struct ContentView: View {
   @EnvironmentObject private var model: ContextModel
-  @State private var section = "Chats"
+  @State private var section = "Work"
   @State private var projectName = ""
 
   var body: some View {
@@ -772,12 +783,13 @@ struct ContentView: View {
     } detail: {
       VStack(alignment: .leading, spacing: 0) {
         Picker("Section", selection: $section) {
-          ForEach(["Chats", "Memory", "Capture", "Context", "Session", "Apps", "Settings"], id: \.self, content: Text.init)
+          ForEach(["Work", "Chats", "Memory", "Capture", "Context", "Session", "Apps", "Settings"], id: \.self, content: Text.init)
         }
         .pickerStyle(.segmented)
         .padding(12)
         Group {
           switch section {
+          case "Work": WorkPane()
           case "Chats": ChatsPane()
           case "Capture": CapturePane()
           case "Context": ContextPane()
@@ -803,6 +815,90 @@ struct ContentView: View {
       Task { try? await model.loadProject(id) }
     }
   }
+}
+
+struct WorkPane: View {
+  @EnvironmentObject private var model: ContextModel
+
+  var body: some View {
+    let projectName = model.selectedProject?.name ?? "No project selected"
+    let app = desktopChatApps.first { $0.id == model.targetClient }
+    let appTitle = app?.title ?? "an application"
+    ScrollView {
+      VStack(alignment: .leading, spacing: 16) {
+        Text(projectName).font(.title2)
+        Text("Select a project, choose the application, authorize the memory it may read, then continue in that application.")
+          .font(.callout)
+          .foregroundStyle(.secondary)
+        Picker("Choose your AI", selection: $model.targetClient) {
+          ForEach(desktopChatApps) { item in
+            Text(item.title).tag(item.id)
+          }
+        }
+        .frame(width: 240)
+        Text(model.authorizationSummary)
+          .font(.callout)
+        if !model.drafts.isEmpty {
+          Text("\(model.drafts.count) draft\(model.drafts.count == 1 ? "" : "s") waiting for approval. A draft is not shared.")
+            .font(.callout)
+          ForEach(model.drafts) { draft in
+            VStack(alignment: .leading, spacing: 4) {
+              Text("\(appTitleFor(draft.sourceClient)) · draft")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+              Text(draft.text).textSelection(.enabled)
+              Button("Approve") { Task { await model.approveDraft(draft.id) } }
+            }
+          }
+        }
+        Text("Approved memory").font(.headline)
+        if model.messages.isEmpty {
+          Text("No approved memory in this project yet.")
+            .foregroundStyle(.secondary)
+        } else {
+          ForEach(model.messages) { message in
+            Toggle(isOn: selection(message.id)) {
+              VStack(alignment: .leading, spacing: 2) {
+                Text("\(appTitleFor(message.sourceClient)) · \(message.role)")
+                  .font(.caption)
+                  .foregroundStyle(.secondary)
+                Text(message.text)
+              }
+            }
+          }
+        }
+        HStack {
+          Button("Authorize memory") { Task { await model.reviewAndActivate() } }
+            .disabled(model.selectedProjectId == nil || model.selectedMessageIds.isEmpty)
+          Button("Continue in \(appTitle)") {
+            if let app { model.openChat(app) }
+          }
+          .disabled(app == nil)
+          Button("Copy approved text") { Task { await model.copyPreview() } }
+            .disabled(model.preview.isEmpty)
+        }
+        Text("Authorization lets the chosen application read the selected records. It does not open a chat or send a message. Cursor has no conversation link, so Continue only brings Cursor forward.")
+          .font(.caption)
+          .foregroundStyle(.secondary)
+      }
+      .padding(16)
+      .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+  }
+
+  private func selection(_ id: String) -> Binding<Bool> {
+    Binding(
+      get: { model.selectedMessageIds.contains(id) },
+      set: { selected in
+        if selected { model.selectedMessageIds.insert(id) }
+        else { model.selectedMessageIds.remove(id) }
+      }
+    )
+  }
+}
+
+func appTitleFor(_ clientId: String) -> String {
+  desktopChatApps.first { $0.id == clientId }?.title ?? clientId
 }
 
 struct MemoryPane: View {
@@ -1051,8 +1147,10 @@ struct SessionPane: View {
       List(selection: $model.selectedSessionId) {
         ForEach(model.sessions) { session in
           VStack(alignment: .leading, spacing: 4) {
-            Text("\(session.targetClientId ?? "no target") · \(session.status)")
-            Text("Expires \(session.expiresAt)").font(.caption).foregroundStyle(.secondary)
+            Text("\(appTitleFor(session.targetClientId ?? "")) · \(session.status)")
+            Text(session.status == "active" ? "Authorized until the session ends" : "Not authorized")
+              .font(.caption)
+              .foregroundStyle(.secondary)
             if let mode = session.retrievalMode {
               Text("Mode \(mode)").font(.caption).foregroundStyle(.secondary)
             }
@@ -1080,10 +1178,7 @@ struct SessionPane: View {
       ForEach(model.bindings) { binding in
         HStack {
           VStack(alignment: .leading) {
-            Text("\(binding.label) · \(binding.clientId) · \(binding.verificationStatus)")
-            if let external = binding.externalRef {
-              Text(external).font(.caption).foregroundStyle(.secondary)
-            }
+            Text("\(binding.label) · \(appTitleFor(binding.clientId)) · \(binding.verificationStatus == "user_confirmed" ? "confirmed" : "not confirmed")")
           }
           Spacer()
           if binding.verificationStatus != "user_confirmed" {
@@ -1137,7 +1232,10 @@ struct SettingsPane: View {
       Button("Recheck Core") { Task { await model.refresh() } }
       LabeledContent("Storage") { Text(NSHomeDirectory() + "/.contextbridge") }
       LabeledContent("Accessibility") { Text(model.accessibility) }
-      Text("Accessibility is required to read a ChatGPT, Cursor, or Claude Desktop window. Clipboard import, project memory, and session copy do not need it. Insertion and automatic capture stay unavailable until a trusted probe can read those windows.")
+      Text("Accessibility is required to read a ChatGPT, Cursor, or Claude Desktop window. Clipboard import, project memory, and session copy do not need it. The app never watches unrelated conversations and never presses Send.")
+        .font(.caption)
+        .foregroundStyle(.secondary)
+      Text("To grant it: open System Settings, go to Privacy & Security, open Accessibility, and turn on ContextBridge. If a rebuild replaced the app, remove the old ContextBridge entry and add this copy. Then press Recheck.")
         .font(.caption)
         .foregroundStyle(.secondary)
       HStack {
@@ -1153,7 +1251,7 @@ struct SettingsPane: View {
         }
       }
       Text(model.diagnostics).font(.caption).foregroundStyle(.secondary)
-      Text("The dashboard token stays in the config file. This window does not show it. Rebuilding this app changes its ad-hoc signature, so macOS may forget an Accessibility grant.")
+      Text("The dashboard token stays in the config file. This window does not show it. This Mac has no code-signing identity available to the build, so each rebuild is ad-hoc signed and macOS treats it as a new app. That is why an Accessibility grant disappears after a rebuild. Keeping one signed copy in Applications preserves the grant until the next rebuild. A stable Apple Development or Developer ID signature would keep the grant across rebuilds.")
         .font(.caption)
         .foregroundStyle(.secondary)
     }

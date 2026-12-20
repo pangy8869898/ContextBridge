@@ -10,10 +10,13 @@ All notable changes. Dates are commit dates. Live observations with real applica
 - **Recorded MCP activity.** Migration 6 stores the last authenticated MCP method and tool name per client. Diagnostics and adapter MCP state are derived from that table. Tokens and message text are not stored.
 - **Active session names.** `get_active_session` includes the project name. An empty list tells the client that a person must activate a session in ContextBridge.
 - **Duplicate conversation bindings.** Binding the same conversation to the same project and application a second time is refused.
+- **Work pane.** The macOS app opens on Select project, Choose your AI, Authorize memory, and Continue. Session and binding lists show application names instead of raw client ids.
+- **Stable app copy.** `apps/macos/install-app.sh` copies the current signed bundle to `~/Applications` without signing it again.
 
 ### Fixed
 
 - **Stale Core pid.** A live recorded pid with a closed port no longer blocks Core startup. The macOS app waits for health after it starts a Core and reports a recovery action if health never arrives. Closing the last window ends the app.
+- **Revoked MCP credential over stdio.** A `401` or `403` from the Core is returned to the stdio client as a JSON-RPC error. Cursor previously timed out after a credential was revoked.
 - **Claude Desktop support.** Client id `claude-desktop`, an adapter declaration, and Chats pane support in the macOS app for opening `claude://` links and storing a pasted chat link. A test shows that Claude Desktop sessions follow the same session boundary as Cursor sessions.
 - **Showcase site.** `apps/showcase`, a React, Vite, and Tailwind product site with a browser-only simulated demo and an architecture visualization.
 - **Showcase workflow.** `.github/workflows/showcase.yml` builds the site on relevant pull requests. Publishing stays a manual `workflow_dispatch` after GitHub Pages is enabled.

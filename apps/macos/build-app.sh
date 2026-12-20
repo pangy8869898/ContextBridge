@@ -55,6 +55,7 @@ else
   codesign --force --sign - --identifier dev.contextbridge.macos "$app"
   echo "ad-hoc signature. Rebuilding changes the hash, so macOS can drop an Accessibility grant."
 fi
+codesign -dv "$app" 2>&1 | awk '/^CDHash=/ { print "cdhash " $0 }'
 dest="$root/.tmp/ContextBridge.app"
 rm -rf "$dest"
 mkdir -p "$root/.tmp"
