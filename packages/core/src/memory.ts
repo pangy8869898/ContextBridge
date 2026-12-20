@@ -5,7 +5,7 @@ import path from 'node:path';
 import { SCANNER_LIMITATION, scanForSecrets, type RedactionFinding } from '@contextbridge/privacy';
 import { MAX_PACKET_BYTES, clientById, type ClientId } from '@contextbridge/protocol';
 
-import { adapterReports } from './adapters.js';
+import { adapterReports, type McpClientActivity } from './adapters.js';
 import { digest } from './digest.js';
 import { many, one, text, textOrNull, withTransaction, type SqlRow } from './db.js';
 import { ContextBridgeError } from './errors.js';
@@ -111,6 +111,11 @@ export function archiveProject(store: ContextStore, id: string): void {
   store.database
     .prepare('UPDATE projects SET archived_at = ? WHERE id = ? AND archived_at IS NULL')
     .run(nowIso(), id);
+}
+
+export function restoreProject(store: ContextStore, id: string): void {
+  store.getProject(id);
+  store.database.prepare('UPDATE projects SET archived_at = NULL WHERE id = ?').run(id);
 }
 
 export function createWorkspace(
@@ -293,24 +298,34 @@ export function setPinned(store: ContextStore, messageId: string, pinned: boolea
 
 export function listMemory(
   store: ContextStore,
-  input: { projectId: string; clientId?: string; query?: string; limit?: number },
+  input: {
+    projectId: string;
+    clientId?: string;
+    query?: string;
+    limit?: number;
+    status?: 'approved' | 'draft';
+  },
 ): MemoryMessage[] {
   store.getProject(input.projectId);
   const limit = clampLimit(input.limit, 100);
+  const status = input.status ?? 'approved';
+  if (status !== 'approved' && status !== 'draft') {
+    throw new ContextBridgeError('SCHEMA_INVALID', 'status must be approved or draft.');
+  }
   const rows = input.query
-    ? searchRows(store, input.projectId, input.query, limit, input.clientId)
+    ? searchRows(store, input.projectId, input.query, limit, input.clientId, status)
     : many(
         store.database
           .prepare(
             `SELECT m.id FROM messages m
              JOIN sessions s ON s.id = m.session_id
              WHERE s.project_id = ?
-               AND m.authorization_status = 'approved'
+               AND m.authorization_status = ?
                AND (? IS NULL OR s.client_id = ?)
              ORDER BY m.captured_at DESC, m.id ASC
              LIMIT ?`,
           )
-          .all(input.projectId, input.clientId ?? null, input.clientId ?? null, limit),
+          .all(input.projectId, status, input.clientId ?? null, input.clientId ?? null, limit),
       );
   return rows.map((row) => loadMessage(store, text(row, 'id')));
 }
@@ -620,7 +635,14 @@ export function searchForClient(
 ): { messages: { id: string; role: MemoryRole; text: string }[]; omittedMessageIds: string[] } {
   const session = requireActive(store, principal, input.sessionId);
   const allowed = new Set(authorizedMessages(store, session.id).map((message) => message.id));
-  const found = searchRows(store, session.projectId, input.query, clampLimit(input.limit, 20)).filter(
+  const found = searchRows(
+    store,
+    session.projectId,
+    input.query,
+    clampLimit(input.limit, 20),
+    undefined,
+    'approved',
+  ).filter(
     (row) => allowed.has(text(row, 'id')),
   );
   const messages = found.map((row) => loadMessage(store, text(row, 'id')));
@@ -728,6 +750,23 @@ export function createBinding(
   if (input.conversationId) {
     requireConversation(store, input.conversationId, input.projectId, input.clientId);
   }
+  const externalRef = optionalClip(input.externalRef, 300);
+  if (externalRef) {
+    const duplicate = one(
+      store.database
+        .prepare(
+          `SELECT id FROM conversation_bindings
+           WHERE project_id = ? AND client_id = ? AND external_ref = ? AND removed_at IS NULL`,
+        )
+        .get(input.projectId, input.clientId, externalRef),
+    );
+    if (duplicate) {
+      throw new ContextBridgeError(
+        'BINDING_DUPLICATE',
+        'That conversation is already bound to this project and application.',
+      );
+    }
+  }
   const id = randomUUID();
   const createdAt = nowIso();
   store.database
@@ -741,7 +780,7 @@ export function createBinding(
       id,
       input.projectId,
       input.clientId,
-      optionalClip(input.externalRef, 300),
+      externalRef,
       optionalClip(input.workspaceRef, 300),
       label,
       input.conversationId ?? null,
@@ -967,22 +1006,82 @@ export function recordDelivery(
   return { mechanism: 'clipboard', state: 'copied', inserted: false, submitted: false };
 }
 
+export function listMcpActivity(store: ContextStore): McpClientActivity[] {
+  return many(
+    store.database
+      .prepare(
+        `SELECT client_id, last_handshake_at, last_method, last_tool_at, last_tool_name
+         FROM mcp_client_activity ORDER BY client_id`,
+      )
+      .all(),
+  ).map((row) => ({
+    clientId: text(row, 'client_id'),
+    lastHandshakeAt: textOrNull(row, 'last_handshake_at'),
+    lastMethod: textOrNull(row, 'last_method'),
+    lastToolAt: textOrNull(row, 'last_tool_at'),
+    lastToolName: textOrNull(row, 'last_tool_name'),
+  }));
+}
+
+export function recordMcpActivity(
+  store: ContextStore,
+  clientId: string,
+  method: string,
+  toolName?: string,
+): void {
+  const at = nowIso();
+  store.database
+    .prepare(
+      `INSERT INTO mcp_client_activity (
+         client_id, last_handshake_at, last_method, last_tool_at, last_tool_name
+       ) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(client_id) DO UPDATE SET
+         last_handshake_at = excluded.last_handshake_at,
+         last_method = excluded.last_method,
+         last_tool_at = CASE
+           WHEN excluded.last_tool_name IS NOT NULL THEN excluded.last_tool_at
+           ELSE mcp_client_activity.last_tool_at
+         END,
+         last_tool_name = CASE
+           WHEN excluded.last_tool_name IS NOT NULL THEN excluded.last_tool_name
+           ELSE mcp_client_activity.last_tool_name
+         END`,
+    )
+    .run(clientId, at, method, toolName ? at : null, toolName ?? null);
+}
+
 export function diagnostics(store: ContextStore): {
   core: { status: 'ok'; migration: number; bind: '127.0.0.1' };
   accessibility: 'unverified';
-  mcp: { handshakeObserved: false; cursor: 'disconnected'; claudeDesktop: 'disconnected'; note: string };
+  mcp: {
+    handshakeObserved: boolean;
+    cursor: 'connected' | 'disconnected';
+    claudeDesktop: 'connected' | 'disconnected';
+    chatgpt: 'connected' | 'unverified';
+    note: string;
+  };
   adapters: ReturnType<typeof adapterReports>;
 } {
+  const activity = listMcpActivity(store);
+  const cursor = activity.some((item) => item.clientId === 'cursor' && item.lastHandshakeAt);
+  const claudeDesktop = activity.some(
+    (item) => item.clientId === 'claude-desktop' && item.lastHandshakeAt,
+  );
+  const chatgpt = activity.some((item) => item.clientId === 'chatgpt' && item.lastHandshakeAt);
+  const handshakeObserved = cursor || claudeDesktop || chatgpt;
   return {
     core: { status: 'ok', migration: store.migrationVersion(), bind: '127.0.0.1' },
     accessibility: 'unverified',
     mcp: {
-      handshakeObserved: false,
-      cursor: 'disconnected',
-      claudeDesktop: 'disconnected',
-      note: 'No Cursor or Claude Desktop MCP handshake has been recorded. A running process is not a connection.',
+      handshakeObserved,
+      cursor: cursor ? 'connected' : 'disconnected',
+      claudeDesktop: claudeDesktop ? 'connected' : 'disconnected',
+      chatgpt: chatgpt ? 'connected' : 'unverified',
+      note: handshakeObserved
+        ? 'A recorded MCP request is not memory retrieval. Tokens and message text are not stored.'
+        : 'No authenticated MCP request has been recorded. A running process is not a connection.',
     },
-    adapters: adapterReports(),
+    adapters: adapterReports(activity),
   };
 }
 
@@ -1184,7 +1283,14 @@ function authorizedFiles(store: ContextStore, sessionId: string): ProjectFile[] 
   ).map((row) => loadFile(store, text(row, 'project_file_id')));
 }
 
-function searchRows(store: ContextStore, projectId: string, query: string, limit: number, clientId?: string): SqlRow[] {
+function searchRows(
+  store: ContextStore,
+  projectId: string,
+  query: string,
+  limit: number,
+  clientId: string | undefined,
+  status: 'approved' | 'draft',
+): SqlRow[] {
   const match = ftsQuery(query);
   if (match) {
     try {
@@ -1202,7 +1308,7 @@ function searchRows(store: ContextStore, projectId: string, query: string, limit
         const message = loadMessage(store, text(row, 'id'));
         return (
           message.projectId === projectId &&
-          message.authorizationStatus === 'approved' &&
+          message.authorizationStatus === status &&
           (clientId === undefined || message.sourceClient === clientId)
         );
       }).slice(0, limit);
@@ -1217,13 +1323,13 @@ function searchRows(store: ContextStore, projectId: string, query: string, limit
         `SELECT m.id FROM messages m
          JOIN sessions s ON s.id = m.session_id
          WHERE s.project_id = ?
-           AND m.authorization_status = 'approved'
+           AND m.authorization_status = ?
            AND (? IS NULL OR s.client_id = ?)
            AND m.text LIKE ?
          ORDER BY m.captured_at DESC, m.id ASC
          LIMIT ?`,
       )
-      .all(projectId, clientId ?? null, clientId ?? null, needle, limit),
+      .all(projectId, status, clientId ?? null, clientId ?? null, needle, limit),
   );
 }
 

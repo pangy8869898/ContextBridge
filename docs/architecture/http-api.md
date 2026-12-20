@@ -30,7 +30,7 @@ Errors look like `{ "error": { "code": "…", "message": "…" } }`, with no sta
 | 401    | `UNAUTHORIZED`                                                                                                                                                                             |
 | 403    | `ORIGIN`, `PATH_REFUSED`, `NOT_APPROVED`, `PROJECT_SCOPE`, `SESSION_INACTIVE`, `SESSION_EXPIRED`, `SESSION_CLIENT`                                                                         |
 | 404    | `NOT_FOUND` and every `*_MISSING` code (project, packet, transfer, credential, draft, message, file, session, binding)                                                                     |
-| 409    | `PRIVACY_REVIEW_REQUIRED`, `CONFIRMATION_REQUIRED`, `STALE_PACKET`, `GITIGNORE_REQUIRED`, `HASH_MISMATCH`, `INVALID_STATE`, `PROJECT_ARCHIVED`, `BINDING_MISMATCH`, `DESTINATION_MISMATCH` |
+| 409    | `PRIVACY_REVIEW_REQUIRED`, `CONFIRMATION_REQUIRED`, `STALE_PACKET`, `GITIGNORE_REQUIRED`, `HASH_MISMATCH`, `INVALID_STATE`, `PROJECT_ARCHIVED`, `BINDING_MISMATCH`, `BINDING_DUPLICATE`, `DESTINATION_MISMATCH` |
 | 413    | `PAYLOAD_TOO_LARGE`, `PACKET_TOO_LARGE`, `CONTEXT_TOO_LARGE`                                                                                                                               |
 
 `confirm` must be JSON `true`. A privacy finding blocks confirmation until `acknowledgeFindings` is true.
@@ -49,6 +49,7 @@ Errors look like `{ "error": { "code": "…", "message": "…" } }`, with no sta
 | GET    | `/api/v1/projects/:id`         |                                                                                        | Project                                         |
 | POST   | `/api/v1/projects/:id/rename`  | `{ name }`                                                                             | Project                                         |
 | POST   | `/api/v1/projects/:id/archive` | `{}`                                                                                   | Project                                         |
+| POST   | `/api/v1/projects/:id/restore` | `{}`                                                                                   | Project                                         |
 | GET    | `/api/v1/projects/:id/history` |                                                                                        | Packets, revisions, transfers, receipts         |
 | POST   | `/api/v1/packets`              | `{ projectId, sourceClient, sourceRef, title, messages, artifacts?, parentPacketId? }` | Packet                                          |
 | POST   | `/api/v1/packets/import`       | `{ projectId?, requireParent?, envelope }`                                             | Import result                                   |
@@ -85,7 +86,7 @@ Errors look like `{ "error": { "code": "…", "message": "…" } }`, with no sta
 
 | Method | Path                                  | Body                                                                                                              | Result                     |
 | ------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| GET    | `/api/v1/projects/:id/memory`         | Query: `clientId?`, `q?`, `limit?`                                                                                | Memory records             |
+| GET    | `/api/v1/projects/:id/memory`         | Query: `clientId?`, `q?`, `limit?`, `status?` (`approved` or `draft`; default `approved`)                         | Memory records             |
 | POST   | `/api/v1/memory/messages`             | `{ projectId, clientId, role, text, captureMethod: clipboard or manual, confirm, sourceModel?, conversationId? }` | Memory record              |
 | POST   | `/api/v1/memory/messages/:id/approve` | `{}`                                                                                                              | Approved record            |
 | POST   | `/api/v1/memory/messages/:id/pin`     | `{ pinned }`                                                                                                      | Record                     |

@@ -1,6 +1,6 @@
 # Memory system
 
-Project memory is the text a person has approved for a project. A context session is a time-limited grant of chosen memory to one application. Both live in the Core's SQLite store (migrations 4 and 5, `packages/core/src/memory.ts`).
+Project memory is the text a person has approved for a project. A context session is a time-limited grant of chosen memory to one application. Both live in the Core's SQLite store (migrations 4 through 6, `packages/core/src/memory.ts`).
 
 ContextBridge stores the text it was given. It does not summarize, embed, or rewrite it.
 
@@ -10,6 +10,8 @@ A project is a row in `projects`.
 
 - **Rename** updates the name.
 - **Archive** sets `archived_at`. An archived project refuses new captures and new sessions. Existing packets stay readable.
+- **Restore** clears `archived_at`. Captures and sessions are allowed again.
+- Duplicate names are allowed. Isolation is by project id. Creating a project does not create an MCP credential.
 
 ## Memory records
 

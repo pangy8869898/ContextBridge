@@ -112,9 +112,10 @@ The client ids are `chatgpt`, `claude-code`, `claude-desktop`, `codex`, `cursor`
 On launch, the app checks `127.0.0.1:47321/api/v1/health`:
 
 - If a healthy Core answers, the app reuses it.
-- If the port is open but the service is not ContextBridge, the app reports a conflict.
-- If `core.pid` names a live, unhealthy process, the app leaves it alone.
-- If the port is closed and no recorded process is alive, the app starts `contextbridge serve`.
+- If the port is open, health failed, and `core.pid` names a live process, the app leaves that process alone.
+- If the port is open and health failed with no live recorded process, the app reports a conflict.
+- If the port is closed, the app starts `contextbridge serve`, even when `core.pid` names a live pid. A live pid with a closed port is treated as stale, including pid reuse.
+- After starting a Core, the app waits for health and reports a recovery action if health never arrives.
 
 Quitting the app stops only a Core it started. The app reads the dashboard token from the store and does not display it.
 
@@ -126,5 +127,5 @@ The notes in [`docs/research/`](../research/) are the original design. The code 
 - **Transfer states.** The notes used `draft`, `staged`, `presented`, and `closed`. The code uses verification milestones instead. "The person marked this submitted" is a receipt, not a state.
 - **Empty custom selection.** `selectMessages` falls back to the last 10 messages, as AI Relay did. `packet create` does not use it, and it rejects an empty list.
 - **Privacy findings.** Any scanner finding blocks confirmation until it is acknowledged or redacted into a child packet, not only high-severity findings.
-- **Project memory and sessions.** Memory records, context sessions, conversation bindings, and the macOS app were added after the notes (migrations 4 and 5).
+- **Project memory and sessions.** Memory records, context sessions, conversation bindings, and the macOS app were added after the notes (migrations 4 through 6).
 - **Database.** The Core uses Node's built-in `node:sqlite`, with no native addon.

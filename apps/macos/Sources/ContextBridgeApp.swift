@@ -5,17 +5,18 @@ import SwiftUI
 
 @main
 struct ContextBridgeApp: App {
-  @StateObject private var model = ContextModel()
+  @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
   var body: some Scene {
-    WindowGroup {
+    Window("ContextBridge", id: "main") {
       ContentView()
-        .environmentObject(model)
+        .environmentObject(appDelegate.model)
         .frame(minWidth: 960, minHeight: 640)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
-          model.stopOwnedCore()
+          appDelegate.model.stopOwnedCore()
         }
     }
+    .defaultSize(width: 1100, height: 720)
     .windowStyle(.titleBar)
     .commands {
       CommandGroup(replacing: .newItem) {}
@@ -24,11 +25,67 @@ struct ContextBridgeApp: App {
 }
 
 @MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+  let model = ContextModel()
+  private var sawWindow = false
+  private var fallback: NSWindow?
+
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    NSApp.setActivationPolicy(.regular)
+    showWindows()
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+      self?.ensureVisibleWindow()
+    }
+  }
+
+  func applicationDidBecomeActive(_ notification: Notification) {
+    showWindows()
+  }
+
+  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+    sawWindow
+  }
+
+  private func showWindows() {
+    NSApp.activate(ignoringOtherApps: true)
+    for window in NSApp.windows where window.canBecomeMain {
+      window.makeKeyAndOrderFront(nil)
+      sawWindow = true
+    }
+  }
+
+  private func ensureVisibleWindow() {
+    showWindows()
+    if NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
+      return
+    }
+    if fallback == nil {
+      let window = NSWindow(
+        contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
+        styleMask: [.titled, .closable, .miniaturizable, .resizable],
+        backing: .buffered,
+        defer: false
+      )
+      window.title = "ContextBridge"
+      window.contentView = NSHostingView(rootView: ContentView().environmentObject(model))
+      window.center()
+      fallback = window
+    }
+    fallback?.makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
+    sawWindow = true
+  }
+}
+
+@MainActor
 final class ContextModel: ObservableObject {
   @Published var projects: [ProjectRow] = []
   @Published var selectedProjectId: String?
   @Published var messages: [MemoryRow] = []
+  @Published var drafts: [MemoryRow] = []
   @Published var selectedMessageIds: Set<String> = []
+  @Published var projectQuery = ""
+  @Published var integrationStatus: [String: [IntegrationLine]] = [:]
   @Published var sessions: [SessionRow] = []
   @Published var adapters: [AdapterRow] = []
   @Published var diagnostics = "Core has not been checked."
@@ -55,11 +112,21 @@ final class ContextModel: ObservableObject {
   private var activeSessionId: String?
   private var ownedCore: Process?
   private var permissionRequested = false
-  private var statusCache: (at: Date, values: [String: [IntegrationLine]]) = (.distantPast, [:])
+  private var cachedProcessList = ""
   private let api = CoreAPI()
+
+  init() {
+    Task { await refresh() }
+  }
 
   var selectedProject: ProjectRow? {
     projects.first { $0.id == selectedProjectId }
+  }
+
+  var visibleProjects: [ProjectRow] {
+    let needle = projectQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+    if needle.isEmpty { return projects }
+    return projects.filter { $0.name.localizedCaseInsensitiveContains(needle) }
   }
 
   func refresh() async {
@@ -74,6 +141,7 @@ final class ContextModel: ObservableObject {
         adapters = try await api.adapters()
         if let id = selectedProjectId { try await loadProject(id) }
       }
+      await refreshIntegrationStatus()
     } catch {
       coreUp = false
       diagnostics = "Core is unavailable. \(error.localizedDescription)"
@@ -86,15 +154,31 @@ final class ContextModel: ObservableObject {
       return "Using the Core already listening on 127.0.0.1. This app did not start it."
     }
     if ownedCore?.isRunning == true {
-      return "This app started a Core process, and it is not answering yet."
-    }
-    if let pid = recordedPid(), processAlive(pid) {
-      return "A Core process is recorded (pid \(pid)) but health failed. This app will not stop or replace it."
+      if await waitForHealth() {
+        return "This app started the Core. Quit the app to stop only that process."
+      }
+      return "This app started a Core process, and it is not answering. Press Recheck Core. If it still fails, quit and reopen the app."
     }
     if probe == .other {
+      if let pid = recordedPid(), processAlive(pid) {
+        return "A Core process is recorded (pid \(pid)) and port 47321 is open, but health failed. This app will not stop or replace it. Press Recheck Core after that process recovers, or stop it yourself if you started it."
+      }
       return "Port 47321 is open, but it is not a ContextBridge health response. This app did not start another process."
     }
-    return startOwnedCore()
+    let started = startOwnedCore()
+    guard ownedCore != nil else { return started }
+    if await waitForHealth() {
+      return "This app started the Core. Quit the app to stop only that process. The development CLI is unchanged."
+    }
+    return "This app started the Core, but health did not arrive. Press Recheck Core. If the port stays closed, quit and reopen the app. A recorded pid with a closed port is treated as stale and is not left in place."
+  }
+
+  private func waitForHealth() async -> Bool {
+    for _ in 0..<20 {
+      if (try? await api.health()) == true { return true }
+      try? await Task.sleep(nanoseconds: 150_000_000)
+    }
+    return false
   }
 
   func stopOwnedCore() {
@@ -137,7 +221,8 @@ final class ContextModel: ObservableObject {
 
   func loadProject(_ id: String) async throws {
     selectedProjectId = id
-    messages = try await api.memory(projectId: id, clientId: filterClient, query: query)
+    messages = try await api.memory(projectId: id, clientId: filterClient, query: query, status: "approved")
+    drafts = try await api.memory(projectId: id, clientId: filterClient, query: query, status: "draft")
     sessions = try await api.sessions(projectId: id)
     conversations = try await api.conversations(projectId: id)
     bindings = try await api.bindings(projectId: id)
@@ -167,7 +252,25 @@ final class ContextModel: ObservableObject {
     await perform {
       _ = try await self.api.archive(id: id)
       self.projects = try await self.api.projects()
-      self.notice = "Archived the project."
+      self.notice = "Archived the project. Restore it from the project list when you need it again."
+    }
+  }
+
+  func restoreSelected() async {
+    guard let id = selectedProjectId else { return }
+    await perform {
+      _ = try await self.api.restore(id: id)
+      self.projects = try await self.api.projects()
+      try await self.loadProject(id)
+      self.notice = "Restored the project."
+    }
+  }
+
+  func approveDraft(_ id: String) async {
+    await perform {
+      _ = try await self.api.approve(messageId: id)
+      if let projectId = self.selectedProjectId { try await self.loadProject(projectId) }
+      self.notice = "Approved. The original text is unchanged. It is not shared until you activate a session."
     }
   }
 
@@ -482,8 +585,11 @@ final class ContextModel: ObservableObject {
     process.executableURL = URL(fileURLWithPath: launch.node)
     let storage = NSHomeDirectory() + "/.contextbridge"
     process.arguments = [launch.cli, "serve", "--port", "47321", "--storage", storage]
+    process.currentDirectoryURL = URL(fileURLWithPath: launch.cli).deletingLastPathComponent()
     process.standardOutput = FileHandle.nullDevice
-    process.standardError = FileHandle.nullDevice
+    let log = URL(fileURLWithPath: storage).appending(path: "core-stderr.log")
+    FileManager.default.createFile(atPath: log.path, contents: nil, attributes: [.posixPermissions: 0o600])
+    process.standardError = try? FileHandle(forWritingTo: log)
     do {
       try process.run()
       ownedCore = process
@@ -508,10 +614,15 @@ final class ContextModel: ObservableObject {
 
   private func launchPaths() -> (node: String, cli: String)? {
     guard let resource = Bundle.main.url(forResource: "core-launch", withExtension: "txt"),
-          let text = try? String(contentsOf: resource, encoding: .utf8) else { return nil }
-    let lines = text.split(whereSeparator: \.isNewline).map(String.init)
-    guard lines.count >= 2 else { return nil }
-    return (lines[0], lines[1])
+          let text = try? String(contentsOf: resource, encoding: .utf8),
+          let runtime = Bundle.main.resourceURL?.appending(path: "runtime/packages/core/dist/cli.js") else { return nil }
+    let node = text.split(whereSeparator: \.isNewline).map(String.init).first
+    guard let node, !node.isEmpty, FileManager.default.fileExists(atPath: runtime.path) else { return nil }
+    return (node, runtime.path)
+  }
+
+  private func mcpState(for clientId: String) -> String {
+    adapters.first { $0.id == clientId }?.capabilities.first { $0.name == "mcp" }?.state ?? "unverified"
   }
 
   func runningBundles() -> Set<String> {
@@ -519,9 +630,19 @@ final class ContextModel: ObservableObject {
   }
 
   func statusLines(for app: DesktopChatApp) -> [IntegrationLine] {
-    if Date().timeIntervalSince(statusCache.at) < 2, let cached = statusCache.values[app.id] {
-      return cached
+    integrationStatus[app.id] ?? [IntegrationLine(label: "Application", value: "checking")]
+  }
+
+  private func refreshIntegrationStatus() async {
+    cachedProcessList = processList()
+    var values: [String: [IntegrationLine]] = [:]
+    for app in desktopChatApps {
+      values[app.id] = computeStatusLines(for: app)
     }
+    integrationStatus = values
+  }
+
+  private func computeStatusLines(for app: DesktopChatApp) -> [IntegrationLine] {
     let running = runningBundles()
     let detected = app.bundleIds.contains { running.contains($0) }
     var lines = [
@@ -535,17 +656,15 @@ final class ContextModel: ObservableObject {
       lines.append(IntegrationLine(label: "Tool discovery", value: log.toolsList ? "tools/list seen in Claude's log" : "not seen"))
     } else if app.id == "cursor" {
       lines.append(IntegrationLine(label: "MCP process", value: commandContains("cursor-mcp.env") ? "started" : "not started"))
-      lines.append(IntegrationLine(label: "MCP handshake", value: "not recorded by the Core"))
+      lines.append(IntegrationLine(label: "MCP handshake", value: mcpState(for: "cursor")))
     } else {
       lines.append(IntegrationLine(label: "MCP config", value: "not configured"))
+      lines.append(IntegrationLine(label: "MCP handshake", value: mcpState(for: "chatgpt")))
     }
     let bound = linkedBinding(app.id) != nil
     lines.append(IntegrationLine(label: "Conversation", value: bound ? "bound" : "not bound"))
     lines.append(IntegrationLine(label: "Reopen", value: "not verified"))
     lines.append(IntegrationLine(label: "Project memory", value: "not recorded"))
-    var values = statusCache.values
-    values[app.id] = lines
-    statusCache = (Date(), values)
     return lines
   }
 
@@ -578,21 +697,24 @@ final class ContextModel: ObservableObject {
   }
 
   private func commandContains(_ needle: String) -> Bool {
+    cachedProcessList.contains(needle)
+  }
+
+  private func processList() -> String {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: "/bin/ps")
     process.arguments = ["-ax", "-o", "command="]
     let pipe = Pipe()
     process.standardOutput = pipe
-    process.standardError = Pipe()
+    process.standardError = FileHandle.nullDevice
     do {
       try process.run()
-      process.waitUntilExit()
     } catch {
-      return false
+      return ""
     }
     let data = pipe.fileHandleForReading.readDataToEndOfFile()
-    let text = String(data: data, encoding: .utf8) ?? ""
-    return text.contains(needle)
+    process.waitUntilExit()
+    return String(data: data, encoding: .utf8) ?? ""
   }
 
   private func perform(_ work: () async throws -> Void) async {
@@ -612,7 +734,7 @@ struct ContentView: View {
   var body: some View {
     NavigationSplitView {
       List(selection: $model.selectedProjectId) {
-        ForEach(model.projects) { project in
+        ForEach(model.visibleProjects) { project in
           VStack(alignment: .leading, spacing: 2) {
             Text(project.name)
             if project.archivedAt != nil {
@@ -625,6 +747,7 @@ struct ContentView: View {
       .navigationSplitViewColumnWidth(min: 200, ideal: 240)
       .safeAreaInset(edge: .bottom) {
         VStack(alignment: .leading, spacing: 8) {
+          TextField("Search projects", text: $model.projectQuery)
           TextField("Project name", text: $projectName)
           HStack {
             Button("Create") {
@@ -637,7 +760,11 @@ struct ContentView: View {
               let name = projectName
               Task { await model.renameSelected(name: name) }
             }
+          }
+          HStack {
             Button("Archive") { Task { await model.archiveSelected() } }
+            Button("Restore") { Task { await model.restoreSelected() } }
+              .disabled(model.selectedProject?.archivedAt == nil)
           }
         }
         .padding(12)
@@ -695,6 +822,19 @@ struct MemoryPane: View {
         Button("Apply") {
           guard let id = model.selectedProjectId else { return }
           Task { try? await model.loadProject(id) }
+        }
+      }
+      if !model.drafts.isEmpty {
+        Text("Drafts waiting for approval").font(.headline)
+        ForEach(model.drafts) { draft in
+          VStack(alignment: .leading, spacing: 4) {
+            Text("\(draft.sourceClient) · \(draft.role) · draft · \(draft.captureMethod)")
+              .font(.caption)
+              .foregroundStyle(.secondary)
+            Text(draft.text).textSelection(.enabled)
+            Button("Approve") { Task { await model.approveDraft(draft.id) } }
+          }
+          .padding(.vertical, 4)
         }
       }
       List(model.messages, selection: $model.selectedMessageIds) { message in
@@ -981,7 +1121,7 @@ struct AppsPane: View {
       }
       .padding(.vertical, 6)
     }
-    Text("A detected process, a config entry, and a log line are separate checks. None of them is a Connected state. The Core does not store a handshake.")
+    Text("A detected process, a config entry, and a log line are separate checks. MCP is connected only after the Core records an authenticated request. A handshake is not memory retrieval.")
       .font(.caption)
       .padding(12)
   }
@@ -1113,16 +1253,22 @@ struct CoreAPI {
     try await send("POST", "/api/v1/projects/\(id)/archive")
   }
 
-  func memory(projectId: String, clientId: String, query: String) async throws -> [MemoryRow] {
+  func restore(id: String) async throws -> ProjectRow {
+    try await send("POST", "/api/v1/projects/\(id)/restore")
+  }
+
+  func approve(messageId: String) async throws -> MemoryRow {
+    try await send("POST", "/api/v1/memory/messages/\(messageId)/approve")
+  }
+
+  func memory(projectId: String, clientId: String, query: String, status: String) async throws -> [MemoryRow] {
     var path = "/api/v1/projects/\(projectId)/memory"
-    var items: [URLQueryItem] = []
+    var items: [URLQueryItem] = [URLQueryItem(name: "status", value: status)]
     if !clientId.isEmpty { items.append(URLQueryItem(name: "clientId", value: clientId)) }
     if !query.isEmpty { items.append(URLQueryItem(name: "q", value: query)) }
-    if !items.isEmpty {
-      var components = URLComponents()
-      components.queryItems = items
-      path += components.percentEncodedQuery.map { "?\($0)" } ?? ""
-    }
+    var components = URLComponents()
+    components.queryItems = items
+    path += components.percentEncodedQuery.map { "?\($0)" } ?? ""
     return try await send("GET", path)
   }
 

@@ -17,7 +17,13 @@ Status: no ChatGPT tool call has been observed. The clipboard path works today. 
 
 ## MCP (in progress)
 
-The ChatGPT app reads stdio MCP servers from the Codex configuration. A configuration would start the same proxy:
+Official ChatGPT documentation distinguishes three surfaces:
+
+- **ChatGPT on the web.** Custom MCP servers must be remote HTTPS endpoints, or reached through Secure MCP Tunnel. A local `127.0.0.1` server is not connected directly. See [Connecting custom MCP servers in ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt).
+- **ChatGPT desktop app.** Desktop-only plugins can run a local stdio MCP server, but local MCP submissions are limited to approved partners. See [Submit desktop-only plugins](https://developers.openai.com/plugins/deploy/desktop-only).
+- **ChatGPT Classic.** No documented local MCP configuration has been verified here.
+
+The newer ChatGPT Mac app has also been observed to share Codex configuration. A local stdio entry would start the same proxy:
 
 ```toml
 [mcp_servers.contextbridge]
@@ -25,9 +31,9 @@ command = "<absolute path to node>"
 args = ["<repo>/packages/core/dist/cli.js", "mcp-stdio", "--token-file", "<home>/.contextbridge/config/chatgpt-mcp.env"]
 ```
 
-Create the credential with `mcp-client create --client chatgpt …`. ContextBridge does not write `~/.codex/config.toml`.
+Create the credential with `mcp-client create --client chatgpt …`. ContextBridge does not write `~/.codex/config.toml`, does not submit a plugin, and does not open a tunnel. Clipboard import and copy remain the supported fallback until a real ChatGPT tool call is observed.
 
-**Blocker.** No ChatGPT tool call has been recorded, so neither retrieval nor drafts are verified.
+**Blocker.** No ChatGPT tool call has been recorded, so neither retrieval nor drafts are verified. Editing ChatGPT or Codex configuration needs the person's approval.
 
 ## Conversations
 

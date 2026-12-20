@@ -34,6 +34,7 @@ Details are in the [HTTP API](http-api.md).
 - **Packet access** needs the project in the credential's scope and a person's approval for that client.
 - **Memory access** needs an active, unexpired context session whose target matches the credential's client id and whose project is in scope. Only the session's selected ids are returned.
 - **No self-authorization.** No MCP tool can approve a draft, activate a session, or widen a session.
+- **Handshake recording.** An authenticated MCP request records the client id, method, time, and last tool name. The token, arguments, and message text are not stored. A recorded handshake is not memory retrieval.
 - **Drafts.** `save_reply_draft` and `save_interaction_draft` store drafts and nothing else.
 - **Ending access.** Closing, revoking, or expiring a session stops later retrieval. It does not delete text the application already received.
 - **Grants are separate.** A packet read grant is a row in `transfers`. Activating a session does not create one, and closing a session does not remove one.

@@ -7,6 +7,7 @@ import {
   messageForClient,
   projectContextForClient,
   recentActivityForClient,
+  recordMcpActivity,
   saveInteractionDraft,
   searchForClient,
 } from './memory.js';
@@ -97,7 +98,7 @@ export const MCP_TOOLS = [
   {
     name: 'get_active_session',
     description:
-      'List active context sessions for this client. Does not return message text and does not activate a session.',
+      'List active context sessions for this client, including project names. Does not return message text and does not activate a session.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
@@ -216,34 +217,52 @@ export function dispatchMcp(input: {
     if (mismatch) return { status: 400, body: rpcError(id, -32020, mismatch) };
   }
 
+  let result: McpDispatchResult;
   try {
-    if (record.method === 'initialize') return initialize(id, record.params);
-    if (record.method === 'ping' && !modern) return { status: 200, body: rpcResult(id, {}, false) };
-    if (record.method === 'server/discover') return discover(id);
-    if (record.method === 'tools/list')
-      return { status: 200, body: rpcResult(id, toolsList(), modern) };
-    if (record.method === 'tools/call') {
+    if (record.method === 'initialize') result = initialize(id, record.params);
+    else if (record.method === 'ping' && !modern) result = { status: 200, body: rpcResult(id, {}, false) };
+    else if (record.method === 'server/discover') result = discover(id);
+    else if (record.method === 'tools/list')
+      result = { status: 200, body: rpcResult(id, toolsList(), modern) };
+    else if (record.method === 'tools/call') {
       const payload = callTool(input.store, input.principal, record.params);
-      return { status: 200, body: rpcResult(id, payload, modern) };
+      result = { status: 200, body: rpcResult(id, payload, modern) };
+    } else {
+      result = {
+        status: modern ? 404 : 200,
+        body: rpcError(id, -32601, `Method not found: ${record.method}`),
+      };
     }
-    return {
-      status: modern ? 404 : 200,
-      body: rpcError(id, -32601, `Method not found: ${record.method}`),
-    };
   } catch (error) {
     if (error instanceof ContextBridgeError && error.code === 'SCHEMA_INVALID') {
-      return { status: 200, body: rpcError(id, -32602, error.message) };
+      result = { status: 200, body: rpcError(id, -32602, error.message) };
+    } else {
+      const messageText = error instanceof Error ? error.message : 'Tool call failed.';
+      result = {
+        status: 200,
+        body: rpcResult(
+          id,
+          { content: [{ type: 'text', text: messageText }], isError: true },
+          modern,
+        ),
+      };
     }
-    const messageText = error instanceof Error ? error.message : 'Tool call failed.';
-    return {
-      status: 200,
-      body: rpcResult(
-        id,
-        { content: [{ type: 'text', text: messageText }], isError: true },
-        modern,
-      ),
-    };
   }
+  if (result.status === 200) {
+    recordMcpActivity(
+      input.store,
+      input.principal.clientId,
+      record.method,
+      record.method === 'tools/call' ? toolNameOf(record.params) : undefined,
+    );
+  }
+  return result;
+}
+
+function toolNameOf(params: unknown): string | undefined {
+  if (typeof params !== 'object' || params === null) return undefined;
+  const name = (params as { name?: unknown }).name;
+  return typeof name === 'string' && name.length > 0 && name.length <= 80 ? name : undefined;
 }
 
 function initialize(id: string | number, params: unknown): McpDispatchResult {
@@ -369,9 +388,15 @@ function runTool(
     return draftSummary(draft);
   }
   if (name === 'get_active_session') {
+    const sessions = activeSessionsForClient(store, principal).map((session) =>
+      sessionSummary(store, session),
+    );
     return {
-      sessions: activeSessionsForClient(store, principal).map(sessionSummary),
-      note: 'No session is activated by this call.',
+      sessions,
+      note:
+        sessions.length === 0
+          ? 'No active session. Activate one in ContextBridge, then call this tool again. This call does not activate a session.'
+          : 'No session is activated by this call.',
     };
   }
   if (name === 'get_project_context') {
@@ -422,10 +447,14 @@ function runTool(
   };
 }
 
-function sessionSummary(session: ReturnType<typeof getContextSession>): Record<string, unknown> {
+function sessionSummary(
+  store: ContextStore,
+  session: ReturnType<typeof getContextSession>,
+): Record<string, unknown> {
   return {
     id: session.id,
     projectId: session.projectId,
+    projectName: store.getProject(session.projectId).name,
     targetClientId: session.targetClientId,
     targetModel: session.targetModel,
     retrievalMode: session.retrievalMode,

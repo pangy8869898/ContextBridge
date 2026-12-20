@@ -6,6 +6,14 @@ All notable changes. Dates are commit dates. Live observations with real applica
 
 ### Added
 
+- **Project restore and draft listing.** `POST /api/v1/projects/:id/restore` clears `archived_at`. Memory listing accepts `status=draft`. The macOS app can search projects, restore an archived project, and approve a draft.
+- **Recorded MCP activity.** Migration 6 stores the last authenticated MCP method and tool name per client. Diagnostics and adapter MCP state are derived from that table. Tokens and message text are not stored.
+- **Active session names.** `get_active_session` includes the project name. An empty list tells the client that a person must activate a session in ContextBridge.
+- **Duplicate conversation bindings.** Binding the same conversation to the same project and application a second time is refused.
+
+### Fixed
+
+- **Stale Core pid.** A live recorded pid with a closed port no longer blocks Core startup. The macOS app waits for health after it starts a Core and reports a recovery action if health never arrives. Closing the last window ends the app.
 - **Claude Desktop support.** Client id `claude-desktop`, an adapter declaration, and Chats pane support in the macOS app for opening `claude://` links and storing a pasted chat link. A test shows that Claude Desktop sessions follow the same session boundary as Cursor sessions.
 - **Showcase site.** `apps/showcase`, a React, Vite, and Tailwind product site with a browser-only simulated demo and an architecture visualization.
 - **Showcase workflow.** `.github/workflows/showcase.yml` builds the site on relevant pull requests. Publishing stays a manual `workflow_dispatch` after GitHub Pages is enabled.
@@ -13,7 +21,7 @@ All notable changes. Dates are commit dates. Live observations with real applica
 ### Changed
 
 - **macOS Chats pane.** The pane covers ChatGPT, Claude Desktop, and Cursor, and it opens a new conversation only when no link is saved.
-- **Diagnostics and dashboard.** Diagnostics report a Claude Desktop MCP state, which is still declared, not observed. The dashboard labels the new client.
+- **Diagnostics and dashboard.** Diagnostics report MCP state from recorded authenticated requests. The dashboard labels the Claude Desktop client.
 - **README.** The public README leads with the product headline and the four themes, and it separates verified, experimental, and planned capabilities.
 
 ## Documentation consolidation

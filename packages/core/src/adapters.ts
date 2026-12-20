@@ -25,17 +25,45 @@ export interface AdapterReport {
 
 /**
  * Declared capabilities. A running process is not a connection.
- * Cursor MCP stays disconnected until a client handshake is observed.
+ * MCP stays disconnected or unverified until an authenticated request is recorded.
  */
-export function adapterReports(): AdapterReport[] {
-  return [chatgptAdapter(), cursorAdapter(), claudeDesktopAdapter()];
+export interface McpClientActivity {
+  clientId: string;
+  lastHandshakeAt: string | null;
+  lastMethod: string | null;
+  lastToolAt: string | null;
+  lastToolName: string | null;
+}
+
+export function adapterReports(activity: McpClientActivity[] = []): AdapterReport[] {
+  return [chatgptAdapter(activity), cursorAdapter(activity), claudeDesktopAdapter(activity)];
+}
+
+function mcpCapability(
+  activity: McpClientActivity[],
+  clientId: string,
+  idleEvidence: string,
+  idleState: CapabilityState = 'disconnected',
+): AdapterCapability {
+  const observed = activity.find((item) => item.clientId === clientId && item.lastHandshakeAt);
+  if (!observed?.lastHandshakeAt) {
+    return { name: 'mcp', state: idleState, evidence: idleEvidence };
+  }
+  const tool = observed.lastToolName
+    ? ` Last recorded tool: ${observed.lastToolName}.`
+    : '';
+  return {
+    name: 'mcp',
+    state: 'connected',
+    evidence: `An authenticated MCP request from this client was recorded at ${observed.lastHandshakeAt}.${tool} A handshake is not memory retrieval.`,
+  };
 }
 
 export function adapterReport(id: string): AdapterReport | undefined {
   return adapterReports().find((adapter) => adapter.id === id);
 }
 
-function chatgptAdapter(): AdapterReport {
+function chatgptAdapter(activity: McpClientActivity[]): AdapterReport {
   return {
     id: 'chatgpt',
     displayName: 'ChatGPT',
@@ -76,16 +104,17 @@ function chatgptAdapter(): AdapterReport {
         state: 'unverified',
         evidence: 'The extension has fixture tests and has not been run on a live tab.',
       },
-      {
-        name: 'mcp',
-        state: 'unverified',
-        evidence: 'No ChatGPT process has called a ContextBridge tool.',
-      },
+      mcpCapability(
+        activity,
+        'chatgpt',
+        'No ChatGPT process has called a ContextBridge tool.',
+        'unverified',
+      ),
     ],
   };
 }
 
-function cursorAdapter(): AdapterReport {
+function cursorAdapter(activity: McpClientActivity[]): AdapterReport {
   return {
     id: 'cursor',
     displayName: 'Cursor',
@@ -122,17 +151,16 @@ function cursorAdapter(): AdapterReport {
         state: 'unverified',
         evidence: 'No Cursor input field was written.',
       },
-      {
-        name: 'mcp',
-        state: 'disconnected',
-        evidence:
-          'The project server is configured and the workbench state was disconnected. No handshake has been recorded.',
-      },
+      mcpCapability(
+        activity,
+        'cursor',
+        'No authenticated Cursor MCP request has been recorded in this store. A running process is not a connection.',
+      ),
     ],
   };
 }
 
-function claudeDesktopAdapter(): AdapterReport {
+function claudeDesktopAdapter(activity: McpClientActivity[]): AdapterReport {
   return {
     id: 'claude-desktop',
     displayName: 'Claude Desktop',
@@ -190,12 +218,11 @@ function claudeDesktopAdapter(): AdapterReport {
         evidence:
           'The documented q parameter can prefill a prompt. ContextBridge does not put project text into it and does not send.',
       },
-      {
-        name: 'mcp',
-        state: 'disconnected',
-        evidence:
-          'Declared disconnected until the Core stores a handshake. A Claude log line and a running stdio process are separate checks and do not set this field.',
-      },
+      mcpCapability(
+        activity,
+        'claude-desktop',
+        'No authenticated Claude Desktop MCP request has been recorded in this store. A Claude log line and a running stdio process are separate checks.',
+      ),
     ],
   };
 }

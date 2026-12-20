@@ -78,7 +78,7 @@ Every tool runs inside the credential's client id and project list. Text returne
 | `get_packet_markdown`    | Markdown rendering of an approved packet.                                                             |
 | `get_inbox`              | Approved packets this credential has not yet saved a reply draft for.                                 |
 | `save_reply_draft`       | A reply draft under an approved packet. Stays `draft` and creates no child packet.                    |
-| `get_active_session`     | Active context sessions for this client. No message text. Cannot activate a session.                  |
+| `get_active_session`     | Active context sessions for this client, including project names. No message text. Cannot activate a session. An empty list tells the client to activate a session in ContextBridge. |
 | `get_project_context`    | The session's authorized text. In `on_demand` mode, ids only.                                         |
 | `search_project_memory`  | Keyword search limited to the session's authorized records.                                           |
 | `get_message`            | One message from the session's authorized set.                                                        |
@@ -90,6 +90,8 @@ The first six tools serve the packet workflow. A packet is visible only when its
 The last six serve context sessions. They work only while the session is active and unexpired, and only when the credential's client id matches the session's target. See the [memory system](memory-system.md).
 
 No tool can create a project, approve a draft, activate a session, or widen a session.
+
+An authenticated `initialize`, `server/discover`, `tools/list`, `ping`, or `tools/call` is recorded in `mcp_client_activity`. The row stores the client id, method, time, and last tool name. It does not store the token, arguments, or message text. Diagnostics and adapter MCP state are derived from that table. A recorded handshake is not memory retrieval.
 
 ## OAuth
 

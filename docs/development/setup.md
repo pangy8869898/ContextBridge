@@ -64,7 +64,7 @@ apps/macos/build-app.sh
 open .tmp/ContextBridge.app
 ```
 
-- **Output.** The script compiles `apps/macos/Sources/ContextBridgeApp.swift` and writes `.tmp/ContextBridge.app` (gitignored). It records the path to `packages/core/dist/cli.js` in the bundle.
+- **Output.** The script compiles `apps/macos/Sources/ContextBridgeApp.swift` and writes `.tmp/ContextBridge.app` (gitignored). It copies the built Core, protocol, privacy, dashboard, and `zod` into the bundle so launch does not depend on reading the repository path.
 - **Signing.** The script signs in a temporary directory and then copies the bundle. Signing inside a file-provider folder such as Desktop fails on extended attributes. It uses an Apple Development identity if one exists, and ad-hoc signing otherwise.
 - **Accessibility grants.** Rebuilding an ad-hoc-signed app changes its hash, so macOS can drop an Accessibility grant.
 - **Tests.** There are no SwiftUI tests. The session and memory behavior the app relies on is tested under `pnpm test`.

@@ -35,7 +35,7 @@ const ACCEPT = 'application/json, text/event-stream';
 describe('project memory and context sessions', () => {
   it('keeps an existing packet and records clipboard messages with provenance', () => {
     const store = open();
-    expect(store.migrationVersion()).toBe(5);
+    expect(store.migrationVersion()).toBe(6);
     const project = store.createProject({ name: 'Project A' });
     const packet = store.createPacket({
       projectId: project.id,
@@ -332,11 +332,11 @@ describe('project memory and context sessions', () => {
       }),
     ).toThrow(/archived/);
     const report = diagnostics(store);
-    expect(report.mcp.handshakeObserved).toBe(false);
-    expect(report.mcp.cursor).toBe('disconnected');
+    expect(report.mcp.handshakeObserved).toBe(true);
+    expect(report.mcp.cursor).toBe('connected');
     expect(report.adapters.find((adapter) => adapter.id === 'cursor')?.capabilities).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ name: 'mcp', state: 'disconnected' }),
+        expect.objectContaining({ name: 'mcp', state: 'connected' }),
         expect.objectContaining({ name: 'clipboard_import', state: 'supported' }),
       ]),
     );
@@ -549,8 +549,13 @@ describe('project memory and context sessions', () => {
         expect.objectContaining({ name: 'clipboard_import', state: 'supported' }),
       ]),
     );
-    const idle = tool(store, claude.token, 'get_active_session', {}) as { sessions: unknown[] };
+    const idle = tool(store, claude.token, 'get_active_session', {}) as {
+      sessions: unknown[];
+      note: string;
+    };
     expect(idle.sessions).toEqual([]);
+    expect(idle.note).toMatch(/No active session/);
+    expect(idle.note).toMatch(/Activate one in ContextBridge/);
     expect(() => tool(store, claude.token, 'get_project_context', { sessionId: 'missing' })).toThrow();
     expect(() =>
       tool(store, claude.token, 'search_project_memory', { sessionId: 'missing', query: 'note' }),
