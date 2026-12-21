@@ -13,6 +13,7 @@ All notable changes. Dates are commit dates. Live observations with real applica
 - **Work pane.** The macOS app opens on Select project, Choose your AI, Authorize memory, and Continue. Session and binding lists show application names instead of raw client ids.
 - **Stable app copy.** `apps/macos/install-app.sh` copies the current signed bundle to `~/Applications` without signing it again.
 - **Integration diagnostics.** The macOS app reports application detection, MCP configuration, process, handshake, tool discovery, credential, project authorization, active session, and retrieval as separate checks.
+- **Retrieval provenance.** `get_project_context` and search results include each record's source application and approval status.
 
 ### Fixed
 

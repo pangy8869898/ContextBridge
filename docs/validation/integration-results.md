@@ -144,10 +144,18 @@ Claude Desktop reported that no ContextBridge MCP tools were available. The obse
 
 The Mac app had been treating the 2026-12-18 log lines as a current handshake even while the MCP process was not running. That display is now separate from process state. The reverse transfer is not verified.
 
+## 2026-12-21: Cursor to Claude Desktop
+
+After Claude Desktop was quit and reopened, it started the existing stdio proxy. Claude called `get_project_context`. The Core recorded `context_retrieved` for the active Claude Desktop session. Claude reported this text:
+
+`CB-XFER-20261220-CURSOR-7F3A: Cursor retrieved the approved Claude Desktop record and saved this unique reverse-transfer marker.`
+
+That is the approved Cursor record. The tool result Claude received contained the text and role, and it did not contain `sourceClient` or `authorizationStatus`. Claude correctly did not treat words inside the marker as those fields. The store attributes the record to `cursor` and marks it `approved`; that attribution was not in the payload Claude saw.
+
 ## Not yet observed
 
 - Any ChatGPT tool call.
-- Claude Desktop retrieving the approved Cursor record after the 2026-12-21 restart request.
+- Claude Desktop reading `sourceClient` and `authorizationStatus` from a retrieval result. Those fields were absent from the payload it received.
 - Claude Code or Codex reading an exported packet.
 - The browser experiment on a live ChatGPT tab.
 - A conversation id captured and reopened.

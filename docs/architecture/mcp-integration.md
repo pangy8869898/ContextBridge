@@ -81,7 +81,7 @@ Every tool runs inside the credential's client id and project list. Text returne
 | `get_inbox`              | Approved packets this credential has not yet saved a reply draft for.                                 |
 | `save_reply_draft`       | A reply draft under an approved packet. Stays `draft` and creates no child packet.                    |
 | `get_active_session`     | Active context sessions for this client, including project names. No message text. Cannot activate a session. An empty list tells the client to activate a session in ContextBridge. |
-| `get_project_context`    | The session's authorized text. In `on_demand` mode, ids only.                                         |
+| `get_project_context`    | The session's authorized text, each record's source application, and its approval status. In `on_demand` mode, ids only. |
 | `search_project_memory`  | Keyword search limited to the session's authorized records.                                           |
 | `get_message`            | One message from the session's authorized set.                                                        |
 | `get_recent_activity`    | Metadata for the session's authorized messages, without bodies.                                       |

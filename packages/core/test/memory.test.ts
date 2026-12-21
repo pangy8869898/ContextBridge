@@ -593,7 +593,13 @@ describe('project memory and context sessions', () => {
     const retrieved = tool(store, cursor.token, 'get_project_context', { sessionId: cursorMemory.id }) as {
       messages: { text: string }[];
     };
-    expect(retrieved.messages.map((item) => item.text)).toEqual(['harmless claude draft']);
+    expect(retrieved.messages).toEqual([
+      expect.objectContaining({
+        text: 'harmless claude draft',
+        sourceClient: 'claude-desktop',
+        authorizationStatus: 'approved',
+      }),
+    ]);
     revokeContextSession(store, claudeSession.id);
     expect(() =>
       tool(store, claude.token, 'get_project_context', { sessionId: claudeSession.id }),

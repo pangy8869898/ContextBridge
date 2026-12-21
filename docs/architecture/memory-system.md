@@ -88,7 +88,7 @@ Only the person, through the dashboard token, can create, select, review, and ac
 - The credential's client id equals the session's `target_client_id`.
 - The project is in the credential's project list.
 
-Only the ids stored for the session are returned. In `on_demand` mode, `get_project_context` returns ids and a note instead of the text.
+Only the ids stored for the session are returned. Each returned record includes `sourceClient` and `authorizationStatus`. In `on_demand` mode, `get_project_context` returns ids and a note instead of the text.
 
 **Ending.** Close and revoke set the status and refuse later reads. Nothing is deleted, and text already delivered stays where it was delivered.
 
