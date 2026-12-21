@@ -76,7 +76,7 @@ function sourceFiles(dir: string): string[] {
 function walk(dir: string): string[] {
   const found: string[] = [];
   for (const entry of readdirSync(dir)) {
-    if (entry === 'node_modules' || entry === 'dist' || entry === '.git') continue;
+    if (entry === 'node_modules' || entry === 'dist' || entry === '.git' || entry === '.tmp') continue;
     const full = path.join(dir, entry);
     const stat = statSync(full);
     if (stat.isDirectory()) found.push(...walk(full));

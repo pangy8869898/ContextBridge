@@ -2,9 +2,22 @@
 
 This is the persistent development backlog. Status words match the [capability matrix](../integrations/capability-matrix.md). Automated results and live results stay separate.
 
-Last update: 2026-12-21. Branch `cursor/local-core-and-dashboard`. The suite is 95 tests. Live Cursor and Claude Desktop transfers are recorded separately from that suite. Cursor and Claude Desktop MCP configs launch the installed runtime.
+Last update: 2026-12-21. Branch `cursor/workspace-redesign`. The suite is 96 tests. Live Cursor and Claude Desktop transfers are recorded separately from that suite. Cursor and Claude Desktop MCP configs launch the installed runtime.
 
 Each unresolved capability is classified as one of: Ready for implementation, Requires user interaction, Requires external permission, Limited by the external platform, Verified complete.
+
+## Hybrid workspace
+
+| Field | Record |
+| --- | --- |
+| Classification | Official logged-out web panels Verified complete. Signed-in ChatGPT and Grok interaction Requires user interaction. Capture and insertion after a linked conversation are Implemented, not live-tested. |
+| Current implementation | ChatGPT and Grok load official top-level pages in isolated persistent WKWebView stores. Cursor and Claude Desktop stay native. Bindings accept official ChatGPT and Grok conversation URLs. Capture runs only for an authorized, linked, completed turn and stores a draft. |
+| Required improvements | Sign in inside the panels, open a real conversation, link it, and check capture and insertion without pressing Send. |
+| Dependencies | The existing Core, sessions, and approval path. |
+| Acceptance criteria | Official pages are interactive. Cookies are not read. Send is not pressed. Retrieval is not claimed from availability. |
+| Automated tests | `tests/workspace-hybrid.test.ts` and the extended binding cases in `packages/core/test/memory.test.ts`. |
+| Live integration | 2026-12-21: logged-out ChatGPT and Grok home pages loaded in the workspace. Signed-in behavior was not observed. |
+| Remaining blockers | The person must sign in to ChatGPT and Grok inside the panels. |
 
 ## Required manual actions
 
@@ -16,6 +29,7 @@ These are the remaining person actions. Other work can continue without them.
 4. Approve a ChatGPT or Codex MCP config edit only if ChatGPT MCP should be attempted.
 5. If Accessibility capture is wanted, grant Accessibility to the current ContextBridge copy, then press Recheck. A rebuild can drop that grant on this ad-hoc signed Mac.
 6. Approve merge, push, or publish only when release review is done.
+7. Sign in to ChatGPT and Grok inside the ContextBridge web panels if signed-in workspace use should be tested. Do not paste cookies or tokens.
 
 ## P0 — Native application reliability
 

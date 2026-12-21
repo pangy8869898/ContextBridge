@@ -206,6 +206,17 @@ These checks used synthetic text on disposable project `Alpha cycle 2026-12-21`.
 - **Conversation identity.** ChatGPT documents `codex://threads/<thread-id>` and Copy chat deep link. The inspected ChatGPT window exposed a composer and `app://-/index.html`, with no thread id. Claude Desktop documents `claude://claude.ai/chat/{conversation-id}`. Cursor documents only prompt, command, and rule deeplinks. Window titles were not used. Automatic capture stayed off.
 - **Accessibility.** Settings reported `permission_required`. ChatGPT detection moved from checking to detected, which shows the detached host probe completed.
 
+## 2026-12-21: hybrid workspace panels
+
+The rebuilt hybrid workspace was opened from the local build. Existing user projects were not modified.
+
+- The window showed ChatGPT, Cursor, and Grok panels. Claude Desktop stayed optional and off.
+- The ChatGPT panel loaded `https://chatgpt.com/`. The official Log in control, heading, and Ask ChatGPT composer were visible. The page was not signed in.
+- The Grok panel loaded `https://grok.com/`. The official Sign in control, heading, and Ask anything composer were visible. The page was not signed in. Grok Bot was not opened.
+- The Cursor panel said Cursor is not embedded and that work stays in the Cursor window. Cursor was running.
+- Copy stayed disabled while no session was active.
+- Signed-in ChatGPT or Grok chat, conversation linking, capture, composer insertion, and MCP retrieval from this workspace were not observed.
+
 ## Not yet observed
 
 - Any ChatGPT tool call.

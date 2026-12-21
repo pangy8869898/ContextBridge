@@ -9,14 +9,14 @@ struct ContextBridgeApp: App {
 
   var body: some Scene {
     Window("ContextBridge", id: "main") {
-      ContentView()
+      WorkspaceRoot()
         .environmentObject(appDelegate.model)
-        .frame(minWidth: 960, minHeight: 640)
+        .frame(minWidth: 1100, minHeight: 700)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
           appDelegate.model.stopOwnedCore()
         }
     }
-    .defaultSize(width: 1100, height: 720)
+    .defaultSize(width: 1280, height: 820)
     .windowStyle(.titleBar)
     .commands {
       CommandGroup(replacing: .newItem) {}
@@ -67,7 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         defer: false
       )
       window.title = "ContextBridge"
-      window.contentView = NSHostingView(rootView: ContentView().environmentObject(model))
+      window.contentView = NSHostingView(rootView: WorkspaceRoot().environmentObject(model))
       window.center()
       fallback = window
     }
@@ -114,16 +114,20 @@ final class ContextModel: ObservableObject {
   @Published var bindingRef = ""
   @Published var chatLinks: [String: String] = [:]
   @Published var captureEnabled = false
+  @Published var workspace = WorkspaceStore.load()
+  @Published var showManage = false
+  @Published var observedWebURLs: [String: String] = [:]
+  @Published var observedConversationIds: [String: String] = [:]
   private var activeSessionId: String?
   private var ownedCore: Process?
   private var permissionRequested = false
-  private let api = CoreAPI()
+  let api = CoreAPI()
   private let lastProjectKey = "contextbridge.lastProjectId"
   private let lastTargetKey = "contextbridge.lastTargetClient"
 
   init() {
     if let saved = UserDefaults.standard.string(forKey: lastTargetKey),
-       ["chatgpt", "cursor", "claude-desktop"].contains(saved) {
+       WorkspaceLayout.knownApps.contains(saved) {
       targetClient = saved
     }
   }
@@ -586,6 +590,9 @@ final class ContextModel: ObservableObject {
     case "cursor":
       openApplication(app)
       notice = "Cursor is open. Create a chat and name it \(name) yourself. Cursor publishes no link that creates, names, or reopens one agent chat, so nothing was bound."
+    case "grok":
+      openWorkspaceApp(app)
+      notice = "Grok chat was opened at grok.com. Grok Bot was not opened. Nothing was typed or sent."
     case "claude-desktop":
       openExternal("claude://claude.ai/new")
       notice = "Claude Desktop was asked to open a new chat. It has no title parameter, so name it \(name) yourself and paste the chat URL. No prompt was filled and nothing was sent."
@@ -667,10 +674,13 @@ final class ContextModel: ObservableObject {
       openExternal("claude://claude.ai/chat/\(thread)")
       notice = "Asked Claude Desktop to reopen the linked chat. An invalid id opens recent chats instead, and the sidebar title was not read."
     default:
-      openApplication(app)
+      openWorkspaceApp(app)
       if app.id == "cursor" {
         let name = selectedProject?.name ?? "this project"
         notice = "Cursor is open. Create a chat and name it \(name) yourself. Nothing was bound."
+      }
+      if app.id == "grok" {
+        notice = "Grok chat was opened at grok.com. Grok Bot was not opened. Nothing was typed or sent."
       }
     }
   }
@@ -680,11 +690,7 @@ final class ContextModel: ObservableObject {
   }
 
   private func conversationRef(_ clientId: String, from raw: String) -> String? {
-    switch clientId {
-    case "chatgpt": return chatgptThreadId(from: raw)
-    case "claude-desktop": return claudeConversationId(from: raw)
-    default: return nil
-    }
+    ConversationIdentityParser.parse(clientId: clientId, raw: raw)?.conversationId
   }
 
   private func chatgptThreadId(from raw: String) -> String? {
@@ -717,7 +723,16 @@ final class ContextModel: ObservableObject {
     return true
   }
 
+  func openWorkspaceApp(_ app: DesktopChatApp) {
+    if app.id == "chatgpt" || app.id == "grok" {
+      notice = "\(app.title) is already in its official web panel. Grok Bot is not used."
+      return
+    }
+    openApplication(app)
+  }
+
   private func openApplication(_ app: DesktopChatApp) {
+    guard !app.bundlePath.isEmpty else { return }
     NSWorkspace.shared.open(URL(fileURLWithPath: app.bundlePath))
   }
 
@@ -899,7 +914,7 @@ final class ContextModel: ObservableObject {
     return "no"
   }
 
-  private func perform(_ work: () async throws -> Void) async {
+  func perform(_ work: () async throws -> Void) async {
     do {
       try await work()
     } catch {
@@ -908,7 +923,7 @@ final class ContextModel: ObservableObject {
   }
 }
 
-struct ContentView: View {
+struct ManageView: View {
   @EnvironmentObject private var model: ContextModel
   @State private var section = "Work"
   @State private var projectName = ""
@@ -1178,7 +1193,7 @@ let desktopChatApps: [DesktopChatApp] = [
     id: "chatgpt",
     title: "ChatGPT",
     bundlePath: "/Applications/ChatGPT.app",
-    bundleIds: ["com.openai.chat", "com.openai.codex"],
+    bundleIds: ["com.openai.codex", "com.openai.chat"],
     unlinkedStatus: "No chat link. A new chat can be opened in ChatGPT.app. Its name is not set from here.",
     linkedStatus: "Linked to the chat whose link you pasted. The sidebar title was not read.",
     pasteLabel: "Paste the ChatGPT chat link",
@@ -1193,6 +1208,16 @@ let desktopChatApps: [DesktopChatApp] = [
     linkedStatus: "No supported conversation link. A connected MCP server does not create or reopen a named chat.",
     pasteLabel: "",
     canBind: false
+  ),
+  DesktopChatApp(
+    id: "grok",
+    title: "Grok",
+    bundlePath: "",
+    bundleIds: [],
+    unlinkedStatus: "Grok chat uses the official grok.com panel. Grok Bot is a different application.",
+    linkedStatus: "Linked to the grok.com conversation URL. The window title was not read.",
+    pasteLabel: "Paste the Grok conversation URL",
+    canBind: true
   ),
   DesktopChatApp(
     id: "claude-desktop",
@@ -1725,6 +1750,19 @@ struct CoreAPI {
 
   func setCapture(sessionId: String, enabled: Bool) async throws -> SessionRow {
     try await send("POST", "/api/v1/context-sessions/\(sessionId)/capture", ["enabled": enabled])
+  }
+
+  func attachBinding(sessionId: String, bindingId: String) async throws -> SessionRow {
+    try await send("POST", "/api/v1/context-sessions/\(sessionId)/binding", ["bindingId": bindingId])
+  }
+
+  func captureMessage(sessionId: String, bindingId: String, role: String, text: String, complete: Bool) async throws -> MemoryRow {
+    try await send("POST", "/api/v1/context-sessions/\(sessionId)/capture-message", [
+      "bindingId": bindingId,
+      "role": role,
+      "text": text,
+      "complete": complete,
+    ])
   }
 
   func adapters() async throws -> [AdapterRow] { try await send("GET", "/api/v1/adapters") }

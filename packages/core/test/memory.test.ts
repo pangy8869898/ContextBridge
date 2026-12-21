@@ -883,6 +883,28 @@ describe('project memory and context sessions', () => {
       externalRef: 'codex://threads/thread-1',
     });
     expect(chatgpt.externalRef).toBe('thread-1');
+    const chatgptWeb = createBinding(store, {
+      projectId: project.id,
+      clientId: 'chatgpt',
+      label: 'ChatGPT web chat',
+      externalRef: 'https://chatgpt.com/c/thread-web-1',
+    });
+    expect(chatgptWeb.externalRef).toBe('thread-web-1');
+    const grok = createBinding(store, {
+      projectId: project.id,
+      clientId: 'grok',
+      label: 'Grok chat',
+      externalRef: 'https://grok.com/chat/grok-thread-1',
+    });
+    expect(grok.externalRef).toBe('grok-thread-1');
+    expect(() =>
+      createBinding(store, {
+        projectId: project.id,
+        clientId: 'grok',
+        label: 'Grok title',
+        externalRef: 'Project notes',
+      }),
+    ).toThrow(/grok.com/);
     store.close();
   });
 });

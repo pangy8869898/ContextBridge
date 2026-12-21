@@ -54,8 +54,8 @@ Window titles are not conversation identifiers. Automatic capture stays off unti
 | Claude Code, file handoff | **Implemented, not live-tested.** Packet export, hash receipts, and the paste sentence are tested. No live Claude Code session has confirmed reading the file. A matching hash is not evidence that the agent read it. |
 | Codex, file handoff       | **Implemented, not live-tested.** Same as Claude Code.                                                                                                                                                                 |
 | Claude Code and Codex MCP | **Implemented, not live-tested.** Config shapes are documented from official pages. No live call.                                                                                                                      |
-| Grok                      | **Unsupported** for file or MCP handoff. Clipboard paste only.                                                                                                                                                         |
-| ChatGPT in a browser      | **Experimental.** Page extraction and composer checks run against fixtures in `experiments/browser-compatibility`. They have not been run on a live tab, and the Core does not import them.                            |
+| Grok                      | **In progress.** The hybrid workspace loads the official `https://grok.com/` page in an isolated WKWebView. On 2026-12-21 the logged-out home page, Sign in, and composer were visible. Signed-in chat, capture, and insertion are not verified. Grok Bot is not used. Clipboard remains the fallback. No MCP. |
+| ChatGPT in a browser      | **Experimental.** Page extraction and composer checks run against fixtures in `experiments/browser-compatibility`. The hybrid workspace also loads `https://chatgpt.com/` as a top-level WKWebView. On 2026-12-21 the logged-out home page and composer were visible. Signed-in chat is not verified. |
 
 ## Known inconsistency
 

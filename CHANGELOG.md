@@ -6,6 +6,9 @@ All notable changes. Dates are commit dates. Live observations with real applica
 
 ### Added
 
+- **Hybrid workspace.** The macOS app opens on ChatGPT and Grok official web panels plus Cursor native coordination. Claude Desktop is optional. Isolated persistent WKWebView stores keep a login the person performs in that panel. Cookies are not read. Signed-in chat is not yet verified.
+- **Official conversation URLs.** ChatGPT `https://chatgpt.com/c/<id>` and Grok `https://grok.com/chat/<id>` can be stored as bindings. A window title is still refused.
+
 - **Project restore and draft listing.** `POST /api/v1/projects/:id/restore` clears `archived_at`. Memory listing accepts `status=draft`. The macOS app can search projects, restore an archived project, and approve a draft.
 - **Recorded MCP activity.** Migration 6 stores the last authenticated MCP method and tool name per client. Diagnostics and adapter MCP state are derived from that table. Tokens and message text are not stored.
 - **Active session names.** `get_active_session` includes the project name. An empty list tells the client that a person must activate a session in ContextBridge.

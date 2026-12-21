@@ -1575,10 +1575,30 @@ export function normalizeExternalRef(clientId: string, raw: string | undefined):
   }
   if (clientId === 'chatgpt') return chatgptConversationId(trimmed);
   if (clientId === 'claude-desktop') return claudeConversationId(trimmed);
+  if (clientId === 'grok') return grokConversationId(trimmed);
   return clip(trimmed, 300);
 }
 
 function chatgptConversationId(raw: string): string {
+  if (raw.startsWith('https://')) {
+    let url: URL;
+    try {
+      url = new URL(raw);
+    } catch {
+      throw new ContextBridgeError('SCHEMA_INVALID', 'That ChatGPT conversation link is not valid.');
+    }
+    const host = url.host.toLowerCase();
+    if (host !== 'chatgpt.com' && host !== 'chat.openai.com') {
+      throw new ContextBridgeError('SCHEMA_INVALID', 'Paste a ChatGPT conversation URL from chatgpt.com.');
+    }
+    const parts = url.pathname.split('/').filter(Boolean);
+    const marker = parts.lastIndexOf('c');
+    const thread = marker >= 0 ? parts[marker + 1] : undefined;
+    if (!thread || thread === 'new' || !CHATGPT_THREAD.test(thread)) {
+      throw new ContextBridgeError('SCHEMA_INVALID', 'That ChatGPT conversation URL does not name one chat.');
+    }
+    return thread;
+  }
   if (raw.startsWith('codex://')) {
     let url: URL;
     try {
@@ -1624,6 +1644,25 @@ function claudeConversationId(raw: string): string {
     );
   }
   return parts[1]!.toLowerCase();
+}
+
+function grokConversationId(raw: string): string {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new ContextBridgeError('SCHEMA_INVALID', 'Paste a Grok conversation URL from grok.com.');
+  }
+  if (url.protocol !== 'https:' || url.host.toLowerCase() !== 'grok.com') {
+    throw new ContextBridgeError('SCHEMA_INVALID', 'Paste a Grok conversation URL from grok.com.');
+  }
+  const parts = url.pathname.split('/').filter(Boolean);
+  const marker = parts.findIndex((part) => part === 'chat' || part === 'c');
+  const id = marker >= 0 ? parts[marker + 1] : undefined;
+  if (!id || !CHATGPT_THREAD.test(id)) {
+    throw new ContextBridgeError('SCHEMA_INVALID', 'That Grok conversation URL does not name one chat.');
+  }
+  return id;
 }
 
 function eventFrom(row: SqlRow): SessionEvent {

@@ -67,7 +67,7 @@ flowchart LR
   S --> DB
 ```
 
-One local Node.js process owns the database and serves a loopback HTTP API, a dashboard, and a Streamable HTTP MCP endpoint with twelve tools. A SwiftUI macOS app manages projects, memory, and sessions through that API. See [system design](docs/architecture/system-design.md).
+One local Node.js process owns the database and serves a loopback HTTP API, a dashboard, and a Streamable HTTP MCP endpoint with twelve tools. A SwiftUI macOS app opens a hybrid workspace: official ChatGPT and Grok web panels, native Cursor and Claude Desktop coordination, and shared project memory through that API. See [system design](docs/architecture/system-design.md).
 
 The interactive product demo and the architecture visualization are in [`apps/showcase`](apps/showcase/README.md). The demo is a browser simulation with sample data. It does not read `~/.contextbridge` and does not call an AI application.
 
@@ -90,7 +90,7 @@ Observed with the real applications. Evidence is in [integration results](docs/v
 - **Cursor.** It connected over MCP, retrieved an approved Claude Desktop record, and saved a draft. On 2026-12-21 the config was pointed at the installed runtime. Cursor has not started that proxy again.
 - **ChatGPT.** Continue copied approved text. The text was not inserted, and Send was not pressed. No ChatGPT tool call has been observed.
 - **Authorization boundary.** Retrieval is limited to the session's application, project, and selected records, and stops after the session expires, closes, or is revoked.
-- **Model independence.** The suite is 95 automated tests, including a check that the code depends on no model, embedding, or provider SDK.
+- **Model independence.** The suite is 96 automated tests, including a check that the code depends on no model, embedding, or provider SDK.
 
 ## Integration status
 
@@ -99,13 +99,14 @@ Observed with the real applications. Evidence is in [integration results](docs/v
 | Claude Desktop | Implemented and verified | Implemented and verified     | Implemented and verified     | Implemented and verified |
 | Cursor         | Implemented and verified | Implemented and verified     | Implemented and verified     | Implemented and verified |
 | ChatGPT        | In progress              | In progress                  | In progress                  | Implemented and verified for copy |
+| Grok           | Unsupported              | Unsupported                  | Unsupported                  | Clipboard fallback |
 
 | Capability                                          | Status                                                                                                                                                  |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cross-application transfer                          | Implemented and verified for Claude Desktop and Cursor. ChatGPT remains clipboard-only.                                                                 |
-| Conversation creation, binding, and reopening       | Claude Desktop reopen was verified from a pasted chat URL. ChatGPT reopen needs a pasted thread link. Cursor has no conversation link.                  |
-| Automatic conversation capture                      | Disabled until a reliable conversation identifier and Accessibility permission both exist. Manual import remains the supported path.                    |
-| ChatGPT in a browser                                | Experimental. Fixture checks only, isolated from the Core.                                                                                              |
+| Cross-application transfer                          | Implemented and verified for Claude Desktop and Cursor. ChatGPT and Grok web panels can copy; signed-in insert is not verified.                         |
+| Conversation creation, binding, and reopening       | Claude Desktop reopen was verified from a pasted chat URL. ChatGPT and Grok web panels can store an official conversation URL. Cursor has no conversation link. |
+| Automatic conversation capture                      | Off until a conversation is linked and capture is allowed. Captured text stays a draft. Signed-in capture is not verified. Manual import remains available. |
+| ChatGPT and Grok official web panels                | Logged-out chatgpt.com and grok.com pages loaded in the workspace on 2026-12-21. Signed-in interaction is not verified.                                 |
 | Claude Code and Codex file handoff                  | Implemented, not live-tested.                                                                                                                           |
 | Automatic chat synchronization                      | Unsupported. This is not a goal.                                                                                                                        |
 | Agentic teams                                       | Planned future direction. ContextBridge does not run or coordinate agents.                                                                              |

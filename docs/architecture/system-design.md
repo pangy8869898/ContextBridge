@@ -49,7 +49,7 @@ flowchart TB
 | Adapter reports | `packages/core/src/adapters.ts`       | Declared, static capability states per application. Nothing is probed to build them.                                                                      |
 | CLI             | `packages/core/src/cli.ts`            | Store operations, `serve`, `recover`, `mcp-client`, and `mcp-stdio`.                                                                                      |
 | Dashboard       | `apps/dashboard`                      | Browser UI for packets, the clipboard paste box, read grants, and reply drafts. Served by the Core.                                                       |
-| macOS app       | `apps/macos`                          | SwiftUI window over the loopback API: projects, memory, clipboard import, conversation links, context sessions, adapter states, and Accessibility status. Host process and config checks run off the main actor. |
+| macOS app       | `apps/macos`                          | Hybrid workspace over the loopback API. ChatGPT and Grok use official top-level WKWebView panels with isolated persistent data stores. Cursor and Claude Desktop stay native applications. The previous management screens remain under Settings. Host process and config checks run off the main actor. |
 | AX diagnostic   | `apps/macos-accessibility-diagnostic` | Read-only Accessibility probe. It is not linked from the Core or the app.                                                                                 |
 | Browser test    | `experiments/browser-compatibility`   | Fixture-level ChatGPT page extraction and composer checks. The Core does not import it.                                                                   |
 
