@@ -49,7 +49,7 @@ flowchart TB
 | Adapter reports | `packages/core/src/adapters.ts`       | Declared, static capability states per application. Nothing is probed to build them.                                                                      |
 | CLI             | `packages/core/src/cli.ts`            | Store operations, `serve`, `recover`, `mcp-client`, and `mcp-stdio`.                                                                                      |
 | Dashboard       | `apps/dashboard`                      | Browser UI for packets, the clipboard paste box, read grants, and reply drafts. Served by the Core.                                                       |
-| macOS app       | `apps/macos`                          | SwiftUI window over the loopback API: projects, memory, clipboard import, conversation links, context sessions, adapter states, and Accessibility status. |
+| macOS app       | `apps/macos`                          | SwiftUI window over the loopback API: projects, memory, clipboard import, conversation links, context sessions, adapter states, and Accessibility status. Host process and config checks run off the main actor. |
 | AX diagnostic   | `apps/macos-accessibility-diagnostic` | Read-only Accessibility probe. It is not linked from the Core or the app.                                                                                 |
 | Browser test    | `experiments/browser-compatibility`   | Fixture-level ChatGPT page extraction and composer checks. The Core does not import it.                                                                   |
 
@@ -119,6 +119,10 @@ On launch, the app checks `127.0.0.1:47321/api/v1/health`:
 - After starting a Core, the app waits for health and reports a recovery action if health never arrives.
 
 Quitting the app stops only a Core it started. The app reads the dashboard token from the store and does not display it.
+
+Host checks that list processes or read application config files run in `HostProbe` on a detached task. They drain the command output while the process runs, and they stop a command that exceeds its timeout. The main actor does not wait on that pipe.
+
+A Core update and a native-app rebuild are separate. `install-runtime` replaces the installed Core that MCP launchers start. Rebuilding the macOS app is required only when Swift source changes. An ad-hoc rebuild changes the app's signature hash and can drop an Accessibility grant. MCP clients keep using the installed runtime until their own configuration is reloaded.
 
 ## Differences from the research notes
 

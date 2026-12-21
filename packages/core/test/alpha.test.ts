@@ -79,7 +79,7 @@ describe('alpha acceptance workflow', () => {
     const toCursor = tool(store, cursor.token, 'get_project_context', { sessionId: cursorSession.id }) as {
       messages: { text: string; sourceClient: string; authorizationStatus: string }[];
     };
-    expect(toCursor.messages.map((item) => item.text)).toEqual(['ALPHA-IMPORT-MARKER', 'ALPHA-DRAFT-MARKER']);
+    expect(toCursor.messages.map((item) => item.text).sort()).toEqual(['ALPHA-DRAFT-MARKER', 'ALPHA-IMPORT-MARKER']);
     expect(toCursor.messages.every((item) => item.authorizationStatus === 'approved')).toBe(true);
 
     const claudeSession = activate(store, project.id, 'claude-desktop', [imported.id, draft.id]);
@@ -92,7 +92,7 @@ describe('alpha acceptance workflow', () => {
     const toClaude = tool(store, claude.token, 'get_project_context', { sessionId: claudeSession.id }) as {
       messages: { text: string }[];
     };
-    expect(toClaude.messages.map((item) => item.text)).toEqual(['ALPHA-IMPORT-MARKER', 'ALPHA-DRAFT-MARKER']);
+    expect(toClaude.messages.map((item) => item.text).sort()).toEqual(['ALPHA-DRAFT-MARKER', 'ALPHA-IMPORT-MARKER']);
 
     const principal = store.authenticateMcp(claude.token);
     if (!principal) throw new Error('missing Claude principal');

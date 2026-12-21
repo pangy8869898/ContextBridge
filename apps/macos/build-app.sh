@@ -9,6 +9,7 @@ cp "$root/apps/macos/Info.plist" "$app/Contents/Info.plist"
 swiftc -parse-as-library -O -sdk "$sdk" -target arm64-apple-macos14.0 \
   -framework SwiftUI -framework AppKit -framework ApplicationServices \
   -o "$app/Contents/MacOS/ContextBridge" \
+  "$root/apps/macos/Sources/HostProbe.swift" \
   "$root/apps/macos/Sources/ContextBridgeApp.swift"
 cli="$root/packages/core/dist/cli.js"
 if [ ! -f "$cli" ]; then

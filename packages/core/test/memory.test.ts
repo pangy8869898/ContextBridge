@@ -91,6 +91,16 @@ describe('project memory and context sessions', () => {
     expect(listMemory(store, { projectId: project.id, query: 'output' }).map((item) => item.id)).toEqual([
       output.id,
     ]);
+    const repeated = captureMessage(store, {
+      projectId: project.id,
+      clientId: 'chatgpt',
+      role: 'user',
+      text: 'ChatGPT input blue-folder',
+      captureMethod: 'clipboard',
+      confirm: true,
+    });
+    expect(repeated.id).toBe(input.id);
+    expect(listMemory(store, { projectId: project.id })).toHaveLength(2);
     store.close();
   });
 

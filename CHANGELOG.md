@@ -23,6 +23,8 @@ All notable changes. Dates are commit dates. Live observations with real applica
 - **Stale conversation links.** Migration 7 adds `stale_at`. A stale binding cannot be confirmed, attached, captured, or reopened until the link is replaced.
 - **ChatGPT Continue copy.** Continue copies approved text for ChatGPT and reports that it was copied, not inserted or submitted.
 - **Cursor continue rule.** `.cursor/rules/contextbridge-continue.mdc` asks Cursor to retrieve authorized memory when the person asks to continue a project.
+- **Typed draft and duplicate import.** Capture can save typed text as a draft. A repeated clipboard or manual import of the same project, client, role, and text returns the original record.
+- **Continue copy for every application.** Continue copies the authorized text and still reports copied, not inserted, submitted, or retrieved.
 
 ### Fixed
 
@@ -34,6 +36,8 @@ All notable changes. Dates are commit dates. Live observations with real applica
 - **Runtime self-upgrade.** `install-runtime` stages the new copy before replacing the installed runtime, so an upgrade started from that runtime does not delete its own source.
 - **Cursor MCP status.** The Mac app looks for Cursor's project MCP file in the current directory, each project folder, and Cursor's recorded workspace folders. A Dock-launched app no longer reports Cursor as unconfigured merely because its working directory is not the Cursor project.
 - **Core ownership after Recheck.** Recheck Core keeps saying that this app started the Core when that process is still running.
+- **Main-thread host probe.** Process listing and application-config checks no longer run on the SwiftUI main actor. A large `ps` listing cannot stall the window by filling the pipe. Core requests time out after five seconds.
+- **Copy after revoke.** Ending the active session clears the preview, so Copy stays disabled until a new session is active.
 - **Claude Desktop support.** Client id `claude-desktop`, an adapter declaration, and Chats pane support in the macOS app for opening `claude://` links and storing a pasted chat link. A test shows that Claude Desktop sessions follow the same session boundary as Cursor sessions.
 - **Showcase site.** `apps/showcase`, a React, Vite, and Tailwind product site with a browser-only simulated demo and an architecture visualization.
 - **Showcase workflow.** `.github/workflows/showcase.yml` builds the site on relevant pull requests. Publishing stays a manual `workflow_dispatch` after GitHub Pages is enabled.

@@ -41,7 +41,7 @@ How each kind of record enters:
 | Source                                  | `capture_method`      | Stored as                                          |
 | --------------------------------------- | --------------------- | -------------------------------------------------- |
 | Messages copied in by a packet insert   | `packet`              | `packet`. Not available to context sessions.       |
-| Clipboard or manual import              | `clipboard`, `manual` | `approved` with `confirm: true`, otherwise `draft` |
+| Clipboard or manual import              | `clipboard`, `manual` | `approved` with `confirm: true`, otherwise `draft`. The same project, client, role, and content hash returns the existing record. |
 | MCP `save_interaction_draft`            | `mcp_draft`           | `draft`                                            |
 | Session capture for a confirmed binding | `session`             | `draft`                                            |
 

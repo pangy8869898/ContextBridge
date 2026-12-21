@@ -95,6 +95,10 @@ final class ContextModel: ObservableObject {
   @Published var notice = ""
   @Published var preview = ""
   @Published var findings = ""
+
+  var canCopyApprovedText: Bool {
+    !preview.isEmpty && activeSessionId != nil
+  }
   @Published var sourceClient = "chatgpt"
   @Published var targetClient = "cursor"
   @Published var role = "user"
@@ -113,7 +117,6 @@ final class ContextModel: ObservableObject {
   private var activeSessionId: String?
   private var ownedCore: Process?
   private var permissionRequested = false
-  private var cachedProcessList = ""
   private let api = CoreAPI()
   private let lastProjectKey = "contextbridge.lastProjectId"
   private let lastTargetKey = "contextbridge.lastTargetClient"
@@ -123,7 +126,6 @@ final class ContextModel: ObservableObject {
        ["chatgpt", "cursor", "claude-desktop"].contains(saved) {
       targetClient = saved
     }
-    Task { await refresh() }
   }
 
   var selectedProject: ProjectRow? {
@@ -344,16 +346,44 @@ final class ContextModel: ObservableObject {
       return
     }
     captureText = text
+    await saveCapture(projectId: id, text: text, method: "clipboard", confirm: true)
+  }
+
+  func saveTypedDraft() async {
+    guard let id = selectedProjectId else {
+      notice = "Select a project first."
+      return
+    }
+    let text = captureText.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !text.isEmpty else {
+      notice = "Type or paste text into the box first."
+      return
+    }
+    await saveCapture(projectId: id, text: text, method: "manual", confirm: false)
+  }
+
+  private func saveCapture(projectId: String, text: String, method: String, confirm: Bool) async {
+    let existingIds = Set(messages.map(\.id) + drafts.map(\.id))
     await perform {
       let saved = try await self.api.capture(
-        projectId: id,
+        projectId: projectId,
         clientId: self.sourceClient,
         role: self.role,
         text: text,
-        conversationId: self.selectedConversationId
+        conversationId: self.selectedConversationId,
+        captureMethod: method,
+        confirm: confirm
       )
-      try await self.loadProject(id)
-      self.notice = "Saved \(saved.role) text from \(saved.sourceClient). It was not sent anywhere."
+      try await self.loadProject(projectId)
+      if existingIds.contains(saved.id) {
+        self.notice = "That text is already stored. The original record was left unchanged."
+        return
+      }
+      if confirm {
+        self.notice = "Saved \(saved.role) text from \(saved.sourceClient). It was not sent anywhere."
+      } else {
+        self.notice = "Saved \(saved.role) text from \(saved.sourceClient) as a draft. It is not shared until you approve it."
+      }
     }
   }
 
@@ -438,16 +468,13 @@ final class ContextModel: ObservableObject {
     if let app = desktopChatApps.first(where: { $0.id == targetClient }) {
       openChat(app)
     }
-    if targetClient == "chatgpt" {
-      await copyPreview()
-    }
+    let copied = await copyPreview()
     if let id = selectedProjectId { try? await loadProject(id) }
-    if let session = sessions.first(where: { $0.id == sessionId }) {
-      if targetClient == "chatgpt" {
-        notice = "Copied for ChatGPT. It was not inserted, and Send was not pressed. Retrieval is recorded only if ChatGPT calls a ContextBridge tool."
-      } else {
-        notice = retrievalNotice(for: session)
-      }
+    let title = appTitleFor(targetClient)
+    if copied {
+      notice = "Copied for \(title). It was not inserted, and Send was not pressed. Retrieval is recorded only if \(title) calls a ContextBridge tool."
+    } else if let session = sessions.first(where: { $0.id == sessionId }) {
+      notice = retrievalNotice(for: session)
     }
   }
 
@@ -456,7 +483,7 @@ final class ContextModel: ObservableObject {
     if session.retrievalRecorded == true {
       return "\(title) retrieved the authorized memory. That record does not mean a message was submitted."
     }
-    return "\(title) is authorized to read the selected memory. Retrieval is not recorded yet. Ask it to call get_active_session, then get_project_context. Nothing was submitted."
+    return "\(title) is authorized to read the selected memory. Retrieval is not recorded yet. After Continue, ask \(title) to continue this project. Nothing was submitted."
   }
 
   func acknowledgeAndActivate() async {
@@ -471,15 +498,17 @@ final class ContextModel: ObservableObject {
     }
   }
 
-  func copyPreview() async {
+  @discardableResult
+  func copyPreview() async -> Bool {
     guard !preview.isEmpty else {
       notice = "There is no preview to copy."
-      return
+      return false
     }
     guard let sessionId = activeSessionId else {
       notice = "Activate a session before copying. Nothing was placed on the clipboard."
-      return
+      return false
     }
+    var copied = false
     await perform {
       let delivery = try await self.api.recordDelivery(sessionId: sessionId, destinationClientId: self.targetClient)
       guard delivery.state == "copied" else {
@@ -488,8 +517,10 @@ final class ContextModel: ObservableObject {
       }
       NSPasteboard.general.clearContents()
       NSPasteboard.general.setString(self.preview, forType: .string)
-      self.notice = "Copied for \(self.targetClient). It was not inserted, and Send was not pressed."
+      self.notice = "Copied for \(appTitleFor(self.targetClient)). It was not inserted, and Send was not pressed."
+      copied = true
     }
+    return copied
   }
 
   func closeSession() async {
@@ -737,7 +768,10 @@ final class ContextModel: ObservableObject {
         self.notice = "Session closed. Later retrieval is refused. Text already delivered is unchanged."
       }
       self.sessions = try await self.api.sessions(projectId: id)
-      if self.activeSessionId == sessionId { self.activeSessionId = nil }
+      if self.activeSessionId == sessionId {
+        self.activeSessionId = nil
+        self.preview = ""
+      }
       self.captureEnabled = false
     }
   }
@@ -799,15 +833,23 @@ final class ContextModel: ObservableObject {
   }
 
   private func refreshIntegrationStatus() async {
-    cachedProcessList = processList()
+    let home = NSHomeDirectory()
+    let currentDirectory = FileManager.default.currentDirectoryPath
+    let roots = projects.compactMap(\.rootPath)
+    let snapshot = await Task.detached(priority: .utility) {
+      HostProbe.integrationSnapshot(home: home, currentDirectory: currentDirectory, projectRoots: roots)
+    }.value
     var values: [String: [IntegrationLine]] = [:]
     for app in desktopChatApps {
-      values[app.id] = computeStatusLines(for: app)
+      values[app.id] = computeStatusLines(for: app, snapshot: snapshot)
     }
     integrationStatus = values
+    if snapshot.processListTimedOut {
+      diagnostics = "Core is listening on 127.0.0.1. Process listing timed out, so MCP process status may be stale."
+    }
   }
 
-  private func computeStatusLines(for app: DesktopChatApp) -> [IntegrationLine] {
+  private func computeStatusLines(for app: DesktopChatApp, snapshot: HostIntegrationSnapshot) -> [IntegrationLine] {
     let running = runningBundles()
     let detected = app.bundleIds.contains { running.contains($0) }
     var lines = [
@@ -815,15 +857,14 @@ final class ContextModel: ObservableObject {
     ]
     let core = clientStatus[app.id]
     if app.id == "claude-desktop" {
-      lines.append(IntegrationLine(label: "MCP configured", value: claudeMcpConfigured() ? "yes" : "no"))
-      let processRunning = commandContains("claude-desktop-mcp.env")
+      lines.append(IntegrationLine(label: "MCP configured", value: snapshot.claudeConfigured ? "yes" : "no"))
+      let processRunning = HostProbe.commandContains(snapshot.processList, needle: "claude-desktop-mcp.env")
       lines.append(IntegrationLine(label: "MCP process running", value: processRunning ? "yes" : "no"))
-      let log = claudeMcpLog()
-      lines.append(IntegrationLine(label: "MCP handshake completed", value: handshakeLabel(core: core, processRunning: processRunning, logSeen: log.initialize, logDate: log.date)))
-      lines.append(IntegrationLine(label: "Tools discovered", value: toolsLabel(core: core, processRunning: processRunning, logSeen: log.toolsList)))
+      lines.append(IntegrationLine(label: "MCP handshake completed", value: handshakeLabel(core: core, processRunning: processRunning, logSeen: snapshot.claudeInitialize, logDate: snapshot.claudeLogDate)))
+      lines.append(IntegrationLine(label: "Tools discovered", value: toolsLabel(core: core, processRunning: processRunning, logSeen: snapshot.claudeToolsList)))
     } else if app.id == "cursor" {
-      lines.append(IntegrationLine(label: "MCP configured", value: cursorMcpConfigured() ? "yes" : "no"))
-      let processRunning = commandContains("cursor-mcp.env")
+      lines.append(IntegrationLine(label: "MCP configured", value: snapshot.cursorConfigured ? "yes" : "no"))
+      let processRunning = HostProbe.commandContains(snapshot.processList, needle: "cursor-mcp.env")
       lines.append(IntegrationLine(label: "MCP process running", value: processRunning ? "yes" : "no"))
       lines.append(IntegrationLine(label: "MCP handshake completed", value: handshakeLabel(core: core, processRunning: processRunning, logSeen: false, logDate: nil)))
       lines.append(IntegrationLine(label: "Tools discovered", value: toolsLabel(core: core, processRunning: processRunning, logSeen: false)))
@@ -856,121 +897,6 @@ final class ContextModel: ObservableObject {
     if processRunning { return "process running, tools not discovered" }
     if logSeen { return "not current. A previous Claude log listed tools" }
     return "no"
-  }
-
-  private func cursorMcpConfigured() -> Bool {
-    var candidates = [
-      URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appending(path: ".cursor/mcp.json"),
-      URL(fileURLWithPath: NSHomeDirectory()).appending(path: ".cursor/mcp.json"),
-    ]
-    for project in projects {
-      if let root = project.rootPath, !root.isEmpty {
-        candidates.append(URL(fileURLWithPath: root).appending(path: ".cursor/mcp.json"))
-      }
-    }
-    candidates.append(contentsOf: cursorWorkspaceMcpConfigs())
-    for candidate in candidates {
-      if cursorConfigHasContextBridge(candidate) { return true }
-    }
-    return commandContains("cursor-mcp.env")
-  }
-
-  private func cursorConfigHasContextBridge(_ url: URL) -> Bool {
-    guard let data = try? Data(contentsOf: url),
-          let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-          let servers = json["mcpServers"] as? [String: Any],
-          servers["contextbridge"] != nil
-    else { return false }
-    let raw = String(data: data, encoding: .utf8) ?? ""
-    return !raw.contains("CONTEXTBRIDGE_MCP_TOKEN=")
-  }
-
-  private func cursorWorkspaceMcpConfigs() -> [URL] {
-    let storage = URL(fileURLWithPath: NSHomeDirectory())
-      .appending(path: "Library/Application Support/Cursor/User/globalStorage/storage.json")
-    guard let data = try? Data(contentsOf: storage),
-          let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-    else { return [] }
-    var folders: [String] = []
-    if let backup = json["backupWorkspaces"] as? [String: Any],
-       let items = backup["folders"] as? [[String: Any]] {
-      for item in items {
-        if let uri = item["folderUri"] as? String { folders.append(uri) }
-      }
-    }
-    if let windows = json["windowsState"] as? [String: Any],
-       let last = windows["lastActiveWindow"] as? [String: Any],
-       let folder = last["folder"] as? String {
-      folders.append(folder)
-    }
-    return folders.compactMap { folder in
-      guard let root = fileURL(from: folder) else { return nil }
-      return root.appending(path: ".cursor/mcp.json")
-    }
-  }
-
-  private func fileURL(from value: String) -> URL? {
-    if value.hasPrefix("file:") {
-      return URL(string: value)
-    }
-    if value.hasPrefix("/") {
-      return URL(fileURLWithPath: value)
-    }
-    return nil
-  }
-
-  private func claudeMcpConfigured() -> Bool {
-    let url = URL(fileURLWithPath: NSHomeDirectory())
-      .appending(path: "Library/Application Support/Claude/claude_desktop_config.json")
-    guard let data = try? Data(contentsOf: url),
-          let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-          let servers = json["mcpServers"] as? [String: Any],
-          let entry = servers["contextbridge"] as? [String: Any],
-          let command = entry["command"] as? String,
-          command == "/opt/homebrew/bin/node",
-          let args = entry["args"] as? [String],
-          args.contains("mcp-stdio"),
-          args.contains(where: { $0.hasSuffix("claude-desktop-mcp.env") })
-    else { return false }
-    let raw = String(data: data, encoding: .utf8) ?? ""
-    return !raw.contains("CONTEXTBRIDGE_MCP_TOKEN=")
-  }
-
-  private func claudeMcpLog() -> (initialize: Bool, toolsList: Bool, date: String?) {
-    let url = URL(fileURLWithPath: NSHomeDirectory()).appending(path: "Library/Logs/Claude/mcp.log")
-    guard let text = try? String(contentsOf: url, encoding: .utf8) else { return (false, false, nil) }
-    let lines = text.split(separator: "\n")
-    let relevant = lines.filter { $0.contains("[contextbridge]") }
-    let stamp = relevant.last.flatMap { line -> String? in
-      let value = String(line.prefix(10))
-      return value.count == 10 ? value : nil
-    }
-    return (
-      relevant.contains { $0.contains("method=\"initialize\"") },
-      relevant.contains { $0.contains("method=\"tools/list\"") },
-      stamp
-    )
-  }
-
-  private func commandContains(_ needle: String) -> Bool {
-    cachedProcessList.contains(needle)
-  }
-
-  private func processList() -> String {
-    let process = Process()
-    process.executableURL = URL(fileURLWithPath: "/bin/ps")
-    process.arguments = ["-ax", "-o", "command="]
-    let pipe = Pipe()
-    process.standardOutput = pipe
-    process.standardError = FileHandle.nullDevice
-    do {
-      try process.run()
-    } catch {
-      return ""
-    }
-    let data = pipe.fileHandleForReading.readDataToEndOfFile()
-    process.waitUntilExit()
-    return String(data: data, encoding: .utf8) ?? ""
   }
 
   private func perform(_ work: () async throws -> Void) async {
@@ -1132,9 +1058,9 @@ struct WorkPane: View {
           }
           .disabled(app == nil || model.selectedProjectId == nil)
           Button("Copy approved text") { Task { await model.copyPreview() } }
-            .disabled(model.preview.isEmpty)
+            .disabled(!model.canCopyApprovedText)
         }
-        Text("Continue authorizes the selected memory if needed, then opens the linked conversation where a link exists. It does not insert text or press Send. Cursor has no conversation link, so Continue only brings Cursor forward. Copy is the ChatGPT fallback when MCP is unavailable.")
+        Text("Continue authorizes the selected memory if needed, copies it, and opens the linked conversation where a link exists. Copied is not inserted, inserted is not submitted, and neither one is retrieval. Cursor has no conversation link, so Continue only brings Cursor forward.")
           .font(.caption)
           .foregroundStyle(.secondary)
       }
@@ -1378,10 +1304,11 @@ struct CapturePane: View {
       TextEditor(text: $model.captureText)
         .font(.body)
         .frame(minHeight: 180)
-      Text("Import reads the clipboard once, when you press the button. It does not watch the clipboard.")
+      Text("Import reads the clipboard once, when you press the button. It does not watch the clipboard. Typed text is saved as a draft until you approve it. Repeating the same text leaves the original record unchanged.")
         .font(.caption)
         .foregroundStyle(.secondary)
       Button("Import clipboard into this project") { Task { await model.importClipboard() } }
+      Button("Save typed text as draft") { Task { await model.saveTypedDraft() } }
     }
     .formStyle(.grouped)
     .padding(12)
@@ -1645,7 +1572,9 @@ struct CoreAPI {
   private let base = URL(string: "http://127.0.0.1:47321")!
 
   func health() async throws -> Bool {
-    let (data, response) = try await URLSession.shared.data(from: try endpoint("/api/v1/health"))
+    var request = URLRequest(url: try endpoint("/api/v1/health"))
+    request.timeoutInterval = 5
+    let (data, response) = try await URLSession.shared.data(for: request)
     guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return false }
     return String(data: data, encoding: .utf8)?.contains("\"ok\"") == true
   }
@@ -1715,15 +1644,17 @@ struct CoreAPI {
     clientId: String,
     role: String,
     text: String,
-    conversationId: String
+    conversationId: String,
+    captureMethod: String = "clipboard",
+    confirm: Bool = true
   ) async throws -> MemoryRow {
     var body: [String: Any] = [
       "projectId": projectId,
       "clientId": clientId,
       "role": role,
       "text": text,
-      "captureMethod": "clipboard",
-      "confirm": true,
+      "captureMethod": captureMethod,
+      "confirm": confirm,
     ]
     if !conversationId.isEmpty { body["conversationId"] = conversationId }
     return try await send("POST", "/api/v1/memory/messages", body)
@@ -1803,6 +1734,7 @@ struct CoreAPI {
   private func send<T: Decodable>(_ method: String, _ path: String, _ body: [String: Any]? = nil) async throws -> T {
     var request = URLRequest(url: try endpoint(path))
     request.httpMethod = method
+    request.timeoutInterval = 5
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.setValue("Bearer \(try token())", forHTTPHeaderField: "Authorization")
     if let body { request.httpBody = try JSONSerialization.data(withJSONObject: body) }

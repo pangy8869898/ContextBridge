@@ -84,26 +84,27 @@ The showcase source is in this repository. GitHub Pages is not published yet. Se
 
 ## Verified so far
 
-Observed with the real applications on 2026-12-18. Evidence is in [integration results](docs/validation/integration-results.md). A handshake is not interoperability: each later step is recorded separately.
+Observed with the real applications. Evidence is in [integration results](docs/validation/integration-results.md). A handshake is not interoperability: each later step is recorded separately.
 
-- **Claude Desktop.** It connected over MCP, retrieved approved project memory from an active session (`get_project_context` and `search_project_memory`), and saved its result back as a draft. The draft was then approved and the session revoked.
-- **Cursor.** It connected over MCP, listed the ContextBridge tools in an agent chat, and called `get_active_session`.
-- **Authorization boundary.** Retrieval is limited to the session's application, project, and selected records, and stops after the session expires, closes, or is revoked. This is covered by the automated suite.
-- **Model independence.** The suite is 82 automated tests, including a check that the code depends on no model, embedding, or provider SDK.
+- **Claude Desktop.** It connected over MCP, retrieved approved project memory from an active session, and saved its result back as a draft. It later retrieved a Cursor contribution with source and approval status. After a Core restart, a full Claude quit and reopen restored the installed-runtime handshake.
+- **Cursor.** It connected over MCP, retrieved an approved Claude Desktop record, and saved a draft. On 2026-12-21 the config was pointed at the installed runtime. Cursor has not started that proxy again.
+- **ChatGPT.** Continue copied approved text. The text was not inserted, and Send was not pressed. No ChatGPT tool call has been observed.
+- **Authorization boundary.** Retrieval is limited to the session's application, project, and selected records, and stops after the session expires, closes, or is revoked.
+- **Model independence.** The suite is 95 automated tests, including a check that the code depends on no model, embedding, or provider SDK.
 
 ## Integration status
 
 | Application    | MCP connection           | Memory retrieval             | Drafts back                  | Clipboard                    |
 | -------------- | ------------------------ | ---------------------------- | ---------------------------- | ---------------------------- |
-| Claude Desktop | Implemented and verified | Implemented and verified     | Implemented and verified     | Implemented, not live-tested |
-| Cursor         | Implemented and verified | Implemented, not live-tested | Implemented, not live-tested | Implemented, not live-tested |
-| ChatGPT        | In progress              | In progress                  | In progress                  | Implemented, not live-tested |
+| Claude Desktop | Implemented and verified | Implemented and verified     | Implemented and verified     | Implemented and verified |
+| Cursor         | Implemented and verified | Implemented and verified     | Implemented and verified     | Implemented and verified |
+| ChatGPT        | In progress              | In progress                  | In progress                  | Implemented and verified for copy |
 
 | Capability                                          | Status                                                                                                                                                  |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cross-application transfer, Claude Desktop → Cursor | In progress. The Claude Desktop leg was verified. Cursor retrieval has not run, because the current Cursor credential is scoped to a different project. |
-| Conversation creation, binding, and reopening       | Experimental or unsupported, depending on the application. No named conversation was created or confirmed.                                              |
-| Automatic conversation capture                      | In progress. The Core capture endpoint exists. No adapter feeds it.                                                                                     |
+| Cross-application transfer                          | Implemented and verified for Claude Desktop and Cursor. ChatGPT remains clipboard-only.                                                                 |
+| Conversation creation, binding, and reopening       | Claude Desktop reopen was verified from a pasted chat URL. ChatGPT reopen needs a pasted thread link. Cursor has no conversation link.                  |
+| Automatic conversation capture                      | Disabled until a reliable conversation identifier and Accessibility permission both exist. Manual import remains the supported path.                    |
 | ChatGPT in a browser                                | Experimental. Fixture checks only, isolated from the Core.                                                                                              |
 | Claude Code and Codex file handoff                  | Implemented, not live-tested.                                                                                                                           |
 | Automatic chat synchronization                      | Unsupported. This is not a goal.                                                                                                                        |

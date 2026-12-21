@@ -194,6 +194,18 @@ These checks ran against the rebuilt Work pane after migration 7. Continue was n
 
 The Alpha workflow record is in [Alpha acceptance](alpha-acceptance.md).
 
+## 2026-12-21: native responsiveness, disposable Alpha cycle, and conversation identity
+
+These checks used synthetic text on disposable project `Alpha cycle 2026-12-21`. Existing user projects were not modified. No prompt was submitted. Token-file probes were not treated as application calls.
+
+- **Accessibility hang.** During an earlier disposable pass, Computer Use screenshots succeeded while `computer_app_state` sometimes reported that ContextBridge did not answer Accessibility in time. `ContextModel` is main-actor. Host checks ran `/bin/ps` on that actor. The listing on this Mac is larger than a pipe buffer, so waiting without a concurrent reader can stall the UI. The old code usually finished, but it still blocked the window. The failure was in the application. The harness timeout made the stall visible. Process listing, Cursor and Claude config reads, and Claude log reads now run in `HostProbe` off the main actor, with a timeout. After that change, repeated Accessibility snapshots of the rebuilt app succeeded, including Recheck Core, Capture, Work approve, authorize, Continue, copy, revoke, and Settings.
+- **Create control.** Accessibility set-value filled the project-name field without updating SwiftUI state, so Create stayed disabled. The disposable project was created through the loopback API, then selected after Recheck Core. That is a harness and binding limitation, not a live Create-button success.
+- **Disposable cycle.** Clipboard import, duplicate import, typed draft, Work Approve, Cursor authorization, ChatGPT Continue copy, return to Cursor copy, Claude Desktop Continue and copy, revoke, copy refusal, and relaunch persistence all ran on the disposable project. Retrieval was not recorded. Details are in [Alpha acceptance](alpha-acceptance.md).
+- **Claude Desktop recovery.** After the Core restart, the previous Claude proxy stayed running and did not record a new handshake. Quitting and reopening Claude Desktop started the installed-runtime proxy and recorded `initialize` and `tools/list`. No later tool call was recorded.
+- **Cursor connectivity.** Cursor was running. No Cursor `mcp-stdio` process was running. This agent session had no ContextBridge tools. Installed-runtime Cursor connectivity after a config reload was not observed.
+- **Conversation identity.** ChatGPT documents `codex://threads/<thread-id>` and Copy chat deep link. The inspected ChatGPT window exposed a composer and `app://-/index.html`, with no thread id. Claude Desktop documents `claude://claude.ai/chat/{conversation-id}`. Cursor documents only prompt, command, and rule deeplinks. Window titles were not used. Automatic capture stayed off.
+- **Accessibility.** Settings reported `permission_required`. ChatGPT detection moved from checking to detected, which shows the detached host probe completed.
+
 ## Not yet observed
 
 - Any ChatGPT tool call.
@@ -201,7 +213,8 @@ The Alpha workflow record is in [Alpha acceptance](alpha-acceptance.md).
 - The browser experiment on a live ChatGPT tab.
 - ChatGPT conversation reopen from a pasted thread link.
 - Cursor MCP connectivity after the installed-runtime config change, until the Cursor server is toggled and a new agent chat is opened.
-- Retrieval of the sessions activated by the 2026-12-21 Work Continue check.
-- ChatGPT conversation reopen from a pasted thread link.
+- Retrieval of the sessions activated by the 2026-12-21 Work Continue check, including the disposable Alpha cycle.
+- Live MCP refusal after the disposable sessions were revoked.
 - Live stale-binding refusal in the Chats pane.
 - Authorized Accessibility capture or composer insertion by ContextBridge.
+- Continue copying for Cursor after the later Work change. Claude Desktop Continue copy was observed after the rebuild.

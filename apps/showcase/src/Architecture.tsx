@@ -18,7 +18,7 @@ const TIERS: Tier[] = [
       { label: 'Cursor', app: 'Cursor', live: true },
     ],
     detail:
-      'The apps people already pay for. ContextBridge does not replace them, call their APIs, or press Send. Claude Desktop has retrieved authorized memory over MCP. Cursor has connected over MCP. ChatGPT is in progress.',
+      'The apps people already pay for. ContextBridge does not replace them, call their APIs, or press Send. Claude Desktop and Cursor have retrieved authorized memory over MCP. ChatGPT copy is verified. ChatGPT MCP is not.',
   },
   {
     id: 'adapters',

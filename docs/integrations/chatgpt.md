@@ -13,7 +13,7 @@ Status: no ChatGPT tool call has been observed. On 2026-12-21, Continue opened C
 
 1. Copy text from ChatGPT yourself.
 2. In the ContextBridge macOS app, choose the project, open Capture, and choose **Import clipboard into this project**. The app reads the clipboard once, when you press the button. It never watches the clipboard.
-3. To send context to ChatGPT, choose ChatGPT on Work and press Continue. Continue copies the approved text when a ChatGPT session is active. **Copy approved text** remains available after the preview is loaded. Paste it and press Send yourself. Copied is not inserted, and inserted is not submitted.
+3. To send context to ChatGPT, choose ChatGPT on Work and press Continue. Continue authorizes the selected memory if needed, copies the approved text, and opens ChatGPT. **Copy approved text** remains available while that session is active. Paste it and press Send yourself. Copied is not inserted, inserted is not submitted, and neither one is retrieval.
 
 ## MCP (in progress)
 

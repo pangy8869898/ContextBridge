@@ -25,35 +25,40 @@ That test is not a live application result.
 
 ## Live workflow on 2026-12-21
 
-The live checks used the existing transfer project. A new project was not required to observe switching, copy, and persistence. Manual fallbacks are labeled.
+The disposable project was `Alpha cycle 2026-12-21`. Existing user projects were not modified or deleted. Manual fallbacks are labeled. No prompt was submitted.
 
 | Step | Result |
 | --- | --- |
-| Create a project | Existing project `test 1` was used. Project create remains covered by earlier live checks and automated tests. |
-| Connect a conversation | Claude Desktop already had a confirmed binding. ChatGPT had no pasted thread link, so ChatGPT reopen was not attempted. Cursor has no conversation link. |
-| Capture or import | The project already held three approved records. Clipboard import was not repeated in this pass. |
-| Approve | The three records were already approved. |
-| Switch applications | Work stayed on `test 1`. Switching from ChatGPT to Claude Desktop, to Cursor, back to ChatGPT, then Claude Desktop and Cursor again did not press Continue. Each application showed its own authorization. The other applications kept separate active sessions. No new session was created by switching alone. |
-| Retrieve or deliver | ChatGPT Continue copied the three approved records. The Core recorded `delivery_copied`. The ChatGPT composer stayed empty. Retrieval was not recorded for Cursor, Claude Desktop, or ChatGPT. |
-| Continue in the destination | Continue opened ChatGPT. It did not insert text or press Send. Cursor Continue was not pressed in this pass. |
-| Capture a new contribution | No new live draft was saved. Automatic capture stayed off. |
-| Return to the original application | Returning to ChatGPT restored ChatGPT's own authorization sentence. Cursor and Claude Desktop sessions remained active. |
-| Retrieve the new contribution | Not observed. No new contribution was captured. |
-| Revoke access | Not done on `test 1`. The three active sessions were left in place so a later live retrieval can still be attempted. |
-| Restart and persistence | After the switching and ChatGPT copy checks, the rebuilt app was relaunched. It restored project `test 1`, the last selected application, the three approved records, and the three active sessions. Retrieval stayed unrecorded. |
+| Create a project | Created through the loopback API after Accessibility set-value updated the visible name field without enabling Create. Recheck Core listed the project, and it was selected in the sidebar. |
+| Connect an application | Cursor was selected. Cursor has no conversation link. ChatGPT and Claude Desktop had no pasted link on this project, so Continue opened each application. |
+| Import memory | Clipboard import stored approved Cursor user text. A second import of the same text left one record and reported that the original was unchanged. |
+| Review and approve | A Claude Desktop assistant draft was saved from typed text. Work showed it as unshared. Approve changed it to approved. The original text stayed the same. |
+| Select another AI application | Switching to ChatGPT kept the project selected. ChatGPT was not authorized. The Cursor session stayed active. |
+| Continue working | Continue in ChatGPT authorized ChatGPT, opened ChatGPT, and copied both approved records. The composer stayed empty. Send was not pressed. After the later rebuild, Continue in Claude Desktop also copied and reported that retrieval was not recorded. |
+| Retrieve or deliver | Delivery was clipboard copy. `delivery_copied` was recorded for ChatGPT, Cursor, and Claude Desktop. No `context_retrieved` event was recorded. Authorization was not shown as retrieval. |
+| Save a new contribution | The Claude Desktop draft was the new contribution. Automatic capture stayed off. |
+| Return to the original application | Returning to Cursor restored Cursor's own authorization. Copy approved text placed both approved records, including the Claude contribution, on the clipboard. |
+| Retrieve the new contribution | Clipboard copy returned the approved Claude contribution to Cursor. Live MCP retrieval of this disposable session was not observed. |
+| Revoke authorization | Cursor, ChatGPT, and Claude Desktop sessions on this project were revoked in the Session pane. Project `test 1` kept its three active sessions. |
+| Verify access refusal | Work showed that the previous session had ended. Copy after revoke reported that a session must be active and that nothing was placed on the clipboard. Live MCP refusal was not observed, because Cursor's installed-runtime proxy was not running and Claude was not asked to call a tool. |
+| Restart ContextBridge | The app and the Core it started were quit and relaunched. |
+| Verify persistent state | The app restored `Alpha cycle 2026-12-21`, Claude Desktop as the last selected application, the two approved records, and the revoked sessions. Copy stayed disabled. |
+
+## Earlier live checks the same day
+
+Project `test 1` was used for switching and ChatGPT copy before this disposable cycle. Those checks are in [integration results](integration-results.md). The three `test 1` sessions were left active so a later live MCP retrieval can still be attempted.
 
 ## Application combinations
 
 | Combination | Live result |
 | --- | --- |
-| ChatGPT → Claude Desktop → Cursor, repeated | Switching kept the project and isolated each application's session. Retrieval was not recorded. |
-| Cursor → Claude Desktop | Earlier live transfers remain the retrieval evidence. This pass did not repeat those tool calls. |
-| Claude Desktop → Cursor | Same. Cursor's installed-runtime proxy was not running. |
+| Cursor → ChatGPT → Cursor | Switching isolated each application's session. Continue copied for ChatGPT. Returning to Cursor copied the approved contribution. MCP retrieval was not recorded. |
+| Cursor → Claude Desktop | Continue opened Claude Desktop. Copy approved text recorded `delivery_copied`. MCP retrieval of the disposable session was not observed. |
 | ChatGPT delivery | Continue copied. Insertion and Send were not done. MCP retrieval was not observed. |
 
 ## Manual fallbacks and required actions
 
-- **Cursor MCP.** Turn the ContextBridge server off and on in Cursor, then open a new agent chat. A token-file probe is not a Cursor call.
+- **Cursor MCP.** Turn the ContextBridge server off and on in Cursor, then open a new agent chat. Ask Cursor to continue the project. A token-file probe is not a Cursor call.
 - **Claude Desktop retrieval.** Ask Claude to call `get_active_session`, then `get_project_context`. Do not treat a handshake as retrieval. Do not submit a prompt from ContextBridge.
 - **ChatGPT.** Paste the copied text yourself, then press Send yourself. Paste a real `codex://threads/<id>` link to test reopen. Do not invent an id. ChatGPT and Codex configuration were not edited.
 - **Accessibility.** ContextBridge still reports `permission_required`. This Mac has no signing identity. Automatic capture and insertion stay off.

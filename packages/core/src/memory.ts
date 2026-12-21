@@ -211,6 +211,20 @@ export function captureMessage(
   if (Buffer.byteLength(input.text, 'utf8') > MAX_PACKET_BYTES) {
     throw new ContextBridgeError('PAYLOAD_TOO_LARGE', 'The message exceeds the byte limit.');
   }
+  const hash = digest(input.text);
+  if (input.captureMethod === 'clipboard' || input.captureMethod === 'manual') {
+    const duplicate = one(
+      store.database
+        .prepare(
+          `SELECT m.id FROM messages m
+           JOIN sessions s ON s.id = m.session_id
+           WHERE s.project_id = ? AND s.client_id = ? AND m.role = ? AND m.content_sha256 = ?
+           LIMIT 1`,
+        )
+        .get(input.projectId, input.clientId, input.role, hash),
+    );
+    if (duplicate) return loadMessage(store, text(duplicate, 'id'));
+  }
   const conversationId =
     input.conversationId ??
     createConversation(store, {
@@ -222,7 +236,6 @@ export function captureMessage(
   const approved =
     input.confirm === true && input.captureMethod !== 'mcp_draft' && input.captureMethod !== 'session';
   const status: AuthorizationStatus = approved ? 'approved' : 'draft';
-  const hash = digest(input.text);
   const id = randomUUID();
   const capturedAt = nowIso();
   store.database
