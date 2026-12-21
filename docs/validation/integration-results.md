@@ -152,10 +152,11 @@ After Claude Desktop was quit and reopened, it started the existing stdio proxy.
 
 That is the approved Cursor record. The tool result Claude received contained the text and role, and it did not contain `sourceClient` or `authorizationStatus`. Claude correctly did not treat words inside the marker as those fields. The store attributes the record to `cursor` and marks it `approved`; that attribution was not in the payload Claude saw.
 
+A second Claude `get_project_context` call, after the Core began returning those fields, recorded another `context_retrieved` event. Claude reported the same marker, `sourceClient: cursor`, and `authorizationStatus: approved`, in project `test 1`. That matches the stored record.
+
 ## Not yet observed
 
 - Any ChatGPT tool call.
-- Claude Desktop reading `sourceClient` and `authorizationStatus` from a retrieval result. Those fields were absent from the payload it received.
 - Claude Code or Codex reading an exported packet.
 - The browser experiment on a live ChatGPT tab.
 - A conversation id captured and reopened.

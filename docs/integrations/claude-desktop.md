@@ -2,7 +2,7 @@
 
 Client id `claude-desktop`, bundle `com.anthropic.claudefordesktop`. This is the desktop chat application. It is not Claude Code (`claude-code`) and not a model name.
 
-Status: MCP connectivity, authorized memory retrieval, and draft creation were verified on 2026-12-18. On 2026-12-21 the same Claude process was still running, its ContextBridge MCP server was not, and Claude reported that the tools were unavailable. See the [capability matrix](capability-matrix.md) and the [2026-12-21 results](../validation/integration-results.md#2026-12-21-claude-desktop-mcp-unavailable).
+Status: MCP connectivity was restored on 2026-12-21 after Claude Desktop was quit and reopened. Claude then retrieved the approved Cursor marker, including source and approval status. See the [capability matrix](capability-matrix.md) and the [2026-12-21 results](../validation/integration-results.md#2026-12-21-cursor-to-claude-desktop).
 
 ## Setup
 

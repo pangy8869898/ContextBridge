@@ -53,8 +53,8 @@ Last update: 2026-12-20. Branch `cursor/local-core-and-dashboard`. The suite is 
 | Dependencies | Existing Core MCP server. No separate gateway. |
 | Acceptance criteria | A credentialed `initialize` or `tools/call` is recorded for that client. Diagnostics distinguish recorded activity from a running process. ChatGPT stays unverified until observed. |
 | Automated tests | Handshake recording and token absence are tested in `projects.test.ts`. |
-| Live integration | 2026-12-21: Claude Desktop was running without its ContextBridge MCP process. Config, token file, and credential were intact. Cursor connectivity remains verified. ChatGPT: no tool call. |
-| Remaining blockers | Claude Desktop must be quit and reopened before its tools can return. ChatGPT MCP configuration needs approval before a live attempt. |
+| Live integration | 2026-12-21: after Claude Desktop was quit and reopened, it called `get_project_context` and the Core recorded the retrieval. Cursor connectivity remains verified. ChatGPT: no tool call. |
+| Remaining blockers | ChatGPT MCP configuration needs approval before a live attempt. |
 
 ## P0 — Cross-application memory interoperability
 
@@ -66,8 +66,8 @@ Last update: 2026-12-20. Branch `cursor/local-core-and-dashboard`. The suite is 
 | Dependencies | Working MCP or an explicit clipboard fallback, plus destination credential scope. |
 | Acceptance criteria | Destination output contains the marker. Session is closed or revoked afterward. Manual import, MCP retrieval, clipboard delivery, insertion, and submission stay distinct. |
 | Automated tests | Session boundary and approval tests exist. |
-| Live integration | 2026-12-21: Claude Desktop retrieved the exact Cursor marker. The result had no source or approval field. |
-| Remaining blockers | A later Claude call must see `sourceClient` and `authorizationStatus`. ChatGPT remains clipboard-only. |
+| Live integration | 2026-12-21: Claude Desktop retrieved the Cursor marker with `sourceClient: cursor` and `authorizationStatus: approved`. The earlier Claude-to-Cursor leg was verified on 2026-12-20. |
+| Remaining blockers | ChatGPT remains clipboard-only. |
 
 ## P1 — Memory capture and management
 
@@ -136,7 +136,6 @@ Last update: 2026-12-20. Branch `cursor/local-core-and-dashboard`. The suite is 
 
 ## External blockers that do not stop other work
 
-- Claude Desktop source and approval fields: restart Claude after the Core rebuild, then call `get_project_context` again. The text transfer is already recorded.
 - ChatGPT MCP config: needs approval before editing an external application config.
 - Accessibility capture: this Mac has no signing identity, the current build is ad-hoc, and the grant is not currently trusted. Clipboard import remains the fallback.
 - Public Pages publish, merge to `main`, and history rewrite: need explicit approval.
