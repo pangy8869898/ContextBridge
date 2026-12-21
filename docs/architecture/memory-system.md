@@ -88,7 +88,7 @@ Only the person, through the dashboard token, can create, select, review, and ac
 - The credential's client id equals the session's `target_client_id`.
 - The project is in the credential's project list.
 
-Only the ids stored for the session are returned. Each returned record includes `sourceClient` and `authorizationStatus`. In `on_demand` mode, `get_project_context` returns ids and a note instead of the text.
+Only the ids stored for the session are returned. Each returned record includes `sourceClient` and `authorizationStatus`. Session reads include `retrievalRecorded` and `lastRetrievedAt`. Those fields mean a retrieval tool ran. They do not mean the model used the text. In `on_demand` mode, `get_project_context` returns ids and a note instead of the text.
 
 **Ending.** Close and revoke set the status and refuse later reads. Nothing is deleted, and text already delivered stays where it was delivered.
 
@@ -103,6 +103,7 @@ Only the ids stored for the session are returned. Each returned record includes 
 A binding links a project to one conversation in one application.
 
 - **Creation.** The method is always `user_declared`. The Core rejects any other method, including a window title.
+- **Links.** A ChatGPT binding stores a `codex://threads/<id>` link or the thread id. A Claude Desktop binding stores a documented chat URL or UUID. Cursor has no conversation id, so a Cursor binding cannot store an external conversation link. An invalid link is refused.
 - **States.** A new binding is `unverified`. The person can confirm it, which makes it `user_confirmed`. Changing the external id or the workspace sets it back to `unverified`.
 - **Reopening.** The macOS app opens the stored link where the application documents a URL scheme. See the [capability matrix](../integrations/capability-matrix.md) for each application.
 

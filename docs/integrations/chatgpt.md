@@ -28,7 +28,7 @@ The newer ChatGPT Mac app has also been observed to share Codex configuration. A
 ```toml
 [mcp_servers.contextbridge]
 command = "<absolute path to node>"
-args = ["<repo>/packages/core/dist/cli.js", "mcp-stdio", "--token-file", "<home>/.contextbridge/config/chatgpt-mcp.env"]
+args = ["<installed-runtime>/packages/core/dist/cli.js", "mcp-stdio", "--token-file", "<home>/.contextbridge/config/chatgpt-mcp.env"]
 ```
 
 Create the credential with `mcp-client create --client chatgpt …`. ContextBridge does not write `~/.codex/config.toml`, does not submit a plugin, and does not open a tunnel. Clipboard import and copy remain the supported fallback until a real ChatGPT tool call is observed.

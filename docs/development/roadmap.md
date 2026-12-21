@@ -9,15 +9,13 @@ Current status lives in the [capability matrix](../integrations/capability-matri
 - **MCP.** Streamable HTTP with twelve tools, per-application credentials, and the stdio proxy with `--token-file`.
 - **Memory.** Project memory with keyword search, drafts and approval, context sessions (review, activate, expire, close, revoke), conversation bindings, and the session capture endpoint.
 - **macOS app.** The SwiftUI app over the loopback API.
-- **Live checks.** Cursor connected and called a tool. Claude Desktop connected, retrieved approved memory, and saved a draft.
+- **Live checks.** Cursor and Claude Desktop connected. Bidirectional project-memory transfer was observed, including source and approval status.
 
 ## Blockers
 
 | Blocker                                | Effect                                                                                                              | Next step                                                                                                                                     |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cursor credential scope                | The Claude Desktop → Cursor transfer cannot finish. The active Cursor credential does not include the test project. | The person creates a Cursor credential for that project, updates the token file, and asks Cursor to call `get_project_context`.               |
-| Live handshake recording not observed  | The Core now records authenticated MCP requests. A live Cursor or Claude Desktop call against this build has not been recorded yet. | Restart the Core, call a tool from the real application, and confirm diagnostics show that client as connected.                               |
-| Live revocation refusal not observed   | Revocation is tested only in automated tests.                                                                       | Ask the application to retrieve after revoking, and record the `SESSION_INACTIVE` refusal.                                                    |
+| Live MCP configs use a checkout path   | Cursor and Claude Desktop still launch the repository CLI.                                                          | After approval, point those configs at the runtime written by `install-runtime`.                                                              |
 | ChatGPT MCP                            | No ChatGPT tool call has been observed.                                                                             | Configure the ChatGPT app's stdio server and record whether it calls a tool.                                                                  |
 | Draft approval in the macOS app        | The Memory pane has an Approve control. It has not been live-tested.                                                | Approve one draft in the running app and confirm the record becomes shared only after that action.                                             |
 | Live ChatGPT browser check             | The browser experiment has run only on fixtures.                                                                    | Run the unpacked check on a real tab (see `experiments/browser-compatibility/README.md`), then decide whether an extension is worth building. |

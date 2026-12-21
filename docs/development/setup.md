@@ -102,5 +102,6 @@ contextbridge recover
 contextbridge pair-extension EXTENSION_ID
 contextbridge mcp-client create --client ID --label TEXT --project ID [--project ID] | list | revoke ID
 contextbridge mcp-stdio [--token-file PATH]
+contextbridge install-runtime [--from DIR]
 contextbridge serve [--port PORT]
 ```

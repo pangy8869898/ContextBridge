@@ -44,7 +44,8 @@ flowchart TB
 | Memory system   | `packages/core/src/memory.ts`         | Memory records, drafts, approval, context sessions, conversation bindings, session capture, and diagnostics. See [memory system](memory-system.md).       |
 | HTTP server     | `packages/core/src/server.ts`         | One listener on `127.0.0.1`: `/api/v1`, the dashboard files, and `POST /mcp`. See [HTTP API](http-api.md).                                                |
 | MCP endpoint    | `packages/core/src/mcp.ts`            | Streamable HTTP JSON-RPC with twelve tools. See [MCP integration](mcp-integration.md).                                                                    |
-| stdio proxy     | `packages/core/src/mcp-stdio.ts`      | `contextbridge mcp-stdio` forwards line-delimited JSON-RPC from an application to `/mcp`. It never opens the database.                                    |
+| stdio proxy     | `packages/core/src/mcp-stdio.ts`      | `contextbridge mcp-stdio` forwards line-delimited JSON-RPC from an application to `/mcp`. It retries a brief loopback failure and never opens the database. |
+| Installed runtime | `packages/core/src/runtime-install.ts` | `contextbridge install-runtime` copies the built Core into the storage directory. It does not edit application configuration. |
 | Adapter reports | `packages/core/src/adapters.ts`       | Declared, static capability states per application. Nothing is probed to build them.                                                                      |
 | CLI             | `packages/core/src/cli.ts`            | Store operations, `serve`, `recover`, `mcp-client`, and `mcp-stdio`.                                                                                      |
 | Dashboard       | `apps/dashboard`                      | Browser UI for packets, the clipboard paste box, read grants, and reply drafts. Served by the Core.                                                       |

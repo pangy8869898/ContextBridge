@@ -2,7 +2,7 @@
 
 This page is the single source of truth for what works with each application. Other pages link here instead of restating status. Evidence for every "verified" cell is in [integration results](../validation/integration-results.md).
 
-Last reviewed: 2026-12-20.
+Last reviewed: 2026-12-21.
 
 The Claude Desktop results below were observed on 2026-12-18. This branch registers client id `claude-desktop`, so a checkout can create that credential. The live observation and the committed client list are now the same capability.
 

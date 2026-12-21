@@ -76,6 +76,8 @@ export interface ContextSession {
   activatedAt: string | null;
   closedAt: string | null;
   revokedAt: string | null;
+  retrievalRecorded: boolean;
+  lastRetrievedAt: string | null;
 }
 
 export interface SessionEvent {
@@ -742,7 +744,7 @@ export function createBinding(
   if (input.conversationId) {
     requireConversation(store, input.conversationId, input.projectId, input.clientId);
   }
-  const externalRef = optionalClip(input.externalRef, 300);
+  const externalRef = normalizeExternalRef(input.clientId, input.externalRef);
   if (externalRef) {
     const duplicate = one(
       store.database
@@ -791,7 +793,8 @@ export function updateBinding(
   if (label.length === 0 || label.length > 200) {
     throw new ContextBridgeError('SCHEMA_INVALID', 'A binding label must be 1 to 200 characters.');
   }
-  const externalRef = input.externalRef === undefined ? binding.externalRef : optionalClip(input.externalRef, 300);
+  const externalRef =
+    input.externalRef === undefined ? binding.externalRef : normalizeExternalRef(binding.clientId, input.externalRef);
   const workspaceRef =
     input.workspaceRef === undefined ? binding.workspaceRef : optionalClip(input.workspaceRef, 300);
   const identityChanged = externalRef !== binding.externalRef || workspaceRef !== binding.workspaceRef;
@@ -1471,7 +1474,7 @@ function loadSession(store: ContextStore, id: string): ContextSession {
   if (!row) throw new ContextBridgeError('SESSION_MISSING', 'Context session was not found.');
   const status = text(row, 'status') as SessionStatus;
   const mode = textOrNull(row, 'retrieval_mode');
-  return {
+  return withRetrieval(store, {
     id: text(row, 'id'),
     projectId: text(row, 'project_id'),
     targetClientId: textOrNull(row, 'target_client_id') as ClientId | null,
@@ -1489,7 +1492,96 @@ function loadSession(store: ContextStore, id: string): ContextSession {
     activatedAt: textOrNull(row, 'activated_at'),
     closedAt: textOrNull(row, 'closed_at'),
     revokedAt: textOrNull(row, 'revoked_at'),
+    retrievalRecorded: false,
+    lastRetrievedAt: null,
+  });
+}
+
+function withRetrieval(store: ContextStore, session: ContextSession): ContextSession {
+  const row = one(
+    store.database
+      .prepare(
+        `SELECT created_at FROM session_events
+         WHERE context_session_id = ?
+           AND check_name IN ('context_retrieved', 'context_searched', 'message_retrieved')
+         ORDER BY created_at DESC, id DESC
+         LIMIT 1`,
+      )
+      .get(session.id),
+  );
+  return {
+    ...session,
+    retrievalRecorded: Boolean(row),
+    lastRetrievedAt: row ? text(row, 'created_at') : null,
   };
+}
+
+const CLAUDE_CONVERSATION =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const CHATGPT_THREAD = /^[A-Za-z0-9._:-]{1,200}$/;
+
+/** Normalize a pasted conversation link to the stored id. Cursor has no conversation id. */
+export function normalizeExternalRef(clientId: string, raw: string | undefined): string | null {
+  if (raw === undefined) return null;
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return null;
+  if (clientId === 'cursor') {
+    throw new ContextBridgeError(
+      'SCHEMA_INVALID',
+      'Cursor has no conversation id. A Cursor binding cannot store an external conversation link.',
+    );
+  }
+  if (clientId === 'chatgpt') return chatgptConversationId(trimmed);
+  if (clientId === 'claude-desktop') return claudeConversationId(trimmed);
+  return clip(trimmed, 300);
+}
+
+function chatgptConversationId(raw: string): string {
+  if (raw.startsWith('codex://')) {
+    let url: URL;
+    try {
+      url = new URL(raw);
+    } catch {
+      throw new ContextBridgeError('SCHEMA_INVALID', 'That ChatGPT conversation link is not valid.');
+    }
+    if (url.protocol !== 'codex:' || url.host !== 'threads') {
+      throw new ContextBridgeError('SCHEMA_INVALID', 'Paste the ChatGPT link that starts with codex://threads/.');
+    }
+    const thread = url.pathname.replace(/^\/+|\/+$/g, '');
+    if (!thread || thread === 'new' || thread.includes('/')) {
+      throw new ContextBridgeError('SCHEMA_INVALID', 'That ChatGPT conversation link does not name one chat.');
+    }
+    return thread;
+  }
+  if (!CHATGPT_THREAD.test(raw) || raw === 'new') {
+    throw new ContextBridgeError('SCHEMA_INVALID', 'That ChatGPT conversation id is not valid.');
+  }
+  return raw;
+}
+
+function claudeConversationId(raw: string): string {
+  const lowered = raw.toLowerCase();
+  if (CLAUDE_CONVERSATION.test(lowered)) return lowered;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new ContextBridgeError(
+      'SCHEMA_INVALID',
+      'Paste the Claude Desktop chat URL. It contains /chat/ and the conversation id.',
+    );
+  }
+  const host = url.host.toLowerCase();
+  const scheme = url.protocol.replace(':', '').toLowerCase();
+  const allowed = (scheme === 'claude' && host === 'claude.ai') || (scheme === 'https' && host === 'claude.ai');
+  const parts = url.pathname.split('/').filter(Boolean);
+  if (!allowed || parts.length !== 2 || parts[0] !== 'chat' || !CLAUDE_CONVERSATION.test(parts[1]!.toLowerCase())) {
+    throw new ContextBridgeError(
+      'SCHEMA_INVALID',
+      'Paste the Claude Desktop chat URL. It contains /chat/ and the conversation id.',
+    );
+  }
+  return parts[1]!.toLowerCase();
 }
 
 function eventFrom(row: SqlRow): SessionEvent {

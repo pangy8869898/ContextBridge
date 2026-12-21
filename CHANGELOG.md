@@ -14,12 +14,16 @@ All notable changes. Dates are commit dates. Live observations with real applica
 - **Stable app copy.** `apps/macos/install-app.sh` copies the current signed bundle to `~/Applications` without signing it again.
 - **Integration diagnostics.** The macOS app reports application detection, MCP configuration, process, handshake, tool discovery, credential, project authorization, active session, and retrieval as separate checks.
 - **Retrieval provenance.** `get_project_context` and search results include each record's source application and approval status. Claude Desktop then retrieved the Cursor marker with those fields.
+- **Installed runtime.** `contextbridge install-runtime` copies the built Core into the storage directory so MCP launchers can avoid a checkout path. It does not edit application configuration.
+- **Session retrieval status.** Session reads report whether a retrieval tool has run.
+- **Continue on Work.** Continue authorizes the selected memory if needed, opens a linked conversation where a link exists, and reports whether retrieval has been recorded.
 
 ### Fixed
 
 - **Stale Core pid.** A live recorded pid with a closed port no longer blocks Core startup. The macOS app waits for health after it starts a Core and reports a recovery action if health never arrives. Closing the last window ends the app.
 - **Revoked MCP credential over stdio.** A `401` or `403` from the Core is returned to the stdio client as a JSON-RPC error. Cursor previously timed out after a credential was revoked.
-- **Unreachable Core over stdio.** If loopback refuses the connection, the proxy returns a JSON-RPC error instead of leaving the client waiting.
+- **Unreachable Core over stdio.** If loopback refuses the connection, the proxy retries briefly, then returns a JSON-RPC error instead of leaving the client waiting.
+- **Invalid conversation links.** ChatGPT and Claude Desktop bindings refuse a link that does not match the documented form. Cursor bindings cannot store a conversation id.
 - **Stale Claude MCP log.** A 2026-12-18 Claude log line is no longer shown as a current handshake when the MCP process is not running.
 - **Claude Desktop support.** Client id `claude-desktop`, an adapter declaration, and Chats pane support in the macOS app for opening `claude://` links and storing a pasted chat link. A test shows that Claude Desktop sessions follow the same session boundary as Cursor sessions.
 - **Showcase site.** `apps/showcase`, a React, Vite, and Tailwind product site with a browser-only simulated demo and an architecture visualization.

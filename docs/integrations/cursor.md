@@ -6,7 +6,7 @@ Status: MCP connectivity and authorized memory retrieval are verified. See the [
 
 ## Setup
 
-1. Start the Core: `node packages/core/dist/cli.js serve`.
+1. Start the Core: `node packages/core/dist/cli.js serve`. `contextbridge install-runtime` copies the built Core into the storage directory. Existing live configs may still point at a checkout until they are changed.
 2. Create a credential that includes **every project Cursor should read from**:
 
    ```bash
@@ -26,7 +26,7 @@ Status: MCP connectivity and authorized memory retrieval are verified. See the [
          "type": "stdio",
          "command": "<absolute path to node>",
          "args": [
-           "<repo>/packages/core/dist/cli.js",
+           "<installed-runtime>/packages/core/dist/cli.js",
            "mcp-stdio",
            "--token-file",
            "<home>/.contextbridge/config/cursor-mcp.env"

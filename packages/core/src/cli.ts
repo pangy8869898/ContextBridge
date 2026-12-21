@@ -8,6 +8,7 @@ import { RECEIPT_MEANINGS, type ClientId, type ReceiptCheck } from '@contextbrid
 import { ContextBridgeError } from './errors.js';
 import { PathGuardError, readNamedFile } from './paths.js';
 import { resolveMcpToken, runMcpStdio } from './mcp-stdio.js';
+import { installRuntime } from './runtime-install.js';
 import { startServer } from './server.js';
 import { ContextStore, defaultStorageRoot, type NewMessageInput } from './store.js';
 
@@ -35,6 +36,21 @@ interface Parsed {
 export function main(argv: string[], io: Io = defaultIo()): number {
   try {
     const parsed = parse(argv);
+    if (parsed.command[0] === 'install-runtime' && parsed.command.length === 1) {
+      const from = optional(parsed, 'from');
+      const installed =
+        from === undefined
+          ? installRuntime({ storage: parsed.storage })
+          : installRuntime({ storage: parsed.storage, from });
+      if (parsed.json) {
+        io.stdout(JSON.stringify(installed, null, 2));
+      } else {
+        io.stdout(`Installed the Core runtime at ${installed.cli}`);
+        io.stdout('Point MCP launchers at that CLI. Tokens stay in the existing token files.');
+        io.stdout('This command does not edit Claude Desktop, Cursor, or ChatGPT configuration.');
+      }
+      return 0;
+    }
     if (parsed.command[0] === 'mcp-stdio' && parsed.command.length === 1) {
       const url = process.env.CONTEXTBRIDGE_MCP_URL ?? 'http://127.0.0.1:47321/mcp';
       const token = resolveMcpToken(process.env, optional(parsed, 'token-file'));
@@ -330,7 +346,8 @@ contextbridge pair-extension EXTENSION_ID
 contextbridge mcp-client create --client ID --label TEXT --project ID [--project ID]
 contextbridge mcp-client list
 contextbridge mcp-client revoke ID
-contextbridge mcp-stdio
+contextbridge mcp-stdio [--token-file PATH]
+contextbridge install-runtime [--from DIR]
 contextbridge serve [--port PORT]
 
 A verified file does not mean a coding agent has read it.

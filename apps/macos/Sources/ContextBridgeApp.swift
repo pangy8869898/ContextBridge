@@ -240,6 +240,13 @@ final class ContextModel: ObservableObject {
     sessions = try await api.sessions(projectId: id)
     conversations = try await api.conversations(projectId: id)
     bindings = try await api.bindings(projectId: id)
+    let approved = Set(messages.map(\.id))
+    selectedMessageIds = selectedMessageIds.intersection(approved)
+    if selectedMessageIds.isEmpty { selectedMessageIds = approved }
+    if let active = sessions.first(where: { $0.status == "active" && $0.targetClientId == targetClient }) {
+      activeSessionId = active.id
+      selectedSessionId = active.id
+    }
   }
 
   func createProject(name: String) async {
@@ -314,9 +321,21 @@ final class ContextModel: ObservableObject {
 
   func reviewAndActivate() async {
     guard let id = selectedProjectId else { return }
+    if selectedMessageIds.isEmpty {
+      selectedMessageIds = Set(messages.map(\.id))
+    }
     let ids = Array(selectedMessageIds)
     guard !ids.isEmpty else {
       notice = "Select at least one message."
+      return
+    }
+    if let existing = sessions.first(where: { $0.status == "active" && $0.targetClientId == targetClient }) {
+      activeSessionId = existing.id
+      selectedSessionId = existing.id
+      if let preview = try? await api.preview(sessionId: existing.id) {
+        self.preview = preview.delivery
+      }
+      notice = retrievalNotice(for: existing)
       return
     }
     await perform {
@@ -336,8 +355,43 @@ final class ContextModel: ObservableObject {
       self.activeSessionId = session.id
       self.selectedSessionId = session.id
       self.sessions = try await self.api.sessions(projectId: id)
-      self.notice = "Session is active. Copy the preview, then paste it yourself. Nothing was submitted."
+      self.notice = "Memory is authorized for \(appTitleFor(self.targetClient)). Retrieval is recorded only after that application calls a ContextBridge tool. Nothing was submitted."
     }
+  }
+
+  func selectActiveSessionForTarget() {
+    if let active = sessions.first(where: { $0.status == "active" && $0.targetClientId == targetClient }) {
+      activeSessionId = active.id
+      selectedSessionId = active.id
+    } else {
+      activeSessionId = nil
+    }
+  }
+
+  func continueWorking() async {
+    guard selectedProjectId != nil else {
+      notice = "Select a project first."
+      return
+    }
+    selectActiveSessionForTarget()
+    await reviewAndActivate()
+    guard let sessionId = activeSessionId,
+          sessions.contains(where: { $0.id == sessionId && $0.status == "active" }) else { return }
+    if let app = desktopChatApps.first(where: { $0.id == targetClient }) {
+      openChat(app)
+    }
+    if let id = selectedProjectId { try? await loadProject(id) }
+    if let session = sessions.first(where: { $0.id == sessionId }) {
+      notice = retrievalNotice(for: session)
+    }
+  }
+
+  func retrievalNotice(for session: SessionRow) -> String {
+    let title = appTitleFor(session.targetClientId ?? targetClient)
+    if session.retrievalRecorded == true {
+      return "\(title) retrieved the authorized memory. That record does not mean a message was submitted."
+    }
+    return "\(title) is authorized to read the selected memory. Retrieval is not recorded yet. Ask it to call get_active_session, then get_project_context. Nothing was submitted."
   }
 
   func acknowledgeAndActivate() async {
@@ -472,14 +526,16 @@ final class ContextModel: ObservableObject {
     switch app.id {
     case "chatgpt":
       guard let thread = linkedBinding(app.id)?.externalRef else {
-        notice = "No ChatGPT link is saved, so no chat was opened."
+        openApplication(app)
+        notice = "ChatGPT is open. No chat link is saved, so a previous conversation was not reopened. Copy approved text if MCP is unavailable."
         return
       }
       openExternal("codex://threads/\(thread)")
       notice = "Asked ChatGPT.app to reopen the linked chat. That does not show whether the sidebar title matches the project."
     case "claude-desktop":
       guard let thread = linkedBinding(app.id)?.externalRef else {
-        notice = "No Claude Desktop link is saved, so no chat was opened."
+        openApplication(app)
+        notice = "Claude Desktop is open. No chat link is saved, so a previous conversation was not reopened."
         return
       }
       openExternal("claude://claude.ai/chat/\(thread)")
@@ -884,7 +940,17 @@ struct WorkPane: View {
           }
         }
         .frame(width: 240)
+        .onChange(of: model.targetClient) { _, _ in
+          model.selectActiveSessionForTarget()
+        }
+        Text("Selected application: \(appTitle)")
+        Text(conversationSummary(for: model.targetClient))
+          .font(.callout)
+        Text("Approved memory: \(model.messages.count) record\(model.messages.count == 1 ? "" : "s"). \(model.selectedMessageIds.count) selected.")
+          .font(.callout)
         Text(model.authorizationSummary)
+          .font(.callout)
+        Text(retrievalSummary)
           .font(.callout)
         if !model.drafts.isEmpty {
           Text("\(model.drafts.count) draft\(model.drafts.count == 1 ? "" : "s") waiting for approval. A draft is not shared.")
@@ -919,19 +985,38 @@ struct WorkPane: View {
           Button("Authorize memory") { Task { await model.reviewAndActivate() } }
             .disabled(model.selectedProjectId == nil || model.selectedMessageIds.isEmpty)
           Button("Continue in \(appTitle)") {
-            if let app { model.openChat(app) }
+            Task { await model.continueWorking() }
           }
-          .disabled(app == nil)
+          .disabled(app == nil || model.selectedProjectId == nil)
           Button("Copy approved text") { Task { await model.copyPreview() } }
             .disabled(model.preview.isEmpty)
         }
-        Text("Authorization lets the chosen application read the selected records. It does not open a chat or send a message. Cursor has no conversation link, so Continue only brings Cursor forward.")
+        Text("Continue authorizes the selected memory if needed, then opens the linked conversation where a link exists. It does not insert text or press Send. Cursor has no conversation link, so Continue only brings Cursor forward. Copy is the ChatGPT fallback when MCP is unavailable.")
           .font(.caption)
           .foregroundStyle(.secondary)
       }
       .padding(16)
       .frame(maxWidth: .infinity, alignment: .topLeading)
     }
+  }
+
+  private var retrievalSummary: String {
+    if let session = model.sessions.first(where: { $0.status == "active" && $0.targetClientId == model.targetClient }) {
+      return session.retrievalRecorded == true
+        ? "Retrieval recorded for this session."
+        : "Retrieval not recorded yet. Authorization is not retrieval."
+    }
+    return "No active session for this application."
+  }
+
+  private func conversationSummary(for clientId: String) -> String {
+    if clientId == "cursor" {
+      return "Conversation: Cursor has no conversation link. Continue brings Cursor forward."
+    }
+    if let binding = model.linkedBinding(clientId) {
+      return "Conversation: \(binding.label) is linked."
+    }
+    return "Conversation: none linked. Continue opens the application. Paste a chat link in Chats to reopen a previous conversation."
   }
 
   private func selection(_ id: String) -> Binding<Bool> {
@@ -1074,11 +1159,6 @@ struct ChatsPane: View {
               Button("Save pasted chat link") { Task { await model.connectChatLink(app) } }
                 .disabled((model.chatLinks[app.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-          }
-          ForEach(model.statusLines(for: app)) { line in
-            Text("\(line.label): \(line.value)")
-              .font(.caption2)
-              .foregroundStyle(.secondary)
           }
         }
       }
@@ -1284,6 +1364,9 @@ struct SettingsPane: View {
       LabeledContent("Core") { Text(model.coreUp ? "Listening on 127.0.0.1" : "Unavailable") }
       Text(model.coreDetail).font(.caption).foregroundStyle(.secondary)
       Button("Recheck Core") { Task { await model.refresh() } }
+      Text("If the Core is down, press Recheck Core. The app starts a Core only when nothing healthy is listening. If Claude Desktop has no MCP process, quit Claude completely and reopen it. If Cursor has no MCP process, turn the ContextBridge server off and on, then open a new agent chat. MCP launchers can use the installed runtime under the storage folder after install-runtime. This window does not edit application configuration.")
+        .font(.caption)
+        .foregroundStyle(.secondary)
       LabeledContent("Storage") { Text(NSHomeDirectory() + "/.contextbridge") }
       LabeledContent("Accessibility") { Text(model.accessibility) }
       Text("Accessibility is required to read a ChatGPT, Cursor, or Claude Desktop window. Clipboard import, project memory, and session copy do not need it. The app never watches unrelated conversations and never presses Send.")
@@ -1336,6 +1419,7 @@ struct SessionRow: Identifiable, Decodable, Hashable {
   let status: String
   let expiresAt: String
   let captureEnabled: Bool
+  let retrievalRecorded: Bool?
 }
 
 struct ConversationRow: Identifiable, Decodable {
@@ -1508,6 +1592,10 @@ struct CoreAPI {
 
   func activate(sessionId: String) async throws -> SessionRow {
     try await send("POST", "/api/v1/context-sessions/\(sessionId)/activate", ["confirm": true])
+  }
+
+  func preview(sessionId: String) async throws -> PreviewBody {
+    try await send("GET", "/api/v1/context-sessions/\(sessionId)/preview")
   }
 
   func close(sessionId: String) async throws -> SessionRow {

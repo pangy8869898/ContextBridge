@@ -19,7 +19,7 @@ flowchart LR
   F -. close / revoke / expire .-> H[Access ends]
 ```
 
-The macOS app opens on **Work**: select a project, choose the application, authorize the memory it may read, then continue in that application. The steps below are the same workflow.
+The macOS app opens on **Work**: select a project, choose the application, then continue. Continue authorizes the selected approved memory if no session is active for that application, then opens the linked conversation where a link exists. The Work pane shows the project, the application, the conversation, the selected memory, authorization, and whether retrieval has been recorded. Authorization is not retrieval. The steps below are the same workflow.
 
 1. **Select a project.** Create, rename, or archive a project in the macOS app sidebar, or through the loopback API.
 2. **Save memory.** Text enters as a memory record in one of three ways:

@@ -2,7 +2,7 @@
 
 The Core serves a Model Context Protocol endpoint at `POST /mcp` on `127.0.0.1`, backed by the same SQLite database as the CLI and the macOS app. There is no second service.
 
-The endpoint does not call a model, start an application, or submit a message. Per-application setup is in [integrations](../integrations/capability-matrix.md).
+The endpoint does not call a model, start an application, or submit a message. Initialize returns instructions that tell a client to call `get_active_session` and then `get_project_context`. Those instructions do not activate a session. Per-application setup is in [integrations](../integrations/capability-matrix.md).
 
 > **A handshake is not interoperability.** An application listing ContextBridge's tools proves only that the connection works. Retrieval, drafts, and transfer are recorded as separate rows in the [capability matrix](../integrations/capability-matrix.md).
 
@@ -30,7 +30,8 @@ Desktop applications usually launch local servers over stdio. `contextbridge mcp
 - **URL.** `CONTEXTBRIDGE_MCP_URL` defaults to `http://127.0.0.1:47321/mcp`. Any host other than `127.0.0.1` or `localhost` is refused.
 - **Storage.** It never opens `context.db`, and `--storage` is ignored. `contextbridge serve` must already be running.
 - **Refusal.** If the Core answers `401` or `403`, the proxy returns a JSON-RPC error with the same request id. A stdio client would otherwise wait, because the HTTP body is not a JSON-RPC response.
-- **Core unavailable.** If loopback refuses the connection, the proxy returns a JSON-RPC error instead of writing only to stderr. Claude Desktop still has to relaunch a server it has already shut down.
+- **Core unavailable.** If loopback refuses the connection, the proxy retries for a short time, then returns a JSON-RPC error instead of writing only to stderr. A retry helps when the Core starts after the application, or restarts while the proxy stays up. Claude Desktop still has to relaunch a server it has already shut down.
+- **Installed runtime.** `contextbridge install-runtime` copies the built Core into the storage directory. MCP launchers can point at that copy instead of a checkout. The command does not edit application configuration and does not copy tokens.
 
 Some launchers ignore an `envFile` setting. Passing `--token-file` as an argument works for every launcher tested so far.
 
@@ -40,7 +41,7 @@ Some launchers ignore an `envFile` setting. Passing `--token-file` as an argumen
     "contextbridge": {
       "command": "node",
       "args": [
-        "<repo>/packages/core/dist/cli.js",
+        "<installed-runtime>/packages/core/dist/cli.js",
         "mcp-stdio",
         "--token-file",
         "<home>/.contextbridge/config/<client>-mcp.env"

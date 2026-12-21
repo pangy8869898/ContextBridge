@@ -71,7 +71,7 @@ export async function forwardMcpLine(input: {
   }
   let response: { status: number; body: string };
   try {
-    response = await post(endpoint, headers, line);
+    response = await postWithRetry(endpoint, headers, line);
   } catch {
     return jsonRpcError(line, 'The ContextBridge Core is not reachable on loopback.') ?? undefined;
   }
@@ -137,6 +137,33 @@ export async function runMcpStdio(input: {
       input.stderr.write(`${message}\n`);
     }
   }
+}
+
+const RETRY_DELAYS_MS = [40, 80, 160, 320, 640];
+
+async function postWithRetry(
+  endpoint: URL,
+  headers: Record<string, string>,
+  body: string,
+): Promise<{ status: number; body: string }> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
+    try {
+      return await post(endpoint, headers, body);
+    } catch (error) {
+      lastError = error;
+      const delay = RETRY_DELAYS_MS[attempt];
+      if (delay === undefined) break;
+      await sleep(delay);
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('The ContextBridge Core is not reachable on loopback.');
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 }
 
 function post(

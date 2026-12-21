@@ -154,6 +154,8 @@ That is the approved Cursor record. The tool result Claude received contained th
 
 A second Claude `get_project_context` call, after the Core began returning those fields, recorded another `context_retrieved` event. Claude reported the same marker, `sourceClient: cursor`, and `authorizationStatus: approved`, in project `test 1`. That matches the stored record.
 
+The Claude Desktop session used for that reverse transfer was closed on 2026-12-21 after the result was recorded. Later retrieval on that session is refused. The approved records stay in the project.
+
 ## Not yet observed
 
 - Any ChatGPT tool call.

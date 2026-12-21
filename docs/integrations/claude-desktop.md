@@ -6,7 +6,7 @@ Status: MCP connectivity was restored on 2026-12-21 after Claude Desktop was qui
 
 ## Setup
 
-1. Build and start the Core:
+1. Build and start the Core. `contextbridge install-runtime` copies the built Core into the storage directory. Existing live configs may still point at a checkout until they are changed:
 
    ```bash
    pnpm install && pnpm run build
@@ -35,7 +35,7 @@ Status: MCP connectivity was restored on 2026-12-21 after Claude Desktop was qui
        "contextbridge": {
          "command": "<absolute path to node>",
          "args": [
-           "<repo>/packages/core/dist/cli.js",
+           "<installed-runtime>/packages/core/dist/cli.js",
            "mcp-stdio",
            "--token-file",
            "<home>/.contextbridge/config/claude-desktop-mcp.env"

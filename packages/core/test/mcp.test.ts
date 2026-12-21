@@ -318,6 +318,28 @@ describe('MCP and clipboard', () => {
       id: 4,
       error: { code: -32001, message: 'The ContextBridge Core is not reachable on loopback.' },
     });
+    const delayedStore = ContextStore.open(path.join(tempDir(), 'delayed'));
+    const delayedProject = delayedStore.createProject({ name: 'Delayed' });
+    const delayedToken = delayedStore.createMcpCredential({
+      clientId: 'cursor',
+      label: 'Delayed',
+      projectIds: [delayedProject.id],
+    }).token;
+    const reserved = await startServer(delayedStore, { port: 0, log: () => undefined });
+    const delayedPort = reserved.port;
+    await reserved.close();
+    const pending = forwardMcpLine({
+      url: `http://127.0.0.1:${delayedPort}/mcp`,
+      token: delayedToken,
+      line: JSON.stringify(initializeBody()),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    const restarted = await startServer(delayedStore, { port: delayedPort, log: () => undefined });
+    const recovered = await pending;
+    expect(JSON.parse(recovered ?? '').result.protocolVersion).toBe('2025-11-25');
+    expect(JSON.parse(recovered ?? '').result.instructions).toMatch(/get_active_session/);
+    await restarted.close();
+    delayedStore.close();
     const dashboard = readFileSync(
       path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/dashboard/app.js'),
       'utf8',
