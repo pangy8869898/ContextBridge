@@ -308,6 +308,16 @@ describe('MCP and clipboard', () => {
     );
     expect(resolveMcpToken({}, tokenFile)).toBe('abcdef0123456789abcdef0123456789');
     expect(resolveMcpToken({})).toBe('');
+    const unreachable = await forwardMcpLine({
+      url: 'http://127.0.0.1:1/mcp',
+      token: 'x'.repeat(64),
+      line: JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'initialize', params: {} }),
+    });
+    expect(JSON.parse(unreachable ?? '')).toEqual({
+      jsonrpc: '2.0',
+      id: 4,
+      error: { code: -32001, message: 'The ContextBridge Core is not reachable on loopback.' },
+    });
     const dashboard = readFileSync(
       path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/dashboard/app.js'),
       'utf8',

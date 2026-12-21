@@ -165,6 +165,15 @@ describe('project management and recorded MCP activity', () => {
     const afterHandshake = diagnostics(store);
     expect(afterHandshake.mcp.handshakeObserved).toBe(true);
     expect(afterHandshake.mcp.cursor).toBe('connected');
+    expect(afterHandshake.clients.find((item) => item.clientId === 'cursor')).toEqual(
+      expect.objectContaining({
+        credentialValid: true,
+        projectAuthorized: true,
+        toolsDiscovered: false,
+        activeSession: false,
+        retrievalRecorded: false,
+      }),
+    );
     expect(JSON.stringify(afterHandshake)).not.toContain(cursor.token);
     const idle = call(store, cursor.token, 'get_active_session', {});
     expect(idle.sessions).toEqual([]);

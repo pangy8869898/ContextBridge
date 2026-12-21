@@ -1050,6 +1050,18 @@ export function recordMcpActivity(
     .run(clientId, at, method, toolName ? at : null, toolName ?? null);
 }
 
+export interface ClientIntegrationStatus {
+  clientId: string;
+  credentialValid: boolean;
+  projectAuthorized: boolean;
+  handshakeAt: string | null;
+  lastMethod: string | null;
+  toolsDiscovered: boolean;
+  lastToolName: string | null;
+  activeSession: boolean;
+  retrievalRecorded: boolean;
+}
+
 export function diagnostics(store: ContextStore): {
   core: { status: 'ok'; migration: number; bind: '127.0.0.1' };
   accessibility: 'unverified';
@@ -1060,6 +1072,7 @@ export function diagnostics(store: ContextStore): {
     chatgpt: 'connected' | 'unverified';
     note: string;
   };
+  clients: ClientIntegrationStatus[];
   adapters: ReturnType<typeof adapterReports>;
 } {
   const activity = listMcpActivity(store);
@@ -1081,7 +1094,53 @@ export function diagnostics(store: ContextStore): {
         ? 'A recorded MCP request is not memory retrieval. Tokens and message text are not stored.'
         : 'No authenticated MCP request has been recorded. A running process is not a connection.',
     },
+    clients: ['chatgpt', 'claude-desktop', 'cursor'].map((clientId) =>
+      clientIntegrationStatus(store, clientId, activity),
+    ),
     adapters: adapterReports(activity),
+  };
+}
+
+function clientIntegrationStatus(
+  store: ContextStore,
+  clientId: string,
+  activity: McpClientActivity[],
+): ClientIntegrationStatus {
+  const credentials = store
+    .listMcpCredentials()
+    .filter((item) => item.clientId === clientId && item.revokedAt === null);
+  const observed = activity.find((item) => item.clientId === clientId);
+  const now = new Date().toISOString();
+  const activeSession = Boolean(
+    store.database
+      .prepare(
+        `SELECT 1 AS ok FROM context_sessions
+         WHERE target_client_id = ? AND status = 'active' AND expires_at > ?
+         LIMIT 1`,
+      )
+      .get(clientId, now),
+  );
+  const retrievalRecorded = Boolean(
+    store.database
+      .prepare(
+        `SELECT 1 AS ok FROM session_events event
+         JOIN context_sessions session ON session.id = event.context_session_id
+         WHERE session.target_client_id = ?
+           AND event.check_name IN ('context_retrieved', 'context_searched', 'message_retrieved')
+         LIMIT 1`,
+      )
+      .get(clientId),
+  );
+  return {
+    clientId,
+    credentialValid: credentials.length > 0,
+    projectAuthorized: credentials.some((item) => item.projectIds.length > 0),
+    handshakeAt: observed?.lastHandshakeAt ?? null,
+    lastMethod: observed?.lastMethod ?? null,
+    toolsDiscovered: observed?.lastMethod === 'tools/list' || Boolean(observed?.lastToolName),
+    lastToolName: observed?.lastToolName ?? null,
+    activeSession,
+    retrievalRecorded,
   };
 }
 

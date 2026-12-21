@@ -4,7 +4,7 @@
 
 ## Current result
 
-The suite is 88 tests. That count passed when last run on 2026-12-20.
+The suite is 88 tests. That count passed when last run on 2026-12-21. The stdio unreachable-Core case is covered inside the existing MCP test.
 
 | Package                               | Files | Tests | Covers                                                                                                                                             |
 | ------------------------------------- | ----- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------- |

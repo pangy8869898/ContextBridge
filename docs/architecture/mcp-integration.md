@@ -30,6 +30,7 @@ Desktop applications usually launch local servers over stdio. `contextbridge mcp
 - **URL.** `CONTEXTBRIDGE_MCP_URL` defaults to `http://127.0.0.1:47321/mcp`. Any host other than `127.0.0.1` or `localhost` is refused.
 - **Storage.** It never opens `context.db`, and `--storage` is ignored. `contextbridge serve` must already be running.
 - **Refusal.** If the Core answers `401` or `403`, the proxy returns a JSON-RPC error with the same request id. A stdio client would otherwise wait, because the HTTP body is not a JSON-RPC response.
+- **Core unavailable.** If loopback refuses the connection, the proxy returns a JSON-RPC error instead of writing only to stderr. Claude Desktop still has to relaunch a server it has already shut down.
 
 Some launchers ignore an `envFile` setting. Passing `--token-file` as an argument works for every launcher tested so far.
 

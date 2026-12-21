@@ -88,6 +88,7 @@ final class ContextModel: ObservableObject {
   @Published var integrationStatus: [String: [IntegrationLine]] = [:]
   @Published var sessions: [SessionRow] = []
   @Published var adapters: [AdapterRow] = []
+  @Published var clientStatus: [String: ClientIntegrationRow] = [:]
   @Published var diagnostics = "Core has not been checked."
   @Published var coreUp = false
   @Published var accessibility = "unverified"
@@ -150,6 +151,8 @@ final class ContextModel: ObservableObject {
         projects = try await api.projects()
         if selectedProjectId == nil { selectedProjectId = projects.first { $0.archivedAt == nil }?.id }
         adapters = try await api.adapters()
+        let report = try await api.diagnostics()
+        clientStatus = Dictionary(uniqueKeysWithValues: report.clients.map { ($0.clientId, $0) })
         if let id = selectedProjectId { try await loadProject(id) }
       }
       await refreshIntegrationStatus()
@@ -659,24 +662,64 @@ final class ContextModel: ObservableObject {
     var lines = [
       IntegrationLine(label: "Application", value: detected ? "detected" : "not detected"),
     ]
+    let core = clientStatus[app.id]
     if app.id == "claude-desktop" {
-      lines.append(IntegrationLine(label: "MCP config", value: claudeMcpConfigured() ? "configured" : "not configured"))
-      lines.append(IntegrationLine(label: "MCP process", value: commandContains("claude-desktop-mcp.env") ? "started by Claude" : "not started"))
+      lines.append(IntegrationLine(label: "MCP configured", value: claudeMcpConfigured() ? "yes" : "no"))
+      let processRunning = commandContains("claude-desktop-mcp.env")
+      lines.append(IntegrationLine(label: "MCP process running", value: processRunning ? "yes" : "no"))
       let log = claudeMcpLog()
-      lines.append(IntegrationLine(label: "MCP handshake", value: log.initialize ? "initialize seen in Claude's log" : "not seen"))
-      lines.append(IntegrationLine(label: "Tool discovery", value: log.toolsList ? "tools/list seen in Claude's log" : "not seen"))
+      lines.append(IntegrationLine(label: "MCP handshake completed", value: handshakeLabel(core: core, processRunning: processRunning, logSeen: log.initialize, logDate: log.date)))
+      lines.append(IntegrationLine(label: "Tools discovered", value: toolsLabel(core: core, processRunning: processRunning, logSeen: log.toolsList)))
     } else if app.id == "cursor" {
-      lines.append(IntegrationLine(label: "MCP process", value: commandContains("cursor-mcp.env") ? "started" : "not started"))
-      lines.append(IntegrationLine(label: "MCP handshake", value: mcpState(for: "cursor")))
+      lines.append(IntegrationLine(label: "MCP configured", value: cursorMcpConfigured() ? "yes" : "no"))
+      let processRunning = commandContains("cursor-mcp.env")
+      lines.append(IntegrationLine(label: "MCP process running", value: processRunning ? "yes" : "no"))
+      lines.append(IntegrationLine(label: "MCP handshake completed", value: handshakeLabel(core: core, processRunning: processRunning, logSeen: false, logDate: nil)))
+      lines.append(IntegrationLine(label: "Tools discovered", value: toolsLabel(core: core, processRunning: processRunning, logSeen: false)))
     } else {
-      lines.append(IntegrationLine(label: "MCP config", value: "not configured"))
-      lines.append(IntegrationLine(label: "MCP handshake", value: mcpState(for: "chatgpt")))
+      lines.append(IntegrationLine(label: "MCP configured", value: "no"))
+      lines.append(IntegrationLine(label: "MCP process running", value: "no"))
+      lines.append(IntegrationLine(label: "MCP handshake completed", value: "no"))
+      lines.append(IntegrationLine(label: "Tools discovered", value: "no"))
     }
+    lines.append(IntegrationLine(label: "Credential valid", value: core?.credentialValid == true ? "yes" : "no"))
+    lines.append(IntegrationLine(label: "Project authorized", value: core?.projectAuthorized == true ? "yes" : "no"))
+    lines.append(IntegrationLine(label: "Context session active", value: core?.activeSession == true ? "yes" : "no"))
+    lines.append(IntegrationLine(label: "Memory retrieval verified", value: core?.retrievalRecorded == true ? "recorded" : "not recorded"))
     let bound = linkedBinding(app.id) != nil
     lines.append(IntegrationLine(label: "Conversation", value: bound ? "bound" : "not bound"))
     lines.append(IntegrationLine(label: "Reopen", value: "not verified"))
-    lines.append(IntegrationLine(label: "Project memory", value: "not recorded"))
     return lines
+  }
+
+  private func handshakeLabel(core: ClientIntegrationRow?, processRunning: Bool, logSeen: Bool, logDate: String?) -> String {
+    if processRunning, core?.handshakeAt != nil { return "recorded while the process is running" }
+    if processRunning { return "process running, handshake not recorded" }
+    if logSeen, let logDate { return "not current. Last Claude log entry \(logDate)" }
+    if core?.handshakeAt != nil { return "recorded earlier, process not running" }
+    return "no"
+  }
+
+  private func toolsLabel(core: ClientIntegrationRow?, processRunning: Bool, logSeen: Bool) -> String {
+    if processRunning, core?.toolsDiscovered == true { return "yes" }
+    if processRunning { return "process running, tools not discovered" }
+    if logSeen { return "not current. A previous Claude log listed tools" }
+    return "no"
+  }
+
+  private func cursorMcpConfigured() -> Bool {
+    let url = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appending(path: ".cursor/mcp.json")
+    let home = URL(fileURLWithPath: NSHomeDirectory()).appending(path: ".cursor/mcp.json")
+    for candidate in [url, home] {
+      guard let data = try? Data(contentsOf: candidate),
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let servers = json["mcpServers"] as? [String: Any],
+            servers["contextbridge"] != nil
+      else { continue }
+      let raw = String(data: data, encoding: .utf8) ?? ""
+      if !raw.contains("CONTEXTBRIDGE_MCP_TOKEN=") { return true }
+    }
+    return commandContains("cursor-mcp.env")
   }
 
   private func claudeMcpConfigured() -> Bool {
@@ -696,14 +739,19 @@ final class ContextModel: ObservableObject {
     return !raw.contains("CONTEXTBRIDGE_MCP_TOKEN=")
   }
 
-  private func claudeMcpLog() -> (initialize: Bool, toolsList: Bool) {
+  private func claudeMcpLog() -> (initialize: Bool, toolsList: Bool, date: String?) {
     let url = URL(fileURLWithPath: NSHomeDirectory()).appending(path: "Library/Logs/Claude/mcp.log")
-    guard let text = try? String(contentsOf: url, encoding: .utf8) else { return (false, false) }
-    let lines = text.split(separator: "\n").suffix(80)
+    guard let text = try? String(contentsOf: url, encoding: .utf8) else { return (false, false, nil) }
+    let lines = text.split(separator: "\n")
     let relevant = lines.filter { $0.contains("[contextbridge]") }
+    let stamp = relevant.last.flatMap { line -> String? in
+      let value = String(line.prefix(10))
+      return value.count == 10 ? value : nil
+    }
     return (
       relevant.contains { $0.contains("method=\"initialize\"") },
-      relevant.contains { $0.contains("method=\"tools/list\"") }
+      relevant.contains { $0.contains("method=\"tools/list\"") },
+      stamp
     )
   }
 
@@ -1204,9 +1252,15 @@ struct AppsPane: View {
       VStack(alignment: .leading, spacing: 6) {
         Text(adapter.displayName).font(.headline)
         let detected = adapter.bundleIds.contains { running.contains($0) }
-        Text(detected ? "Process detected" : "Process not detected")
+        Text(detected ? "Application detected" : "Application not detected")
           .font(.caption)
-        ForEach(adapter.capabilities) { capability in
+        if let app = desktopChatApps.first(where: { $0.id == adapter.id }) {
+          ForEach(model.statusLines(for: app)) { line in
+            Text("\(line.label): \(line.value)")
+              .font(.caption)
+          }
+        }
+        ForEach(adapter.capabilities.filter { $0.name != "mcp" }) { capability in
           Text("\(capability.name): \(capability.state)")
             .font(.caption)
           Text(capability.evidence)
@@ -1216,7 +1270,7 @@ struct AppsPane: View {
       }
       .padding(.vertical, 6)
     }
-    Text("A detected process, a config entry, and a log line are separate checks. MCP is connected only after the Core records an authenticated request. A handshake is not memory retrieval.")
+    Text("A detected application is not a connection. Configuration, a running MCP process, a handshake, tool discovery, a valid credential, an authorized project, an active session, and a recorded retrieval are separate checks.")
       .font(.caption)
       .padding(12)
   }
@@ -1299,6 +1353,22 @@ struct BindingRow: Identifiable, Decodable {
 
 struct DeliveryRow: Decodable {
   let state: String
+}
+
+struct DiagnosticsRow: Decodable {
+  let clients: [ClientIntegrationRow]
+}
+
+struct ClientIntegrationRow: Decodable {
+  let clientId: String
+  let credentialValid: Bool
+  let projectAuthorized: Bool
+  let handshakeAt: String?
+  let lastMethod: String?
+  let toolsDiscovered: Bool
+  let lastToolName: String?
+  let activeSession: Bool
+  let retrievalRecorded: Bool
 }
 
 struct AdapterRow: Identifiable, Decodable {
@@ -1476,6 +1546,8 @@ struct CoreAPI {
   }
 
   func adapters() async throws -> [AdapterRow] { try await send("GET", "/api/v1/adapters") }
+
+  func diagnostics() async throws -> DiagnosticsRow { try await send("GET", "/api/v1/diagnostics") }
 
   private func send<T: Decodable>(_ method: String, _ path: String, _ body: [String: Any]? = nil) async throws -> T {
     var request = URLRequest(url: try endpoint(path))

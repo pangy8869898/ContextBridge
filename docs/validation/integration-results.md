@@ -131,10 +131,23 @@ The app was rebuilt, ad-hoc signed, and launched. It started a Core from the bun
 
 `security find-identity -p codesigning -v` reported no identities. The built app is ad-hoc signed, with no team identifier. That is why a rebuild can drop an Accessibility grant. The grant was not changed in this pass, and no window text was read.
 
+## 2026-12-21: Claude Desktop MCP unavailable
+
+Claude Desktop reported that no ContextBridge MCP tools were available. The observed state:
+
+- The Core was healthy on loopback. The bundled Core and the repository CLI both answered.
+- Claude Desktop was still the process started on 2026-12-18. No `mcp-stdio` process was running for `claude-desktop-mcp.env`.
+- The Claude config still pointed at the repository CLI, Homebrew Node, and the existing token file. Those paths existed. The token file was mode `0600` and matched the active Claude Desktop credential, which is scoped only to the transfer project.
+- Claude's MCP logs stop on 2026-12-18. The last entries show `initialize`, then `ECONNREFUSED` to the Core, then the server shutting down. The logs were not written again after that.
+- A direct Core call and a stdio proxy call with the Claude token file both completed `initialize` and `tools/list`. Those probes are not Claude Desktop calls.
+- The earlier Claude session holding the Cursor marker had expired.
+
+The Mac app had been treating the 2026-12-18 log lines as a current handshake even while the MCP process was not running. That display is now separate from process state. The reverse transfer is not verified.
+
 ## Not yet observed
 
 - Any ChatGPT tool call.
-- Claude Desktop retrieving the approved Cursor record.
+- Claude Desktop retrieving the approved Cursor record after the 2026-12-21 restart request.
 - Claude Code or Codex reading an exported packet.
 - The browser experiment on a live ChatGPT tab.
 - A conversation id captured and reopened.

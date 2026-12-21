@@ -43,7 +43,7 @@ Errors look like `{ "error": { "code": "…", "message": "…" } }`, with no sta
 | GET    | `/api/v1/status`               |                                                                                        | Projects, recent transfers, operations, clients |
 | GET    | `/api/v1/clients`              |                                                                                        | Static client list                              |
 | GET    | `/api/v1/adapters`             |                                                                                        | Declared capability states per application      |
-| GET    | `/api/v1/diagnostics`          |                                                                                        | Store and MCP diagnostics                       |
+| GET    | `/api/v1/diagnostics`          |                                                                                        | Store diagnostics, recorded MCP activity, and per-client credential, session, and retrieval checks |
 | GET    | `/api/v1/projects`             |                                                                                        | Projects                                        |
 | POST   | `/api/v1/projects`             | `{ name, rootPath? }`                                                                  | Project                                         |
 | GET    | `/api/v1/projects/:id`         |                                                                                        | Project                                         |

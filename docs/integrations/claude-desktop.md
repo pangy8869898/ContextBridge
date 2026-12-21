@@ -2,7 +2,7 @@
 
 Client id `claude-desktop`, bundle `com.anthropic.claudefordesktop`. This is the desktop chat application. It is not Claude Code (`claude-code`) and not a model name.
 
-Status: MCP connectivity, authorized memory retrieval, and draft creation were verified on 2026-12-18. See the [capability matrix](capability-matrix.md) and the [2026-12-18 results](../validation/integration-results.md#2026-12-18-claude-desktop-mcp).
+Status: MCP connectivity, authorized memory retrieval, and draft creation were verified on 2026-12-18. On 2026-12-21 the same Claude process was still running, its ContextBridge MCP server was not, and Claude reported that the tools were unavailable. See the [capability matrix](capability-matrix.md) and the [2026-12-21 results](../validation/integration-results.md#2026-12-21-claude-desktop-mcp-unavailable).
 
 ## Setup
 
@@ -62,7 +62,8 @@ The config format is Anthropic's local stdio server format, as documented in [Co
 - **New conversations.** `claude://claude.ai/new` opens a new chat, but it has no title parameter. ContextBridge never passes the `q` prefill.
 - **Reopening.** Anthropic documents `claude://claude.ai/chat/<id>`. A binding stores a pasted chat UUID. Reopening has not been live-tested.
 - **Logs.** Claude's MCP log does not name the tool in each call. Evidence is matched to Core `session_events`.
-- **Status display.** The Core's adapter report still shows `disconnected`. See the [known inconsistency](capability-matrix.md#known-inconsistency).
+- **Status display.** The Mac app reports detection, configuration, process, handshake, tools, credential, project, session, and retrieval separately. A historical Claude log line is not a current handshake.
+- **Restart.** Claude Desktop starts local MCP servers when the application launches. If the server has shut down, quit Claude completely and reopen it.
 
 ## Remove
 
