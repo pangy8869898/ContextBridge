@@ -44,7 +44,7 @@ A remote HTTP entry (`url` plus `headers`) is also documented by Cursor. It need
 
 ## Use
 
-- **Memory.** Create a context session with target Cursor and activate it. Then ask the agent to call `get_active_session`, followed by `get_project_context` or `search_project_memory`.
+- **Memory.** Create a context session with target Cursor and activate it. Then ask the agent to call `get_active_session`, followed by `get_project_context` or `search_project_memory`. The project rule `.cursor/rules/contextbridge-continue.mdc` asks Cursor to do that when the person asks to continue a ContextBridge project. The rule does not submit a prompt.
 - **Packets.** Approve a packet for client `cursor`. Then ask the agent to call `get_inbox` and `get_packet`, and to return a reply with `save_reply_draft`. The walkthrough is in [`handoffs/cursor/README.md`](../../handoffs/cursor/README.md).
 
 ## Limits

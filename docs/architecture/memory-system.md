@@ -1,6 +1,6 @@
 # Memory system
 
-Project memory is the text a person has approved for a project. A context session is a time-limited grant of chosen memory to one application. Both live in the Core's SQLite store (migrations 4 through 6, `packages/core/src/memory.ts`).
+Project memory is the text a person has approved for a project. A context session is a time-limited grant of chosen memory to one application. Both live in the Core's SQLite store (migrations 4 through 7, `packages/core/src/memory.ts`).
 
 ContextBridge stores the text it was given. It does not summarize, embed, or rewrite it.
 
@@ -85,8 +85,10 @@ Only the person, through the dashboard token, can create, select, review, and ac
 **Retrieval through MCP** is allowed only while all of these are true:
 
 - The status is `active`, and `expires_at` is in the future. Expiry is checked on every read.
-- The credential's client id equals the session's `target_client_id`.
+- The credential's client id equals the session's `target_client_id`. A session for another application is refused.
 - The project is in the credential's project list.
+
+Project continuity is separate from session reuse. Switching applications keeps the same project selected. Returning to an application reuses that application's still-active session only when the authorized records still match the current selection. A different selection closes that application's old session and authorizes the current selection. Switching does not close another application's session, and it does not grant the new application another application's session.
 
 Only the ids stored for the session are returned. Each returned record includes `sourceClient` and `authorizationStatus`. Session reads include `retrievalRecorded` and `lastRetrievedAt`. Those fields mean a retrieval tool ran. They do not mean the model used the text. In `on_demand` mode, `get_project_context` returns ids and a note instead of the text.
 
@@ -105,13 +107,14 @@ A binding links a project to one conversation in one application.
 - **Creation.** The method is always `user_declared`. The Core rejects any other method, including a window title.
 - **Links.** A ChatGPT binding stores a `codex://threads/<id>` link or the thread id. A Claude Desktop binding stores a documented chat URL or UUID. Cursor has no conversation id, so a Cursor binding cannot store an external conversation link. An invalid link is refused.
 - **States.** A new binding is `unverified`. The person can confirm it, which makes it `user_confirmed`. Changing the external id or the workspace sets it back to `unverified`.
+- **Stale links.** The person can mark a binding stale. A stale binding cannot be confirmed, attached, captured, or reopened. Replacing the external id or workspace clears the stale mark and sets the binding back to `unverified`. A second binding of the same conversation is still refused while the stale binding remains.
 - **Reopening.** The macOS app opens the stored link where the application documents a URL scheme. See the [capability matrix](../integrations/capability-matrix.md) for each application.
 
 ## Session capture
 
 With capture enabled on an active session (`POST /api/v1/context-sessions/:id/capture`), `POST /api/v1/context-sessions/:id/capture-message` stores a completed message as a `draft`. The request must name the confirmed binding attached to that session.
 
-- Closing, revoking, or expiring the session stops capture, and so does removing the binding.
+- Closing, revoking, or expiring the session stops capture, and so does removing or marking the binding stale.
 - A captured draft is not added to the session.
 
 No application adapter calls this endpoint yet. The macOS app does not read other applications' windows.

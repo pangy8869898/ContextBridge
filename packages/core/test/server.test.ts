@@ -146,6 +146,49 @@ describe('local HTTP API', () => {
     await running.close();
     store.close();
   });
+
+  it('refuses a stale conversation binding over HTTP', async () => {
+    const { store, port, token, close } = await listen();
+    const created = await request(port, {
+      method: 'POST',
+      path: '/api/v1/projects',
+      token,
+      body: JSON.stringify({ name: 'Stale link' }),
+    });
+    expect(created.status).toBe(201);
+    const project = JSON.parse(created.body) as { id: string };
+    const bindingResponse = await request(port, {
+      method: 'POST',
+      path: '/api/v1/bindings',
+      token,
+      body: JSON.stringify({
+        projectId: project.id,
+        clientId: 'claude-desktop',
+        label: 'Claude chat',
+        externalRef: 'https://claude.ai/chat/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+      }),
+    });
+    expect(bindingResponse.status).toBe(201);
+    const binding = JSON.parse(bindingResponse.body) as { id: string };
+    const stale = await request(port, {
+      method: 'POST',
+      path: `/api/v1/bindings/${binding.id}/stale`,
+      token,
+      body: '{}',
+    });
+    expect(stale.status).toBe(200);
+    expect(JSON.parse(stale.body).staleAt).toBeTruthy();
+    const confirm = await request(port, {
+      method: 'POST',
+      path: `/api/v1/bindings/${binding.id}/confirm`,
+      token,
+      body: '{}',
+    });
+    expect(confirm.status).toBe(403);
+    expect(JSON.parse(confirm.body).error.code).toBe('BINDING_STALE');
+    expect(store.migrationVersion()).toBe(7);
+    await close();
+  });
 });
 
 async function listen(): Promise<{

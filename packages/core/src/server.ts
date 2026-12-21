@@ -22,6 +22,7 @@ import {
   closeContextSession,
   confirmBinding,
   createBinding,
+  markBindingStale,
   createContextSession,
   createConversation,
   createWorkspace,
@@ -642,6 +643,11 @@ async function route(
     sendJson(res, 200, removeBinding(store, decodeURIComponent(bindingRemove[1] ?? '')));
     return 200;
   }
+  const bindingStale = match(pathname, /^\/api\/v1\/bindings\/([^/]+)\/stale$/);
+  if (bindingStale && method === 'POST') {
+    sendJson(res, 200, markBindingStale(store, decodeURIComponent(bindingStale[1] ?? '')));
+    return 200;
+  }
   if (method === 'POST' && pathname === '/api/v1/context-sessions') {
     const body = await readJson(req);
     const ttl = optionalInteger(typeof body.ttlSeconds === 'number' ? String(body.ttlSeconds) : undefined);
@@ -1160,7 +1166,8 @@ function statusFor(code: string): number {
     code === 'PROJECT_SCOPE' ||
     code === 'SESSION_INACTIVE' ||
     code === 'SESSION_EXPIRED' ||
-    code === 'SESSION_CLIENT'
+    code === 'SESSION_CLIENT' ||
+    code === 'BINDING_STALE'
   ) {
     return 403;
   }

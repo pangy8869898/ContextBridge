@@ -40,7 +40,7 @@ flowchart TB
 | --------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Protocol        | `packages/protocol`                   | Packet schemas, canonical JSON, SHA-256, Markdown rendering, selection scopes, the static client list, and receipt names. No I/O.                         |
 | Privacy scanner | `packages/privacy`                    | Heuristic detection of likely secrets and personal data. Pure functions. It never edits text in place.                                                    |
-| Core store      | `packages/core/src/store.ts`, `db.ts` | SQLite through `node:sqlite`. Projects, conversations, messages, immutable packets, transfers, receipts, artifacts, credentials, and migrations 1–6.      |
+| Core store      | `packages/core/src/store.ts`, `db.ts` | SQLite through `node:sqlite`. Projects, conversations, messages, immutable packets, transfers, receipts, artifacts, credentials, and migrations 1–7.      |
 | Memory system   | `packages/core/src/memory.ts`         | Memory records, drafts, approval, context sessions, conversation bindings, session capture, and diagnostics. See [memory system](memory-system.md).       |
 | HTTP server     | `packages/core/src/server.ts`         | One listener on `127.0.0.1`: `/api/v1`, the dashboard files, and `POST /mcp`. See [HTTP API](http-api.md).                                                |
 | MCP endpoint    | `packages/core/src/mcp.ts`            | Streamable HTTP JSON-RPC with twelve tools. See [MCP integration](mcp-integration.md).                                                                    |
@@ -128,5 +128,5 @@ The notes in [`docs/research/`](../research/) are the original design. The code 
 - **Transfer states.** The notes used `draft`, `staged`, `presented`, and `closed`. The code uses verification milestones instead. "The person marked this submitted" is a receipt, not a state.
 - **Empty custom selection.** `selectMessages` falls back to the last 10 messages, as AI Relay did. `packet create` does not use it, and it rejects an empty list.
 - **Privacy findings.** Any scanner finding blocks confirmation until it is acknowledged or redacted into a child packet, not only high-severity findings.
-- **Project memory and sessions.** Memory records, context sessions, conversation bindings, and the macOS app were added after the notes (migrations 4 through 6).
+- **Project memory and sessions.** Memory records, context sessions, conversation bindings, and the macOS app were added after the notes (migrations 4 through 7).
 - **Database.** The Core uses Node's built-in `node:sqlite`, with no native addon.

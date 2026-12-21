@@ -163,6 +163,7 @@ describe('project management and recorded MCP activity', () => {
     });
     expect(handshake.status).toBe(200);
     expect(JSON.stringify(handshake.body)).toMatch(/get_active_session/);
+    expect(JSON.stringify(handshake.body)).toMatch(/another application/);
     expect(JSON.stringify(handshake.body)).toMatch(/does not submit messages/);
     const afterHandshake = diagnostics(store);
     expect(afterHandshake.mcp.handshakeObserved).toBe(true);

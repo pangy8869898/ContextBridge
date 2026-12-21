@@ -2,7 +2,7 @@
 
 The Core serves a Model Context Protocol endpoint at `POST /mcp` on `127.0.0.1`, backed by the same SQLite database as the CLI and the macOS app. There is no second service.
 
-The endpoint does not call a model, start an application, or submit a message. Initialize returns instructions that tell a client to call `get_active_session` and then `get_project_context`. Those instructions do not activate a session. Per-application setup is in [integrations](../integrations/capability-matrix.md).
+The endpoint does not call a model, start an application, or submit a message. Initialize returns instructions that tell a client to call `get_active_session` and then `get_project_context`. Those instructions also say that a session for another application is not available. They do not activate a session. Cursor can also use the project rule `.cursor/rules/contextbridge-continue.mdc`. Per-application setup is in [integrations](../integrations/capability-matrix.md).
 
 > **A handshake is not interoperability.** An application listing ContextBridge's tools proves only that the connection works. Retrieval, drafts, and transfer are recorded as separate rows in the [capability matrix](../integrations/capability-matrix.md).
 

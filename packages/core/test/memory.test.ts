@@ -18,6 +18,7 @@ import {
   diagnostics,
   getContextSession,
   listMemory,
+  markBindingStale,
   recordDelivery,
   recordSessionCapture,
   removeBinding,
@@ -36,7 +37,7 @@ const ACCEPT = 'application/json, text/event-stream';
 describe('project memory and context sessions', () => {
   it('keeps an existing packet and records clipboard messages with provenance', () => {
     const store = open();
-    expect(store.migrationVersion()).toBe(6);
+    expect(store.migrationVersion()).toBe(7);
     const project = store.createProject({ name: 'Project A' });
     const packet = store.createPacket({
       projectId: project.id,
@@ -707,6 +708,91 @@ describe('project memory and context sessions', () => {
     store.close();
   });
 
+  it('keeps application sessions isolated across repeated switches', () => {
+    const store = open();
+    const project = store.createProject({ name: 'Switching' });
+    const cursorOnly = captureMessage(store, {
+      projectId: project.id,
+      clientId: 'cursor',
+      role: 'assistant',
+      text: 'CURSOR-ONLY-MARKER',
+      captureMethod: 'manual',
+      confirm: true,
+    });
+    const claudeOnly = captureMessage(store, {
+      projectId: project.id,
+      clientId: 'claude-desktop',
+      role: 'assistant',
+      text: 'CLAUDE-ONLY-MARKER',
+      captureMethod: 'manual',
+      confirm: true,
+    });
+    const cursor = store.createMcpCredential({
+      clientId: 'cursor',
+      label: 'Cursor',
+      projectIds: [project.id],
+    });
+    const claude = store.createMcpCredential({
+      clientId: 'claude-desktop',
+      label: 'Claude Desktop',
+      projectIds: [project.id],
+    });
+    const cursorSession = activateManual(store, project.id, 'cursor', [cursorOnly.id], []);
+    const claudeSession = activateManual(store, project.id, 'claude-desktop', [claudeOnly.id], []);
+    expect(getContextSession(store, cursorSession.id).messageIds).toEqual([cursorOnly.id]);
+    expect(getContextSession(store, claudeSession.id).messageIds).toEqual([claudeOnly.id]);
+
+    const switchOnce = () => {
+      const cursorActive = tool(store, cursor.token, 'get_active_session', {}) as {
+        sessions: { id: string; targetClientId: string }[];
+      };
+      const claudeActive = tool(store, claude.token, 'get_active_session', {}) as {
+        sessions: { id: string; targetClientId: string }[];
+      };
+      expect(cursorActive.sessions.map((session) => session.id)).toEqual([cursorSession.id]);
+      expect(claudeActive.sessions.map((session) => session.id)).toEqual([claudeSession.id]);
+      expect(cursorActive.sessions.every((session) => session.targetClientId === 'cursor')).toBe(true);
+      expect(claudeActive.sessions.every((session) => session.targetClientId === 'claude-desktop')).toBe(true);
+      const toCursor = tool(store, cursor.token, 'get_project_context', { sessionId: cursorSession.id }) as {
+        messages: { text: string }[];
+      };
+      const toClaude = tool(store, claude.token, 'get_project_context', { sessionId: claudeSession.id }) as {
+        messages: { text: string }[];
+      };
+      expect(toCursor.messages.map((item) => item.text)).toEqual(['CURSOR-ONLY-MARKER']);
+      expect(toClaude.messages.map((item) => item.text)).toEqual(['CLAUDE-ONLY-MARKER']);
+      expect(() => tool(store, cursor.token, 'get_project_context', { sessionId: claudeSession.id })).toThrow(
+        /different application/,
+      );
+      expect(() => tool(store, claude.token, 'get_project_context', { sessionId: cursorSession.id })).toThrow(
+        /different application/,
+      );
+    };
+    switchOnce();
+    switchOnce();
+    switchOnce();
+    closeContextSession(store, cursorSession.id);
+    expect(() => tool(store, cursor.token, 'get_project_context', { sessionId: cursorSession.id })).toThrow(
+      /no longer retrieve/,
+    );
+    expect(
+      (tool(store, claude.token, 'get_project_context', { sessionId: claudeSession.id }) as {
+        messages: { text: string }[];
+      }).messages[0]?.text,
+    ).toBe('CLAUDE-ONLY-MARKER');
+    const cursorAgain = activateManual(store, project.id, 'cursor', [cursorOnly.id], []);
+    expect(cursorAgain.id).not.toBe(cursorSession.id);
+    expect(
+      (tool(store, cursor.token, 'get_project_context', { sessionId: cursorAgain.id }) as {
+        messages: { text: string }[];
+      }).messages[0]?.text,
+    ).toBe('CURSOR-ONLY-MARKER');
+    expect(() => tool(store, claude.token, 'get_project_context', { sessionId: cursorAgain.id })).toThrow(
+      /different application/,
+    );
+    store.close();
+  });
+
   it('refuses an invalid conversation link and stores a documented one', () => {
     const store = open();
     const project = store.createProject({ name: 'Links' });
@@ -741,6 +827,45 @@ describe('project memory and context sessions', () => {
         externalRef: 'claude://claude.ai/chat/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
       }),
     ).toThrow(/already bound/);
+    const stale = markBindingStale(store, claude.id);
+    expect(stale.staleAt).toBeTruthy();
+    expect(() => confirmBinding(store, claude.id)).toThrow(/stale/);
+    expect(() =>
+      createBinding(store, {
+        projectId: project.id,
+        clientId: 'claude-desktop',
+        label: 'Stale duplicate',
+        externalRef: 'https://claude.ai/chat/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+      }),
+    ).toThrow(/already bound/);
+    const memory = captureMessage(store, {
+      projectId: project.id,
+      clientId: 'claude-desktop',
+      role: 'user',
+      text: 'stale binding check',
+      captureMethod: 'manual',
+      confirm: true,
+    });
+    const session = activateManual(store, project.id, 'claude-desktop', [memory.id], []);
+    expect(() => attachSessionBinding(store, session.id, claude.id)).toThrow(/stale/);
+    const replaced = updateBinding(store, claude.id, {
+      externalRef: 'https://claude.ai/chat/bbbbbbbb-cccc-dddd-eeee-ffffffffffff',
+    });
+    expect(replaced.staleAt).toBeNull();
+    expect(replaced.verificationStatus).toBe('unverified');
+    confirmBinding(store, claude.id);
+    attachSessionBinding(store, session.id, claude.id);
+    setSessionCapture(store, session.id, true);
+    markBindingStale(store, claude.id);
+    expect(() =>
+      recordSessionCapture(store, {
+        sessionId: session.id,
+        bindingId: claude.id,
+        role: 'assistant',
+        text: 'should not store',
+        complete: true,
+      }),
+    ).toThrow(/stale/);
     const chatgpt = createBinding(store, {
       projectId: project.id,
       clientId: 'chatgpt',

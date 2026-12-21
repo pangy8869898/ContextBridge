@@ -19,6 +19,10 @@ All notable changes. Dates are commit dates. Live observations with real applica
 - **Continue on Work.** Continue authorizes the selected memory if needed, opens a linked conversation where a link exists, and reports whether retrieval has been recorded.
 - **Work persistence.** The macOS app restores the last project and application after relaunch.
 - **Paste chat link.** The Chats pane can read the clipboard once into the chat-link field. Save still stores the binding.
+- **Session isolation on Work.** Switching applications keeps the project selected and shows each application's own authorization. Returning to an application reuses that application's session only when the selected records still match.
+- **Stale conversation links.** Migration 7 adds `stale_at`. A stale binding cannot be confirmed, attached, captured, or reopened until the link is replaced.
+- **ChatGPT Continue copy.** Continue copies approved text for ChatGPT and reports that it was copied, not inserted or submitted.
+- **Cursor continue rule.** `.cursor/rules/contextbridge-continue.mdc` asks Cursor to retrieve authorized memory when the person asks to continue a project.
 
 ### Fixed
 

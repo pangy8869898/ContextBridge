@@ -325,6 +325,15 @@ export function migrate(db: DatabaseSync): void {
       );
     });
   }
+  if (migrationVersion(db) < 7) {
+    withTransaction(db, () => {
+      applyMigration7(db);
+      db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(
+        7,
+        new Date().toISOString(),
+      );
+    });
+  }
 }
 
 /**
@@ -515,6 +524,11 @@ function applyMigration6(db: DatabaseSync): void {
       last_tool_name TEXT
     );
   `);
+}
+
+/** A stored conversation link can be marked stale without deleting the binding. */
+function applyMigration7(db: DatabaseSync): void {
+  addColumn(db, 'conversation_bindings', 'stale_at', 'ALTER TABLE conversation_bindings ADD COLUMN stale_at TEXT');
 }
 
 function addColumn(db: DatabaseSync, table: string, column: string, sql: string): void {

@@ -27,7 +27,7 @@ Current status lives in the [capability matrix](../integrations/capability-matri
 ## Next
 
 - **Automatic capture.** An Accessibility or extension adapter feeds confirmed-binding capture into `capture-message` as drafts. It needs a trusted probe that can see chat text, which so far it cannot.
-- **Conversation reopening.** Claude Desktop reopen was observed from a stored binding. ChatGPT reopen still needs a pasted thread link. Detect a stale binding after the application reports that the chat is gone.
+- **Conversation reopening.** Claude Desktop reopen was observed from a stored binding. ChatGPT reopen still needs a pasted thread link. A person can mark a stored link stale. The application still does not report that a chat is gone.
 - **Packaging.** A signed app and a launch agent for the Core.
 
 ## Later

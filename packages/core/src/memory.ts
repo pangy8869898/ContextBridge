@@ -78,6 +78,7 @@ export interface ContextSession {
   revokedAt: string | null;
   retrievalRecorded: boolean;
   lastRetrievedAt: string | null;
+  messageIds: string[];
 }
 
 export interface SessionEvent {
@@ -722,6 +723,7 @@ export interface ConversationBinding {
   conversationId: string | null;
   createdAt: string;
   removedAt: string | null;
+  staleAt: string | null;
 }
 
 export function createBinding(
@@ -812,14 +814,33 @@ export function updateBinding(
       identityChanged ? 'unverified' : binding.verificationStatus,
       binding.id,
     );
+  if (identityChanged) {
+    store.database.prepare('UPDATE conversation_bindings SET stale_at = NULL WHERE id = ?').run(binding.id);
+  }
   return loadBinding(store, binding.id);
 }
 
 export function confirmBinding(store: ContextStore, id: string): ConversationBinding {
   const binding = requireOpenBinding(store, id);
+  if (binding.staleAt !== null) {
+    throw new ContextBridgeError(
+      'BINDING_STALE',
+      'That conversation link is stale. Paste a current link before confirming it.',
+    );
+  }
   store.database
     .prepare(`UPDATE conversation_bindings SET verification_status = 'user_confirmed' WHERE id = ?`)
     .run(binding.id);
+  return loadBinding(store, binding.id);
+}
+
+export function markBindingStale(store: ContextStore, id: string): ConversationBinding {
+  const binding = requireOpenBinding(store, id);
+  if (binding.staleAt === null) {
+    store.database
+      .prepare('UPDATE conversation_bindings SET stale_at = ? WHERE id = ?')
+      .run(nowIso(), binding.id);
+  }
   return loadBinding(store, binding.id);
 }
 
@@ -856,6 +877,9 @@ export function attachSessionBinding(store: ContextStore, sessionId: string, bin
       throw new ContextBridgeError('INVALID_STATE', 'Select the target application before binding a conversation.');
     }
     const binding = requireOpenBinding(store, bindingId);
+    if (binding.staleAt !== null) {
+      throw new ContextBridgeError('BINDING_STALE', 'A stale conversation binding cannot be attached.');
+    }
     if (binding.projectId !== session.projectId || binding.clientId !== session.targetClientId) {
       throw new ContextBridgeError(
         'BINDING_MISMATCH',
@@ -921,6 +945,9 @@ export function recordSessionCapture(
     const binding = requireOpenBinding(store, input.bindingId);
     if (binding.projectId !== session.projectId || binding.clientId !== session.targetClientId) {
       throw new ContextBridgeError('BINDING_MISMATCH', 'The binding does not match this session.');
+    }
+    if (binding.staleAt !== null) {
+      throw new ContextBridgeError('BINDING_STALE', 'Capture is refused for a stale conversation binding.');
     }
     if (binding.verificationStatus !== 'user_confirmed') {
       throw new ContextBridgeError('NOT_APPROVED', 'Confirm the conversation binding before capture.');
@@ -1494,6 +1521,7 @@ function loadSession(store: ContextStore, id: string): ContextSession {
     revokedAt: textOrNull(row, 'revoked_at'),
     retrievalRecorded: false,
     lastRetrievedAt: null,
+    messageIds: [],
   });
 }
 
@@ -1513,6 +1541,7 @@ function withRetrieval(store: ContextStore, session: ContextSession): ContextSes
     ...session,
     retrievalRecorded: Boolean(row),
     lastRetrievedAt: row ? text(row, 'created_at') : null,
+    messageIds: authorizedMessages(store, session.id).map((message) => message.id),
   };
 }
 
@@ -1734,6 +1763,7 @@ function loadBinding(store: ContextStore, id: string): ConversationBinding {
     conversationId: textOrNull(row, 'conversation_id'),
     createdAt: text(row, 'created_at'),
     removedAt: textOrNull(row, 'removed_at'),
+    staleAt: textOrNull(row, 'stale_at'),
   };
 }
 

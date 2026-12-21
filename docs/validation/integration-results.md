@@ -179,6 +179,21 @@ These checks ran after the person approved changing only the existing ContextBri
 
 Not done in this pass: Cursor retrieval of the new session, Claude Desktop retrieval of the new session, ChatGPT conversation reopen, stale-binding detection after an application reports that a chat is gone, and authorized Accessibility capture.
 
+## 2026-12-21: session isolation, ChatGPT copy, and Accessibility inspection
+
+These checks ran against the rebuilt Work pane after migration 7. Continue was not pressed during the switching check. No prompt was submitted.
+
+- **Switching.** Work stayed on project `test 1`. The picker moved from ChatGPT to Claude Desktop, to Cursor, back to ChatGPT, then to Claude Desktop and Cursor again. Each application showed its own authorization sentence. The other applications were listed as still having a separate active session. Retrieval stayed unrecorded. The store still held one active session each for Cursor, Claude Desktop, and ChatGPT, and none of those sessions had a `context_retrieved` event.
+- **Session list.** The Session pane listed Cursor, Claude Desktop, and ChatGPT as active and authorized until the session ends. Older sessions stayed revoked, expired, or closed.
+- **ChatGPT Continue.** Continue reused the ChatGPT session, opened ChatGPT, and copied the three approved records. The notice said the text was copied, not inserted, and that Send was not pressed. The ChatGPT composer still showed its placeholder. A new `delivery_copied` event was recorded. Retrieval was not recorded.
+- **Claude Desktop connectivity.** Claude's installed-runtime proxy was still running. Its log showed `initialize` and `tools/list` after the 13:25 restart. No later tool call was recorded, so this handshake is not retrieval of the new session.
+- **Cursor connectivity.** The Cursor project config still points at the installed runtime. No Cursor `mcp-stdio` process was running. A token-file `initialize` against the installed runtime succeeded for the Cursor, Claude Desktop, and ChatGPT credentials. Those probes are not live application calls.
+- **Accessibility inspection.** ContextBridge still cannot be treated as trusted for capture. A Computer Use inspection of ChatGPT showed a settable composer and sidebar titles, and no conversation id. Sidebar titles were not used as identifiers and are not recorded here. A Computer Use inspection of Claude Desktop showed a window title and no conversation or message text. Computer Use cannot inspect Cursor. Automatic capture and insertion were refused because conversation identity could not be verified.
+- **Restart.** The rebuilt app restored project `test 1`, Claude Desktop as the last selected application, the three approved records, and the three active sessions. Copy approved text was enabled without pressing Continue. Retrieval stayed unrecorded.
+- **Credentials and rollback.** The existing Cursor, Claude Desktop, and ChatGPT credentials stayed active. Token files stayed mode `0600`. Application configs were not edited in this pass.
+
+The Alpha workflow record is in [Alpha acceptance](alpha-acceptance.md).
+
 ## Not yet observed
 
 - Any ChatGPT tool call.
@@ -187,3 +202,6 @@ Not done in this pass: Cursor retrieval of the new session, Claude Desktop retri
 - ChatGPT conversation reopen from a pasted thread link.
 - Cursor MCP connectivity after the installed-runtime config change, until the Cursor server is toggled and a new agent chat is opened.
 - Retrieval of the sessions activated by the 2026-12-21 Work Continue check.
+- ChatGPT conversation reopen from a pasted thread link.
+- Live stale-binding refusal in the Chats pane.
+- Authorized Accessibility capture or composer insertion by ContextBridge.

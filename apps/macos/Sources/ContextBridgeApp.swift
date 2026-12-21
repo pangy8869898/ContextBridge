@@ -132,13 +132,31 @@ final class ContextModel: ObservableObject {
 
   var authorizationSummary: String {
     let title = appTitleFor(targetClient)
-    if sessions.contains(where: { $0.status == "active" && $0.targetClientId == targetClient }) {
-      return "\(title) is authorized to read the selected memory until this session ends."
+    if let active = sessions.first(where: { $0.status == "active" && $0.targetClientId == targetClient }) {
+      if selectionMatches(active) {
+        return "\(title) is authorized to read the selected memory until this session ends."
+      }
+      return "\(title) has an active session for a different memory selection. Continue will close that session and authorize the current selection."
     }
     if sessions.contains(where: { $0.targetClientId == targetClient && ($0.status == "revoked" || $0.status == "expired" || $0.status == "closed") }) {
       return "\(title) is not authorized. The previous session ended."
     }
     return "\(title) is not authorized yet. Select approved memory, then authorize it."
+  }
+
+  var switchingSummary: String {
+    let others = sessions
+      .filter { $0.status == "active" && $0.targetClientId != targetClient }
+      .compactMap { $0.targetClientId }
+      .map(appTitleFor)
+    let retained = others.isEmpty
+      ? "No other application currently has an active session."
+      : "\(others.joined(separator: " and ")) still \(others.count == 1 ? "has" : "have") a separate active session."
+    return "Switching applications keeps this project selected. It does not give the new application another application's session. \(retained)"
+  }
+
+  private func selectionMatches(_ session: SessionRow) -> Bool {
+    Set(session.messageIds ?? []) == selectedMessageIds
   }
 
   var visibleProjects: [ProjectRow] {
@@ -263,6 +281,9 @@ final class ContextModel: ObservableObject {
     if let active = sessions.first(where: { $0.status == "active" && $0.targetClientId == targetClient }) {
       activeSessionId = active.id
       selectedSessionId = active.id
+      await loadPreview(for: active.id)
+    } else {
+      preview = ""
     }
   }
 
@@ -346,7 +367,8 @@ final class ContextModel: ObservableObject {
       notice = "Select at least one message."
       return
     }
-    if let existing = sessions.first(where: { $0.status == "active" && $0.targetClientId == targetClient }) {
+    if let existing = sessions.first(where: { $0.status == "active" && $0.targetClientId == targetClient }),
+       selectionMatches(existing) {
       activeSessionId = existing.id
       selectedSessionId = existing.id
       if let preview = try? await api.preview(sessionId: existing.id) {
@@ -356,6 +378,10 @@ final class ContextModel: ObservableObject {
       return
     }
     await perform {
+      if let existing = self.sessions.first(where: { $0.status == "active" && $0.targetClientId == self.targetClient }),
+         !self.selectionMatches(existing) {
+        _ = try await self.api.close(sessionId: existing.id)
+      }
       let session = try await self.api.createSession(projectId: id)
       _ = try await self.api.selectClient(sessionId: session.id, clientId: self.targetClient)
       let reviewed = try await self.api.review(sessionId: session.id, messageIds: ids)
@@ -382,9 +408,21 @@ final class ContextModel: ObservableObject {
       activeSessionId = active.id
       selectedSessionId = active.id
       notice = retrievalNotice(for: active)
+      Task { await loadPreview(for: active.id) }
     } else {
       activeSessionId = nil
+      preview = ""
       notice = ""
+    }
+  }
+
+  func loadPreview(for sessionId: String) async {
+    do {
+      let loaded = try await api.preview(sessionId: sessionId)
+      preview = loaded.delivery
+    } catch {
+      preview = ""
+      notice = "The approved text could not be loaded. \(error.localizedDescription)"
     }
   }
 
@@ -400,9 +438,16 @@ final class ContextModel: ObservableObject {
     if let app = desktopChatApps.first(where: { $0.id == targetClient }) {
       openChat(app)
     }
+    if targetClient == "chatgpt" {
+      await copyPreview()
+    }
     if let id = selectedProjectId { try? await loadProject(id) }
     if let session = sessions.first(where: { $0.id == sessionId }) {
-      notice = retrievalNotice(for: session)
+      if targetClient == "chatgpt" {
+        notice = "Copied for ChatGPT. It was not inserted, and Send was not pressed. Retrieval is recorded only if ChatGPT calls a ContextBridge tool."
+      } else {
+        notice = retrievalNotice(for: session)
+      }
     }
   }
 
@@ -488,6 +533,15 @@ final class ContextModel: ObservableObject {
     }
   }
 
+  func markBindingStale(_ bindingId: String) async {
+    guard let id = selectedProjectId else { return }
+    await perform {
+      _ = try await self.api.markBindingStale(bindingId)
+      try await self.loadProject(id)
+      self.notice = "The conversation link is marked stale. Reopen and capture are refused until the link is replaced."
+    }
+  }
+
   func createOrConnect(_ app: DesktopChatApp) {
     if linkedBinding(app.id) != nil {
       notice = "A \(app.title) chat is already linked. A second chat was not opened."
@@ -556,17 +610,27 @@ final class ContextModel: ObservableObject {
   func openChat(_ app: DesktopChatApp) {
     switch app.id {
     case "chatgpt":
-      guard let thread = linkedBinding(app.id)?.externalRef else {
+      guard let binding = linkedBinding(app.id), let thread = binding.externalRef else {
         openApplication(app)
         notice = "ChatGPT is open. No chat link is saved, so a previous conversation was not reopened. Copy approved text if MCP is unavailable."
+        return
+      }
+      if binding.staleAt != nil {
+        openApplication(app)
+        notice = "The ChatGPT link is marked stale. Paste a current chat link before reopening. A deep-link command is not proof that the chat opened."
         return
       }
       openExternal("codex://threads/\(thread)")
       notice = "Asked ChatGPT.app to reopen the linked chat. That does not show whether the sidebar title matches the project."
     case "claude-desktop":
-      guard let thread = linkedBinding(app.id)?.externalRef else {
+      guard let binding = linkedBinding(app.id), let thread = binding.externalRef else {
         openApplication(app)
         notice = "Claude Desktop is open. No chat link is saved, so a previous conversation was not reopened."
+        return
+      }
+      if binding.staleAt != nil {
+        openApplication(app)
+        notice = "The Claude Desktop link is marked stale. Paste a current chat link before reopening. A deep-link command is not proof that the chat opened."
         return
       }
       openExternal("claude://claude.ai/chat/\(thread)")
@@ -1027,6 +1091,8 @@ struct WorkPane: View {
           .font(.callout)
         Text(model.authorizationSummary)
           .font(.callout)
+        Text(model.switchingSummary)
+          .font(.callout)
         Text(retrievalSummary)
           .font(.callout)
         if !model.drafts.isEmpty {
@@ -1091,6 +1157,9 @@ struct WorkPane: View {
       return "Conversation: Cursor has no conversation link. Continue brings Cursor forward."
     }
     if let binding = model.linkedBinding(clientId) {
+      if binding.staleAt != nil {
+        return "Conversation: \(binding.label) is marked stale. Reopen is refused until the link is replaced."
+      }
       return "Conversation: \(binding.label) is linked."
     }
     return "Conversation: none linked. Continue opens the application. Paste a chat link in Chats to reopen a previous conversation."
@@ -1226,10 +1295,17 @@ struct ChatsPane: View {
             status: linked == nil ? app.unlinkedStatus : app.linkedStatus,
             create: { model.createOrConnect(app) },
             open: { model.openChat(app) },
-            openEnabled: app.canBind ? linked != nil : true
+            openEnabled: app.canBind ? (linked != nil && linked?.staleAt == nil) : true
           )
           if app.canBind {
             if let linked {
+              if linked.staleAt != nil {
+                Text("This link is marked stale. Paste a current chat link after removing it.")
+                  .font(.caption)
+                  .foregroundStyle(.secondary)
+              } else {
+                Button("Mark \(app.title) link stale") { Task { await model.markBindingStale(linked.id) } }
+              }
               Button("Remove \(app.title) link") { Task { await model.removeBinding(linked.id) } }
             } else {
               TextField(app.pasteLabel, text: chatLink(app))
@@ -1501,6 +1577,7 @@ struct SessionRow: Identifiable, Decodable, Hashable {
   let expiresAt: String
   let captureEnabled: Bool
   let retrievalRecorded: Bool?
+  let messageIds: [String]?
 }
 
 struct ConversationRow: Identifiable, Decodable {
@@ -1514,6 +1591,7 @@ struct BindingRow: Identifiable, Decodable {
   let label: String
   let externalRef: String?
   let verificationStatus: String
+  let staleAt: String?
 }
 
 struct DeliveryRow: Decodable {
@@ -1708,6 +1786,10 @@ struct CoreAPI {
 
   func removeBinding(_ id: String) async throws -> BindingRow {
     try await send("POST", "/api/v1/bindings/\(id)/remove")
+  }
+
+  func markBindingStale(_ id: String) async throws -> BindingRow {
+    try await send("POST", "/api/v1/bindings/\(id)/stale")
   }
 
   func setCapture(sessionId: String, enabled: Bool) async throws -> SessionRow {

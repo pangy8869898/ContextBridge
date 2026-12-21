@@ -28,7 +28,7 @@ Errors look like `{ "error": { "code": "…", "message": "…" } }`, with no sta
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 400    | `HOST`, `SCHEMA_INVALID`                                                                                                                                                                   |
 | 401    | `UNAUTHORIZED`                                                                                                                                                                             |
-| 403    | `ORIGIN`, `PATH_REFUSED`, `NOT_APPROVED`, `PROJECT_SCOPE`, `SESSION_INACTIVE`, `SESSION_EXPIRED`, `SESSION_CLIENT`                                                                         |
+| 403    | `ORIGIN`, `PATH_REFUSED`, `NOT_APPROVED`, `PROJECT_SCOPE`, `SESSION_INACTIVE`, `SESSION_EXPIRED`, `SESSION_CLIENT`, `BINDING_STALE`                                                         |
 | 404    | `NOT_FOUND` and every `*_MISSING` code (project, packet, transfer, credential, draft, message, file, session, binding)                                                                     |
 | 409    | `PRIVACY_REVIEW_REQUIRED`, `CONFIRMATION_REQUIRED`, `STALE_PACKET`, `GITIGNORE_REQUIRED`, `HASH_MISMATCH`, `INVALID_STATE`, `PROJECT_ARCHIVED`, `BINDING_MISMATCH`, `BINDING_DUPLICATE`, `DESTINATION_MISMATCH` |
 | 413    | `PAYLOAD_TOO_LARGE`, `PACKET_TOO_LARGE`, `CONTEXT_TOO_LARGE`                                                                                                                               |
@@ -98,6 +98,7 @@ Errors look like `{ "error": { "code": "…", "message": "…" } }`, with no sta
 | POST   | `/api/v1/bindings`                    | `{ projectId, clientId, label, externalRef?, workspaceRef?, conversationId? }`                                    | Binding (`unverified`)     |
 | POST   | `/api/v1/bindings/:id/update`         | `{ label?, externalRef?, workspaceRef? }`                                                                         | Binding                    |
 | POST   | `/api/v1/bindings/:id/confirm`        | `{}`                                                                                                              | Binding (`user_confirmed`) |
+| POST   | `/api/v1/bindings/:id/stale`          | `{}`                                                                                                              | Binding marked stale       |
 | POST   | `/api/v1/bindings/:id/remove`         | `{}`                                                                                                              | Removed binding            |
 
 ## Context sessions

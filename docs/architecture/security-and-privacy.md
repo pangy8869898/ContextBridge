@@ -32,7 +32,7 @@ Details are in the [HTTP API](http-api.md).
 - **Two token types.** MCP credentials are separate from the dashboard token, and each is refused on the other's endpoint.
 - **Credential storage.** The database keeps only a SHA-256 of each MCP token. The token is printed once and never logged. Revocation sets `revoked_at`.
 - **Packet access** needs the project in the credential's scope and a person's approval for that client.
-- **Memory access** needs an active, unexpired context session whose target matches the credential's client id and whose project is in scope. Only the session's selected ids are returned.
+- **Memory access** needs an active, unexpired context session whose target matches the credential's client id and whose project is in scope. Only the session's selected ids are returned. Switching applications does not reuse another application's session or credential.
 - **No self-authorization.** No MCP tool can approve a draft, activate a session, or widen a session.
 - **Handshake recording.** An authenticated MCP request records the client id, method, time, and last tool name. The token, arguments, and message text are not stored. A recorded handshake is not memory retrieval.
 - **Drafts.** `save_reply_draft` and `save_interaction_draft` store drafts and nothing else.
