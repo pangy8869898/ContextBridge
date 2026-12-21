@@ -83,7 +83,7 @@ func windowTitles(_ application: AXUIElement) -> [String] {
 func interesting(_ app: NSRunningApplication) -> Bool {
   guard app.activationPolicy == .regular else { return false }
   let bundle = app.bundleIdentifier ?? ""
-  return bundle == "com.openai.chat" || bundle == "com.todesktop.230313mzl4w4u92"
+  return bundle == "com.openai.chat" || bundle == "com.todesktop.230313mzl4w4u92" || bundle == "com.anthropic.claudefordesktop"
 }
 
 print("trusted \(trusted)")

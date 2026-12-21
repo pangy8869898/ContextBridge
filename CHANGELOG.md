@@ -1,0 +1,43 @@
+# Changelog
+
+All notable changes. Dates are commit dates. Live observations with real applications are recorded separately in [integration results](docs/validation/integration-results.md).
+
+## Unreleased
+
+### Added
+
+- **Project restore and draft listing.** `POST /api/v1/projects/:id/restore` clears `archived_at`. Memory listing accepts `status=draft`. The macOS app can search projects, restore an archived project, and approve a draft.
+- **Recorded MCP activity.** Migration 6 stores the last authenticated MCP method and tool name per client. Diagnostics and adapter MCP state are derived from that table. Tokens and message text are not stored.
+- **Active session names.** `get_active_session` includes the project name. An empty list tells the client that a person must activate a session in ContextBridge.
+- **Duplicate conversation bindings.** Binding the same conversation to the same project and application a second time is refused.
+- **Work pane.** The macOS app opens on Select project, Choose your AI, Authorize memory, and Continue. Session and binding lists show application names instead of raw client ids.
+- **Stable app copy.** `apps/macos/install-app.sh` copies the current signed bundle to `~/Applications` without signing it again.
+
+### Fixed
+
+- **Stale Core pid.** A live recorded pid with a closed port no longer blocks Core startup. The macOS app waits for health after it starts a Core and reports a recovery action if health never arrives. Closing the last window ends the app.
+- **Revoked MCP credential over stdio.** A `401` or `403` from the Core is returned to the stdio client as a JSON-RPC error. Cursor previously timed out after a credential was revoked.
+- **Claude Desktop support.** Client id `claude-desktop`, an adapter declaration, and Chats pane support in the macOS app for opening `claude://` links and storing a pasted chat link. A test shows that Claude Desktop sessions follow the same session boundary as Cursor sessions.
+- **Showcase site.** `apps/showcase`, a React, Vite, and Tailwind product site with a browser-only simulated demo and an architecture visualization.
+- **Showcase workflow.** `.github/workflows/showcase.yml` builds the site on relevant pull requests. Publishing stays a manual `workflow_dispatch` after GitHub Pages is enabled.
+
+### Changed
+
+- **macOS Chats pane.** The pane covers ChatGPT, Claude Desktop, and Cursor, and it opens a new conversation only when no link is saved.
+- **Diagnostics and dashboard.** Diagnostics report MCP state from recorded authenticated requests. The dashboard labels the Claude Desktop client.
+- **README.** The public README leads with the product headline and the four themes, and it separates verified, experimental, and planned capabilities.
+
+## Documentation consolidation
+
+- Documentation is consolidated into `docs/product`, `docs/architecture`, `docs/integrations`, `docs/development`, `docs/validation`, and `docs/archive`, with a single [capability matrix](docs/integrations/capability-matrix.md). The README is rewritten. This changelog is new. Historical logs are archived with machine-specific identifiers replaced by placeholders.
+
+## 2026-12-18
+
+- `ddb22f9`: The macOS app records a user-pasted ChatGPT link. `mcp-stdio` accepts `--token-file`, because Cursor's Agents Window does not apply `envFile`.
+- `0b1095d`: Conversation bindings (`user_declared` only) and session capture into drafts (migration 5). The macOS app starts a Core only when nothing healthy is already listening.
+- `a4cd0a9`: Project memory with FTS5 keyword search, drafts and approval, and context sessions with review, activation, expiry, close, and revoke (migration 4). Six session-scoped MCP tools. The SwiftUI macOS app, with clipboard import and copy.
+
+## 2026-12-15
+
+- `8faffcd`: Streamable HTTP MCP on the Core, with per-client, per-project credentials stored as SHA-256 hashes. Six packet tools, reply drafts, the stdio proxy, and the dashboard clipboard paste box (migration 3).
+- `647eaa8`: The first Core. Packet protocol with canonical JSON and SHA-256, the SQLite store, privacy scanner, file transfers and receipts, recovery (migration 2), the CLI, the loopback HTTP API, and the dashboard.

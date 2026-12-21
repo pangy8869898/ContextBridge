@@ -1,5 +1,7 @@
 # Roadmap
 
+> **Archived 2026-12-18.** Superseded by the [roadmap](../development/roadmap.md). Kept for history. Process ids, credential and record ids, hashes, and home-directory paths are replaced with placeholders. Paths such as `docs/mcp.md` refer to files that were merged during the documentation consolidation.
+
 Phase 2 adds the local server, dashboard, and export recovery on top of the Phase 1 store. Later slices should not start by disabling a check that already passes.
 
 ## Done
@@ -29,7 +31,7 @@ Run the unpacked check on a real ChatGPT tab and write down the DOM count and wh
 
 The product direction is a local macOS project manager. The person picks a project and an existing AI app. ContextBridge does not become a chat window or a model router. `docs/product-vision.md` states that.
 
-Phase 4A is in progress. The suite passed again on 2026-12-18 (74 tests). Cursor.app 3.34.23 is the app whose localized name is Grok Build. Grok Bot is a different bundle. Accessibility trust is still false, so capture and insertion are unverified. The Cursor MCP server is configured and the Core is listening, and the workbench state for `project-0-ContextBridge-contextbridge` is `disconnected`. No `mcp-stdio` process is running. Packet `c1512cc8-d552-436c-a3e5-81e07598f8bd` is approved for client id `cursor`. Cursor has not retrieved it. Evidence is in `docs/live-integration-tests.md` and `docs/client-capabilities.md`.
+Phase 4A is in progress. The suite passed again on 2026-12-18 (74 tests). Cursor.app 3.34.23 is the app whose localized name is Grok Build. Grok Bot is a different bundle. Accessibility trust is still false, so capture and insertion are unverified. The Cursor MCP server is configured and the Core is listening, and the workbench state for `project-0-ContextBridge-contextbridge` is `disconnected`. No `mcp-stdio` process is running. Packet `<id>` is approved for client id `cursor`. Cursor has not retrieved it. Evidence is in `docs/live-integration-tests.md` and `docs/client-capabilities.md`.
 
 The verified path is not enough for a native capture MVP. The next usable shape is hybrid: MCP retrieval inside Cursor after the disconnected server is enabled, user-triggered paste for text Accessibility cannot see, and the existing browser experiment only after a live ChatGPT tab is checked. A SwiftUI window can manage projects on the current Core. It should not pretend to read either app until the trusted probe returns role counts.
 

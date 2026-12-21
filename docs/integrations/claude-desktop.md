@@ -1,0 +1,69 @@
+# Claude Desktop
+
+Client id `claude-desktop`, bundle `com.anthropic.claudefordesktop`. This is the desktop chat application. It is not Claude Code (`claude-code`) and not a model name.
+
+Status: MCP connectivity, authorized memory retrieval, and draft creation were verified on 2026-12-18. See the [capability matrix](capability-matrix.md) and the [2026-12-18 results](../validation/integration-results.md#2026-12-18-claude-desktop-mcp).
+
+## Setup
+
+1. Build and start the Core:
+
+   ```bash
+   pnpm install && pnpm run build
+   node packages/core/dist/cli.js serve
+   ```
+
+2. Create a credential scoped to the projects Claude Desktop may read. The token is printed once:
+
+   ```bash
+   node packages/core/dist/cli.js mcp-client create \
+     --client claude-desktop --label "Claude Desktop" --project <project-id>
+   ```
+
+3. Save the token in a file that only you can read. Do not put it in the JSON config:
+
+   ```text
+   ~/.contextbridge/config/claude-desktop-mcp.env   (mode 0600)
+   CONTEXTBRIDGE_MCP_TOKEN=<token>
+   ```
+
+4. In Claude Desktop, open Settings → Developer → Edit Config. Add an entry under `mcpServers`, keep every existing key, and use absolute paths:
+
+   ```json
+   {
+     "mcpServers": {
+       "contextbridge": {
+         "command": "<absolute path to node>",
+         "args": [
+           "<repo>/packages/core/dist/cli.js",
+           "mcp-stdio",
+           "--token-file",
+           "<home>/.contextbridge/config/claude-desktop-mcp.env"
+         ]
+       }
+     }
+   }
+   ```
+
+5. Quit Claude Desktop completely and reopen it. Its MCP log should show `initialize` and `tools/list` for `contextbridge`.
+
+The config format is Anthropic's local stdio server format, as documented in [Connect to local MCP servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers). ContextBridge never edits this file on its own.
+
+## Use
+
+1. In ContextBridge, put approved memory in the project.
+2. Create a context session with target Claude Desktop, review it, and activate it.
+3. In Claude, ask it to call `get_active_session`, then `get_project_context` or `search_project_memory` with that session id. Claude asks before each tool runs.
+4. To return work, ask Claude to call `save_interaction_draft`. The result is a draft, and you approve it in ContextBridge.
+5. Close or revoke the session when you are done.
+
+## Limits
+
+- **New conversations.** `claude://claude.ai/new` opens a new chat, but it has no title parameter. ContextBridge never passes the `q` prefill.
+- **Reopening.** Anthropic documents `claude://claude.ai/chat/<id>`. A binding stores a pasted chat UUID. Reopening has not been live-tested.
+- **Logs.** Claude's MCP log does not name the tool in each call. Evidence is matched to Core `session_events`.
+- **Status display.** The Core's adapter report still shows `disconnected`. See the [known inconsistency](capability-matrix.md#known-inconsistency).
+
+## Remove
+
+Delete the `contextbridge` entry and restart Claude, or run `mcp-client revoke <credential-id>`. Revocation alone is enough to stop access.

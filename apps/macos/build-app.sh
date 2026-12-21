@@ -15,6 +15,29 @@ if [ ! -f "$cli" ]; then
   echo "Missing $cli. Run pnpm run build first." >&2
   exit 1
 fi
+runtime="$app/Contents/Resources/runtime"
+mkdir -p "$runtime/packages/core/node_modules/@contextbridge" \
+  "$runtime/packages/protocol/node_modules" \
+  "$runtime/packages/privacy" \
+  "$runtime/apps/dashboard"
+cp "$root/packages/core/package.json" "$runtime/packages/core/package.json"
+cp -R "$root/packages/core/dist" "$runtime/packages/core/dist"
+cp "$root/packages/protocol/package.json" "$runtime/packages/protocol/package.json"
+cp -R "$root/packages/protocol/dist" "$runtime/packages/protocol/dist"
+cp "$root/packages/privacy/package.json" "$runtime/packages/privacy/package.json"
+cp -R "$root/packages/privacy/dist" "$runtime/packages/privacy/dist"
+cp -R "$root/apps/dashboard/." "$runtime/apps/dashboard/"
+cp -R "$root/packages/protocol" "$runtime/packages/core/node_modules/@contextbridge/protocol"
+cp -R "$root/packages/privacy" "$runtime/packages/core/node_modules/@contextbridge/privacy"
+rm -rf "$runtime/packages/core/node_modules/@contextbridge/protocol/node_modules" \
+  "$runtime/packages/core/node_modules/@contextbridge/protocol/test" \
+  "$runtime/packages/core/node_modules/@contextbridge/privacy/node_modules" \
+  "$runtime/packages/core/node_modules/@contextbridge/privacy/test"
+zod=$(node -e "console.log(require('path').dirname(require.resolve('zod/package.json', { paths: ['$root/packages/protocol'] })))")
+mkdir -p "$runtime/packages/protocol/node_modules" \
+  "$runtime/packages/core/node_modules/@contextbridge/protocol/node_modules"
+cp -R "$zod" "$runtime/packages/protocol/node_modules/zod"
+cp -R "$zod" "$runtime/packages/core/node_modules/@contextbridge/protocol/node_modules/zod"
 if [ -x /opt/homebrew/bin/node ]; then
   node=/opt/homebrew/bin/node
 elif [ -x /usr/local/bin/node ]; then
@@ -22,7 +45,7 @@ elif [ -x /usr/local/bin/node ]; then
 else
   node=$(command -v node)
 fi
-printf '%s\n%s\n' "$node" "$cli" > "$app/Contents/Resources/core-launch.txt"
+printf '%s\n' "$node" > "$app/Contents/Resources/core-launch.txt"
 xattr -cr "$app" || true
 identity=$(security find-identity -p codesigning -v 2>/dev/null | awk -F'"' '/Apple Development/ { print $2; exit }')
 if [ -n "$identity" ]; then
@@ -32,6 +55,7 @@ else
   codesign --force --sign - --identifier dev.contextbridge.macos "$app"
   echo "ad-hoc signature. Rebuilding changes the hash, so macOS can drop an Accessibility grant."
 fi
+codesign -dv "$app" 2>&1 | awk '/^CDHash=/ { print "cdhash " $0 }'
 dest="$root/.tmp/ContextBridge.app"
 rm -rf "$dest"
 mkdir -p "$root/.tmp"

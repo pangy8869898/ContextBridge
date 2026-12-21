@@ -1,97 +1,152 @@
 # ContextBridge
 
-ContextBridge stores and moves text a person already has in ChatGPT, Claude Code, Codex, or Grok. The person keeps those products. ContextBridge does not call a model, choose a model, store an AI account credential, or press Send.
+**Choose your AI. Take your context with you.**
 
-Different AIs. One shared context.
+_Your subscriptions. Your models. Your memory._
 
-This repository is a local protocol, a SQLite store, a privacy scanner, a CLI, and a dashboard served by one process on `127.0.0.1`. A production browser extension and coding-agent skills are not in this tree yet.
+ContextBridge is a local-first context layer for the AI applications you already use. It runs no model, needs no API key, and keeps project memory on your Mac.
 
-## What you can do now
+| Theme                 | What it means                                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| **AI Taste**          | Choose the application and model that fit the task. Keep the subscriptions and interfaces you already have.              |
+| **Agent Memory**      | Project context lives in one local store, so it is not locked inside a single application.                               |
+| **Agent Governance**  | You decide what is shared, which application receives it, and when that access ends.                                     |
+| **Great Convergence** | Independent AI platforms keep their own history. ContextBridge is a step toward carrying authorized context across them. |
 
-1. Create a project.
-2. Create or import a context packet.
-3. Read the selected messages.
-4. Review heuristic sensitive-information findings.
-5. Confirm a destination.
-6. Export the packet as canonical JSON and Markdown into a project directory you name.
-7. Verify the exported bytes.
-8. Import a reply and link it to the parent packet.
-9. Read the packet history and the transfer receipts.
+## The problem
 
-A verified file means the bytes on disk match the stored hash. It does not mean a coding agent has read the file. A verified composer, once that path exists, would not mean the person pressed Send.
+Every AI application keeps its own history. A decision made in one chat does not reach the next tool, so you re-explain the project, paste fragments by hand, and lose track of what was agreed.
 
-## Install
+## What ContextBridge does
 
-Node.js 22.13 or newer is required. The suite was run on Node.js 24.24.0 and Node.js 25.9.0. Both provide `node:sqlite` without an experimental flag. pnpm 10 is the package manager.
+- **Keeps project memory in one place.** Approved notes and decisions live in a local SQLite store, organized by project.
+- **Lets each application read only what you authorize.** A context session grants one application a fixed set of approved records for a limited time. You can close or revoke it at any time.
+- **Brings work back as drafts.** An application can save its output to ContextBridge. Nothing becomes shared memory until you approve it.
+- **Works with what you already pay for.** Applications connect over MCP where they support it. Everywhere else, the clipboard works. ContextBridge never chooses or calls a model, never presses Send, and never reads another product's private API.
+
+## Workflow
+
+```mermaid
+flowchart LR
+  A[Choose your AI] --> B[Authorize memory]
+  B --> C[Transfer context]
+  C --> D[Continue working]
+  D -- save a draft, approve --> B
+```
+
+1. **Choose your AI.** Pick a project and the application you want to work in.
+2. **Authorize memory.** Review the exact approved records the application will see. Activate a session that expires on its own.
+3. **Transfer context.** The application retrieves that memory through MCP, or you paste it.
+4. **Continue working.** The application saves new work as a draft. You approve it, and it is ready for the next application you choose.
+
+Details are in the [user workflow](docs/product/user-workflow.md).
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Apps[Your AI applications]
+    CD[Claude Desktop]
+    CU[Cursor]
+    CG[ChatGPT]
+  end
+  P[mcp-stdio proxy<br/>per-app credential]
+  subgraph Core[ContextBridge Core · 127.0.0.1 only]
+    M[MCP endpoint]
+    API[Loopback API]
+    S[Sessions · approval · privacy scan]
+  end
+  DB[(SQLite<br/>~/.contextbridge)]
+  MAC[macOS app] --> API
+  CD --> P
+  CU --> P
+  CG -. in progress .-> P
+  P --> M
+  M --> S
+  API --> S
+  S --> DB
+```
+
+One local Node.js process owns the database and serves a loopback HTTP API, a dashboard, and a Streamable HTTP MCP endpoint with twelve tools. A SwiftUI macOS app manages projects, memory, and sessions through that API. See [system design](docs/architecture/system-design.md).
+
+The interactive product demo and the architecture visualization are in [`apps/showcase`](apps/showcase/README.md). The demo is a browser simulation with sample data. It does not read `~/.contextbridge` and does not call an AI application.
+
+## Product demo
+
+From the repository root, with Node.js 22.13 or newer:
 
 ```bash
-corepack enable
-corepack prepare pnpm@10.15.1 --activate
 pnpm install
-pnpm build
+pnpm --filter @contextbridge/showcase dev
 ```
 
-If `corepack` is not on your `PATH`, `npx pnpm@10.15.1 install` and `npx pnpm@10.15.1 build` do the same work.
+The showcase source is in this repository. GitHub Pages is not published yet. See [showcase hosting](apps/showcase/README.md#github-pages).
 
-The personal store defaults to `~/.contextbridge/` (`context.db`, `attachments/`, `config/`). Pass `--storage` to put it somewhere else. Tests do that. They do not write the home-directory store.
+## Verified so far
 
-## Use
+Observed with the real applications on 2026-12-18. Evidence is in [integration results](docs/validation/integration-results.md). A handshake is not interoperability: each later step is recorded separately.
 
-```bash
-node packages/core/dist/cli.js --storage "$HOME/.contextbridge" init
-node packages/core/dist/cli.js --storage "$HOME/.contextbridge" project create --name Demo --root /path/to/repo
-node packages/core/dist/cli.js --storage "$HOME/.contextbridge" packet create \
-  --project PROJECT_ID --client chatgpt --ref "https://chatgpt.com/c/example" --title Parser \
-  --message "user:Write a small parser." --message "assistant:Use recursive descent."
-node packages/core/dist/cli.js --storage "$HOME/.contextbridge" privacy scan PACKET_ID
-node packages/core/dist/cli.js --storage "$HOME/.contextbridge" transfer prepare \
-  --packet PACKET_ID --destination claude-code --root /path/to/repo
-node packages/core/dist/cli.js --storage "$HOME/.contextbridge" transfer confirm TRANSFER_ID --confirm
-node packages/core/dist/cli.js --storage "$HOME/.contextbridge" transfer export TRANSFER_ID
-```
+- **Claude Desktop.** It connected over MCP, retrieved approved project memory from an active session (`get_project_context` and `search_project_memory`), and saved its result back as a draft. The draft was then approved and the session revoked.
+- **Cursor.** It connected over MCP, listed the ContextBridge tools in an agent chat, and called `get_active_session`.
+- **Authorization boundary.** Retrieval is limited to the session's application, project, and selected records, and stops after the session expires, closes, or is revoked. This is covered by the automated suite.
+- **Model independence.** The suite is 82 automated tests, including a check that the code depends on no model, embedding, or provider SDK.
 
-`--confirm` is required. A scan finding requires `--acknowledge-findings` or a redaction into a child packet (`privacy redact PACKET_ID --finding FINDING_ID`). A Git checkout must ignore `.contextbridge/` or you must pass `--accept-git-risk`. If the packet already has a child, confirm also requires `--acknowledge-child`. The export still writes the packet you named.
+## Integration status
 
-The export lands in `/path/to/repo/.contextbridge/outbox/<destination>/<packet-id>.json` plus a Markdown sibling. `inbox/` is created and is not read. Nothing in an outbox is imported, executed, or forwarded until you run `reply import` or `packet import` on a file you name.
+| Application    | MCP connection           | Memory retrieval             | Drafts back                  | Clipboard                    |
+| -------------- | ------------------------ | ---------------------------- | ---------------------------- | ---------------------------- |
+| Claude Desktop | Implemented and verified | Implemented and verified     | Implemented and verified     | Implemented, not live-tested |
+| Cursor         | Implemented and verified | Implemented, not live-tested | Implemented, not live-tested | Implemented, not live-tested |
+| ChatGPT        | In progress              | In progress                  | In progress                  | Implemented, not live-tested |
 
-Import a reply that names the parent:
+| Capability                                          | Status                                                                                                                                                  |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cross-application transfer, Claude Desktop → Cursor | In progress. The Claude Desktop leg was verified. Cursor retrieval has not run, because the current Cursor credential is scoped to a different project. |
+| Conversation creation, binding, and reopening       | Experimental or unsupported, depending on the application. No named conversation was created or confirmed.                                              |
+| Automatic conversation capture                      | In progress. The Core capture endpoint exists. No adapter feeds it.                                                                                     |
+| ChatGPT in a browser                                | Experimental. Fixture checks only, isolated from the Core.                                                                                              |
+| Claude Code and Codex file handoff                  | Implemented, not live-tested.                                                                                                                           |
+| Automatic chat synchronization                      | Unsupported. This is not a goal.                                                                                                                        |
+| Agentic teams                                       | Planned future direction. ContextBridge does not run or coordinate agents.                                                                              |
 
-```bash
-node packages/core/dist/cli.js --storage "$HOME/.contextbridge" reply import --file /path/to/reply.json
-node packages/core/dist/cli.js --storage "$HOME/.contextbridge" history --project PROJECT_ID
-```
+The full [capability matrix](docs/integrations/capability-matrix.md) is the single source of truth.
 
-`history` prints each receipt with the sentence that says what a pass does not mean.
+## Screenshots
 
-Grok is listed and has no file export in this release. There is no Claude Code skill and no Codex skill in this tree. You open those applications yourself and paste the sentence the CLI prints.
+There are no product screenshots in this repository. The macOS app was rebuilt and launched for this presentation, and the process started, but no window was available to capture. The showcase site uses labeled placeholders. Those frames are not reconstructions of the native interface.
 
-Start the dashboard and API in the same process:
+## Stack
 
-```bash
-node packages/core/dist/cli.js --storage "$HOME/.contextbridge" serve
-```
+TypeScript (strict) on Node.js 22.13+, with the built-in `node:sqlite` and FTS5, and a Streamable HTTP and stdio MCP server built on Node's `http` module. The macOS app is SwiftUI. The showcase is React, Vite, and Tailwind. Testing uses Vitest, and the workspace uses pnpm. The Core has no runtime dependency on any model provider.
 
-Open `http://127.0.0.1:47321/`. The page sets an HttpOnly cookie. The token file is `~/.contextbridge/config/auth-token` and is not printed. Routes are in `docs/api.md`.
-
-The Clipboard view takes a paste you make yourself. It does not read the system clipboard. After you approve a destination, that client can read the packet at `POST /mcp` with its own credential. `docs/mcp.md` has the Cursor, Claude Code, and Codex configuration. The dashboard token is not an MCP credential. On macOS, the ChatGPT desktop app and Grok inside Cursor can both use that same loopback server; `docs/macos.md` is the setup. chatgpt.com and grok.com cannot open `127.0.0.1`.
-
-If an export is interrupted, `contextbridge recover` finishes receipts when the file hash already matches. It does not invent a missing file. `docs/claude-code-handoff.md` is a workspace waiting for a person to open Claude Code.
-
-## Checks
+## Getting started
 
 ```bash
-pnpm run format:check
-pnpm run lint
-pnpm run typecheck
+corepack enable && corepack prepare pnpm@10.15.1 --activate
+pnpm install
+pnpm run build
 pnpm test
+
+node packages/core/dist/cli.js init
+node packages/core/dist/cli.js serve        # Core on 127.0.0.1:47321
 ```
 
-## Layout
+- **macOS app.** Run `apps/macos/build-app.sh && open .tmp/ContextBridge.app`.
+- **Connect an application.** See [Claude Desktop](docs/integrations/claude-desktop.md), [Cursor](docs/integrations/cursor.md), [ChatGPT](docs/integrations/chatgpt.md), or [coding agents](docs/integrations/coding-agents.md).
+- **Showcase.** See [apps/showcase/README.md](apps/showcase/README.md).
 
-`packages/protocol` is canonical JSON, schemas, and hashes. It does no I/O. `packages/privacy` is the scanner. `packages/core` is SQLite, path checks, and the CLI. `experiments/browser-compatibility` is a fixture-level ChatGPT extraction and composer experiment. The Core does not import it.
+Full instructions are in [development setup](docs/development/setup.md).
 
-`docs/research/` is an unmodified copy of the architecture notes. `docs/architecture.md` and the other implementation docs describe this tree, including where it differs from those notes.
+## Documentation
+
+- [Docs index and terminology](docs/README.md)
+- **Product:** [vision](docs/product/vision.md), [user workflow](docs/product/user-workflow.md)
+- **Architecture:** [system design](docs/architecture/system-design.md), [memory system](docs/architecture/memory-system.md), [MCP integration](docs/architecture/mcp-integration.md), [security and privacy](docs/architecture/security-and-privacy.md), [HTTP API](docs/architecture/http-api.md), [packet protocol](docs/architecture/packet-protocol.md)
+- **Integrations:** [capability matrix](docs/integrations/capability-matrix.md)
+- **Development:** [setup](docs/development/setup.md), [testing](docs/development/testing.md), [roadmap](docs/development/roadmap.md)
+- **Evidence:** [integration results](docs/validation/integration-results.md), [changelog](CHANGELOG.md)
+- **History:** [original research notes](docs/research/README.md), [archive](docs/archive/README.md)
 
 ## License
 
-MIT. Ported files keep their original copyright notices. See `THIRD_PARTY_NOTICES.md`.
+MIT. Ported files keep their original copyright notices. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

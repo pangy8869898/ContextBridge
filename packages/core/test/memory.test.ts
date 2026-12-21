@@ -35,7 +35,7 @@ const ACCEPT = 'application/json, text/event-stream';
 describe('project memory and context sessions', () => {
   it('keeps an existing packet and records clipboard messages with provenance', () => {
     const store = open();
-    expect(store.migrationVersion()).toBe(5);
+    expect(store.migrationVersion()).toBe(6);
     const project = store.createProject({ name: 'Project A' });
     const packet = store.createPacket({
       projectId: project.id,
@@ -332,11 +332,11 @@ describe('project memory and context sessions', () => {
       }),
     ).toThrow(/archived/);
     const report = diagnostics(store);
-    expect(report.mcp.handshakeObserved).toBe(false);
-    expect(report.mcp.cursor).toBe('disconnected');
+    expect(report.mcp.handshakeObserved).toBe(true);
+    expect(report.mcp.cursor).toBe('connected');
     expect(report.adapters.find((adapter) => adapter.id === 'cursor')?.capabilities).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ name: 'mcp', state: 'disconnected' }),
+        expect.objectContaining({ name: 'mcp', state: 'connected' }),
         expect.objectContaining({ name: 'clipboard_import', state: 'supported' }),
       ]),
     );
@@ -499,6 +499,110 @@ describe('project memory and context sessions', () => {
       /no longer retrieve/,
     );
     expect(() => tool(store, cursor.token, 'get_packet', { packetId: captured.id })).toThrow();
+    store.close();
+  });
+
+  it('keeps Claude Desktop on the same session boundary as Cursor', () => {
+    const store = open();
+    const project = store.createProject({ name: 'test 1' });
+    const other = store.createProject({ name: 'Other' });
+    const message = captureMessage(store, {
+      projectId: project.id,
+      clientId: 'chatgpt',
+      role: 'user',
+      text: 'harmless shared note',
+      captureMethod: 'clipboard',
+      confirm: true,
+    });
+    const packet = store.createPacket({
+      projectId: project.id,
+      sourceClient: 'chatgpt',
+      sourceRef: 'claude-desktop-grant',
+      title: 'Grant',
+      messages: [{ role: 'user', text: 'packet grant for claude desktop' }],
+    });
+    store.approveClientRead({
+      packetId: packet.id,
+      destinationClientId: 'claude-desktop',
+      confirm: true,
+    });
+    const claude = store.createMcpCredential({
+      clientId: 'claude-desktop',
+      label: 'Claude Desktop',
+      projectIds: [project.id],
+    });
+    const foreign = store.createMcpCredential({
+      clientId: 'claude-desktop',
+      label: 'Other project',
+      projectIds: [other.id],
+    });
+    const report = diagnostics(store);
+    expect(report.mcp.claudeDesktop).toBe('disconnected');
+    expect(report.mcp.handshakeObserved).toBe(false);
+    const adapter = report.adapters.find((item) => item.id === 'claude-desktop');
+    expect(adapter?.bundleIds).toEqual(['com.anthropic.claudefordesktop']);
+    expect(adapter?.capabilities).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'mcp', state: 'disconnected' }),
+        expect.objectContaining({ name: 'conversation_create', state: 'unsupported' }),
+        expect.objectContaining({ name: 'conversation_binding', state: 'supported' }),
+        expect.objectContaining({ name: 'clipboard_import', state: 'supported' }),
+      ]),
+    );
+    const idle = tool(store, claude.token, 'get_active_session', {}) as {
+      sessions: unknown[];
+      note: string;
+    };
+    expect(idle.sessions).toEqual([]);
+    expect(idle.note).toMatch(/No active session/);
+    expect(idle.note).toMatch(/Activate one in ContextBridge/);
+    expect(() => tool(store, claude.token, 'get_project_context', { sessionId: 'missing' })).toThrow();
+    expect(() =>
+      tool(store, claude.token, 'search_project_memory', { sessionId: 'missing', query: 'note' }),
+    ).toThrow();
+    const inbox = tool(store, claude.token, 'get_inbox', {}) as { packets: { id: string }[] };
+    expect(inbox.packets.map((item) => item.id)).toContain(packet.id);
+    const reply = tool(store, claude.token, 'save_reply_draft', {
+      parentPacketId: packet.id,
+      text: 'harmless reply draft',
+    }) as { status: string };
+    expect(reply.status).toBe('draft');
+    const cursorSession = activateManual(store, project.id, 'cursor', [message.id], []);
+    expect(() =>
+      tool(store, claude.token, 'get_project_context', { sessionId: cursorSession.id }),
+    ).toThrow(/different application/);
+    const claudeSession = activateManual(store, project.id, 'claude-desktop', [message.id], []);
+    expect(() =>
+      tool(store, foreign.token, 'get_project_context', { sessionId: claudeSession.id }),
+    ).toThrow(/cannot use that project/);
+    const context = tool(store, claude.token, 'get_project_context', { sessionId: claudeSession.id }) as {
+      messages: { text: string }[];
+    };
+    expect(context.messages.map((item) => item.text)).toEqual(['harmless shared note']);
+    const draft = tool(store, claude.token, 'save_interaction_draft', {
+      sessionId: claudeSession.id,
+      role: 'assistant',
+      text: 'harmless claude draft',
+    }) as { id: string; status: string };
+    expect(draft.status).toBe('draft');
+    expect(listMemory(store, { projectId: project.id }).map((item) => item.id)).not.toContain(draft.id);
+    const approved = approveMessage(store, draft.id);
+    expect(approved.authorizationStatus).toBe('approved');
+    const cursor = credential(store, project.id);
+    const cursorMemory = activateManual(store, project.id, 'cursor', [approved.id], []);
+    const retrieved = tool(store, cursor.token, 'get_project_context', { sessionId: cursorMemory.id }) as {
+      messages: { text: string }[];
+    };
+    expect(retrieved.messages.map((item) => item.text)).toEqual(['harmless claude draft']);
+    revokeContextSession(store, claudeSession.id);
+    expect(() =>
+      tool(store, claude.token, 'get_project_context', { sessionId: claudeSession.id }),
+    ).toThrow(/no longer retrieve/);
+    expect(
+      (tool(store, cursor.token, 'get_project_context', { sessionId: cursorMemory.id }) as {
+        messages: { text: string }[];
+      }).messages[0]?.text,
+    ).toBe('harmless claude draft');
     store.close();
   });
 });

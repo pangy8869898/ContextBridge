@@ -5,9 +5,9 @@ export type CoreStartDecision = 'use' | 'start' | 'leave' | 'conflict';
 /**
  * Whether this app may start a Core.
  * `use` means one is already healthy.
- * `leave` means a recorded process is alive but not healthy: do not kill it and do not start another.
- * `conflict` means the port is open without a ContextBridge health response.
- * `start` is only when nothing is listening and no recorded process is alive.
+ * `leave` means the port is open, health failed, and a recorded process is still alive.
+ * `conflict` means the port is open without a ContextBridge health response and no recorded process is alive.
+ * `start` means nothing is listening. A live pid with a closed port is treated as stale, including pid reuse.
  */
 export function decideCoreStart(input: {
   healthOk: boolean;
@@ -15,7 +15,7 @@ export function decideCoreStart(input: {
   recordedProcessAlive: boolean;
 }): CoreStartDecision {
   if (input.healthOk) return 'use';
-  if (input.recordedProcessAlive) return 'leave';
+  if (input.portOpen && input.recordedProcessAlive) return 'leave';
   if (input.portOpen) return 'conflict';
   return 'start';
 }

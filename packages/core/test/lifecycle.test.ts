@@ -13,6 +13,7 @@ describe('core lifecycle', () => {
     expect(decideCoreStart({ healthOk: false, portOpen: true, recordedProcessAlive: true })).toBe('leave');
     expect(decideCoreStart({ healthOk: false, portOpen: true, recordedProcessAlive: false })).toBe('conflict');
     expect(decideCoreStart({ healthOk: false, portOpen: false, recordedProcessAlive: false })).toBe('start');
+    expect(decideCoreStart({ healthOk: false, portOpen: false, recordedProcessAlive: true })).toBe('start');
   });
 
   it('records the listening process and removes that record on shutdown', async () => {

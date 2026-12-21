@@ -1,0 +1,46 @@
+# ChatGPT
+
+Client id `chatgpt`. There are two Mac apps, and they are separate bundles:
+
+- **ChatGPT**, `com.openai.codex`. This is the newer app. It shares its MCP configuration (`~/.codex/config.toml`) with Codex.
+- **ChatGPT Classic**, `com.openai.chat`.
+
+The chatgpt.com website cannot reach `127.0.0.1`, so it cannot use the local Core.
+
+Status: no ChatGPT tool call has been observed. The clipboard path works today. See the [capability matrix](capability-matrix.md).
+
+## Clipboard (works today)
+
+1. Copy text from ChatGPT yourself.
+2. In the ContextBridge macOS app, choose the project, open Capture, and choose **Import clipboard into this project**. The app reads the clipboard once, when you press the button. It never watches the clipboard.
+3. To send context to ChatGPT, create a session with target ChatGPT. Then review, activate, and choose **Copy approved text**. Paste it and press Send yourself.
+
+## MCP (in progress)
+
+Official ChatGPT documentation distinguishes three surfaces:
+
+- **ChatGPT on the web.** Custom MCP servers must be remote HTTPS endpoints, or reached through Secure MCP Tunnel. A local `127.0.0.1` server is not connected directly. See [Connecting custom MCP servers in ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt).
+- **ChatGPT desktop app.** Desktop-only plugins can run a local stdio MCP server, but local MCP submissions are limited to approved partners. See [Submit desktop-only plugins](https://developers.openai.com/plugins/deploy/desktop-only).
+- **ChatGPT Classic.** No documented local MCP configuration has been verified here.
+
+The newer ChatGPT Mac app has also been observed to share Codex configuration. A local stdio entry would start the same proxy:
+
+```toml
+[mcp_servers.contextbridge]
+command = "<absolute path to node>"
+args = ["<repo>/packages/core/dist/cli.js", "mcp-stdio", "--token-file", "<home>/.contextbridge/config/chatgpt-mcp.env"]
+```
+
+Create the credential with `mcp-client create --client chatgpt …`. ContextBridge does not write `~/.codex/config.toml`, does not submit a plugin, and does not open a tunnel. Clipboard import and copy remain the supported fallback until a real ChatGPT tool call is observed.
+
+**Blocker.** No ChatGPT tool call has been recorded, so neither retrieval nor drafts are verified. Editing ChatGPT or Codex configuration needs the person's approval.
+
+## Conversations
+
+- **New chat.** ChatGPT.app documents `codex://threads/new`. It has no title parameter. The macOS app opens a new chat only if no link is saved for the project.
+- **Reopen.** `codex://threads/<thread-id>` reopens a chat. Copy the link with `Cmd+Option+L` and paste it into ContextBridge to store a binding. Reopening has not been live-tested.
+- **Classic.** ChatGPT Classic's `chatgpt://` scheme has no documented thread route.
+
+## Browser experiment
+
+`experiments/browser-compatibility` holds fixture-level page extraction and composer checks for chatgpt.com. They have not been run on a live tab, use no private API, and are not imported by the Core.

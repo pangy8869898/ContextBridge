@@ -31,11 +31,13 @@ import {
   listContextSessions,
   listConversations,
   listMemory,
+  listMcpActivity,
   listSessionEvents,
   recordDelivery,
   recordSessionCapture,
   removeBinding,
   renameProject,
+  restoreProject,
   reviewContext,
   revokeContextSession,
   selectSessionClient,
@@ -442,7 +444,7 @@ async function route(
     return 200;
   }
   if (method === 'GET' && pathname === '/api/v1/adapters') {
-    sendJson(res, 200, adapterReports());
+    sendJson(res, 200, adapterReports(listMcpActivity(store)));
     return 200;
   }
   if (method === 'GET' && pathname === '/api/v1/diagnostics') {
@@ -464,9 +466,17 @@ async function route(
     sendJson(res, 200, store.getProject(id));
     return 200;
   }
+  const restore = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/restore$/);
+  if (restore && method === 'POST') {
+    const id = decodeURIComponent(restore[1] ?? '');
+    restoreProject(store, id);
+    sendJson(res, 200, store.getProject(id));
+    return 200;
+  }
   const memory = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/memory$/);
   if (memory && method === 'GET') {
     const limit = optionalInteger(url.searchParams.get('limit'));
+    const status = memoryStatus(url.searchParams.get('status'));
     sendJson(
       res,
       200,
@@ -476,6 +486,7 @@ async function route(
           ? { clientId: url.searchParams.get('clientId') as string }
           : {}),
         ...(url.searchParams.get('q') ? { query: url.searchParams.get('q') as string } : {}),
+        ...(status === undefined ? {} : { status }),
         ...(limit === undefined ? {} : { limit }),
       }),
     );
@@ -953,6 +964,12 @@ function stringList(value: unknown[]): string[] {
   });
 }
 
+function memoryStatus(value: string | null): 'approved' | 'draft' | undefined {
+  if (value === null || value.length === 0) return undefined;
+  if (value === 'approved' || value === 'draft') return value;
+  throw new ContextBridgeError('SCHEMA_INVALID', 'status must be approved or draft.');
+}
+
 function optionalInteger(value: string | undefined | null): number | undefined {
   if (value === undefined || value === null || value.length === 0) return undefined;
   const parsed = Number(value);
@@ -1156,6 +1173,7 @@ function statusFor(code: string): number {
     code === 'CONFIRMATION_REQUIRED' ||
     code === 'PROJECT_ARCHIVED' ||
     code === 'BINDING_MISMATCH' ||
+    code === 'BINDING_DUPLICATE' ||
     code === 'DESTINATION_MISMATCH' ||
     code === 'STREAM_INCOMPLETE' ||
     code === 'UNSUPPORTED_DELIVERY'

@@ -401,6 +401,7 @@ function clientLabel(id) {
     grok: 'Grok',
     cursor: 'Cursor',
     'claude-code': 'Claude Code',
+    'claude-desktop': 'Claude Desktop',
     codex: 'Codex',
   };
   return names[id] || id;

@@ -316,6 +316,15 @@ export function migrate(db: DatabaseSync): void {
       );
     });
   }
+  if (migrationVersion(db) < 6) {
+    withTransaction(db, () => {
+      applyMigration6(db);
+      db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(
+        6,
+        new Date().toISOString(),
+      );
+    });
+  }
 }
 
 /**
@@ -490,6 +499,22 @@ function applyMigration5(db: DatabaseSync): void {
     'capture_enabled',
     'ALTER TABLE context_sessions ADD COLUMN capture_enabled INTEGER NOT NULL DEFAULT 0',
   );
+}
+
+/**
+ * Records that an authenticated MCP client completed a handshake or a tool call.
+ * Tokens, arguments, and message text are not stored.
+ */
+function applyMigration6(db: DatabaseSync): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS mcp_client_activity (
+      client_id TEXT PRIMARY KEY REFERENCES clients(id),
+      last_handshake_at TEXT,
+      last_method TEXT,
+      last_tool_at TEXT,
+      last_tool_name TEXT
+    );
+  `);
 }
 
 function addColumn(db: DatabaseSync, table: string, column: string, sql: string): void {

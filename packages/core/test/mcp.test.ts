@@ -222,6 +222,21 @@ describe('MCP and clipboard', () => {
     store.revokeMcpCredential(cursorCredential.credential.id);
     const revoked = await mcp(running.port, cursorCredential.token, initializeBody());
     expect(revoked.status).toBe(401);
+    const revokedForward = await forwardMcpLine({
+      url: `http://127.0.0.1:${running.port}/mcp`,
+      token: cursorCredential.token,
+      line: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 9,
+        method: 'tools/call',
+        params: { name: 'list_projects', arguments: {} },
+      }),
+    });
+    expect(JSON.parse(revokedForward ?? '')).toEqual({
+      jsonrpc: '2.0',
+      id: 9,
+      error: { code: -32001, message: 'An MCP client credential is required.' },
+    });
 
     const legacy = await connect(running.port, claudeCredential.token, 'legacy');
     expect(legacy.client.getProtocolEra()).toBe('legacy');
