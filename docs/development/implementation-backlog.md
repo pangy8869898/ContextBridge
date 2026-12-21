@@ -118,7 +118,7 @@ Last update: 2026-12-21. Branch `cursor/local-core-and-dashboard`. The suite is 
 | Dependencies | The API work above. |
 | Acceptance criteria | The main path is Select Project → Choose Your AI → Continue Working. |
 | Automated tests | No SwiftUI tests. API behavior is covered in Core tests. |
-| Live integration | 2026-12-20: the rebuilt window opened on Work. The 2026-12-21 Work changes have not been live-checked in the window. |
+| Live integration | 2026-12-21: the rebuilt Work pane showed project `test 1`, the selected application, conversation status, selected approved memory, and that no session was active. Settings held the diagnostics. Continue was not pressed. |
 | Remaining blockers | Accessibility remains untrusted, so conversation capture was not attempted. |
 
 ## P2 — Adapter architecture

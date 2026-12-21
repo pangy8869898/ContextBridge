@@ -156,6 +156,12 @@ A second Claude `get_project_context` call, after the Core began returning those
 
 The Claude Desktop session used for that reverse transfer was closed on 2026-12-21 after the result was recorded. Later retrieval on that session is refused. The approved records stay in the project.
 
+## 2026-12-21: Work pane after the switching change
+
+The rebuilt app opened on Work. Selecting project `test 1` showed the selected application, the Cursor conversation limit, three approved records already selected, that the previous session had ended, and that no session was active. Settings still held Core recovery, Accessibility status, and per-application diagnostics. Chats listed ChatGPT, Cursor, and Claude Desktop without those diagnostic lines. No conversation link was stored, so reopen was not attempted. Continue was not pressed, so no new session was activated.
+
+The Core process that answered during this check was the one started before the rebuild. Cursor and Claude Desktop MCP processes stayed running.
+
 ## Not yet observed
 
 - Any ChatGPT tool call.
