@@ -17,6 +17,8 @@ All notable changes. Dates are commit dates. Live observations with real applica
 - **Installed runtime.** `contextbridge install-runtime` copies the built Core into the storage directory so MCP launchers can avoid a checkout path. It does not edit application configuration.
 - **Session retrieval status.** Session reads report whether a retrieval tool has run.
 - **Continue on Work.** Continue authorizes the selected memory if needed, opens a linked conversation where a link exists, and reports whether retrieval has been recorded.
+- **Work persistence.** The macOS app restores the last project and application after relaunch.
+- **Paste chat link.** The Chats pane can read the clipboard once into the chat-link field. Save still stores the binding.
 
 ### Fixed
 
@@ -25,6 +27,9 @@ All notable changes. Dates are commit dates. Live observations with real applica
 - **Unreachable Core over stdio.** If loopback refuses the connection, the proxy retries briefly, then returns a JSON-RPC error instead of leaving the client waiting.
 - **Invalid conversation links.** ChatGPT and Claude Desktop bindings refuse a link that does not match the documented form. Cursor bindings cannot store a conversation id.
 - **Stale Claude MCP log.** A 2026-12-18 Claude log line is no longer shown as a current handshake when the MCP process is not running.
+- **Runtime self-upgrade.** `install-runtime` stages the new copy before replacing the installed runtime, so an upgrade started from that runtime does not delete its own source.
+- **Cursor MCP status.** The Mac app looks for Cursor's project MCP file in the current directory, each project folder, and Cursor's recorded workspace folders. A Dock-launched app no longer reports Cursor as unconfigured merely because its working directory is not the Cursor project.
+- **Core ownership after Recheck.** Recheck Core keeps saying that this app started the Core when that process is still running.
 - **Claude Desktop support.** Client id `claude-desktop`, an adapter declaration, and Chats pane support in the macOS app for opening `claude://` links and storing a pasted chat link. A test shows that Claude Desktop sessions follow the same session boundary as Cursor sessions.
 - **Showcase site.** `apps/showcase`, a React, Vite, and Tailwind product site with a browser-only simulated demo and an architecture visualization.
 - **Showcase workflow.** `.github/workflows/showcase.yml` builds the site on relevant pull requests. Publishing stays a manual `workflow_dispatch` after GitHub Pages is enabled.

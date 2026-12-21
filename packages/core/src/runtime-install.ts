@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,35 +16,40 @@ export interface InstalledRuntime {
 export function installRuntime(input: { storage: string; from?: string }): InstalledRuntime {
   const source = resolveRuntimeSource(input.from);
   const root = path.join(input.storage, 'runtime');
-  rmSync(root, { recursive: true, force: true });
-  mkdirSync(path.join(root, 'packages/core/node_modules/@contextbridge'), { recursive: true });
-  mkdirSync(path.join(root, 'packages/protocol/node_modules'), { recursive: true });
-  mkdirSync(path.join(root, 'packages/privacy'), { recursive: true });
-  copyPackage(source.core, path.join(root, 'packages/core'));
-  copyPackage(source.protocol, path.join(root, 'packages/protocol'));
-  copyPackage(source.privacy, path.join(root, 'packages/privacy'));
-  cpSync(path.join(root, 'packages/protocol'), path.join(root, 'packages/core/node_modules/@contextbridge/protocol'), {
+  const staging = path.join(input.storage, `runtime-staging-${process.pid}`);
+  rmSync(staging, { recursive: true, force: true });
+  mkdirSync(path.join(staging, 'packages/core/node_modules/@contextbridge'), { recursive: true });
+  mkdirSync(path.join(staging, 'packages/protocol/node_modules'), { recursive: true });
+  mkdirSync(path.join(staging, 'packages/privacy'), { recursive: true });
+  copyPackage(source.core, path.join(staging, 'packages/core'));
+  copyPackage(source.protocol, path.join(staging, 'packages/protocol'));
+  copyPackage(source.privacy, path.join(staging, 'packages/privacy'));
+  cpSync(path.join(staging, 'packages/protocol'), path.join(staging, 'packages/core/node_modules/@contextbridge/protocol'), {
     recursive: true,
   });
-  cpSync(path.join(root, 'packages/privacy'), path.join(root, 'packages/core/node_modules/@contextbridge/privacy'), {
+  cpSync(path.join(staging, 'packages/privacy'), path.join(staging, 'packages/core/node_modules/@contextbridge/privacy'), {
     recursive: true,
   });
   const zod = source.zod;
-  cpSync(zod, path.join(root, 'packages/protocol/node_modules/zod'), { recursive: true });
-  mkdirSync(path.join(root, 'packages/core/node_modules/@contextbridge/protocol/node_modules'), {
+  cpSync(zod, path.join(staging, 'packages/protocol/node_modules/zod'), { recursive: true });
+  mkdirSync(path.join(staging, 'packages/core/node_modules/@contextbridge/protocol/node_modules'), {
     recursive: true,
   });
-  cpSync(zod, path.join(root, 'packages/core/node_modules/@contextbridge/protocol/node_modules/zod'), {
+  cpSync(zod, path.join(staging, 'packages/core/node_modules/@contextbridge/protocol/node_modules/zod'), {
     recursive: true,
   });
   if (source.dashboard) {
-    mkdirSync(path.join(root, 'apps/dashboard'), { recursive: true });
-    cpSync(source.dashboard, path.join(root, 'apps/dashboard'), { recursive: true });
+    mkdirSync(path.join(staging, 'apps/dashboard'), { recursive: true });
+    cpSync(source.dashboard, path.join(staging, 'apps/dashboard'), { recursive: true });
   }
-  const cli = path.join(root, 'packages/core/dist/cli.js');
-  if (!existsSync(cli)) {
+  const stagedCli = path.join(staging, 'packages/core/dist/cli.js');
+  if (!existsSync(stagedCli)) {
+    rmSync(staging, { recursive: true, force: true });
     throw new Error('The installed runtime is missing the Core CLI. Run pnpm run build first.');
   }
+  rmSync(root, { recursive: true, force: true });
+  renameSync(staging, root);
+  const cli = path.join(root, 'packages/core/dist/cli.js');
   return { root, cli, node: process.execPath };
 }
 

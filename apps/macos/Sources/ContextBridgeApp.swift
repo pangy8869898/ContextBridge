@@ -115,8 +115,14 @@ final class ContextModel: ObservableObject {
   private var permissionRequested = false
   private var cachedProcessList = ""
   private let api = CoreAPI()
+  private let lastProjectKey = "contextbridge.lastProjectId"
+  private let lastTargetKey = "contextbridge.lastTargetClient"
 
   init() {
+    if let saved = UserDefaults.standard.string(forKey: lastTargetKey),
+       ["chatgpt", "cursor", "claude-desktop"].contains(saved) {
+      targetClient = saved
+    }
     Task { await refresh() }
   }
 
@@ -149,7 +155,14 @@ final class ContextModel: ObservableObject {
       accessibility = AXIsProcessTrusted() ? "trusted" : "permission_required"
       if coreUp {
         projects = try await api.projects()
-        if selectedProjectId == nil { selectedProjectId = projects.first { $0.archivedAt == nil }?.id }
+        if selectedProjectId == nil {
+          let saved = UserDefaults.standard.string(forKey: lastProjectKey)
+          if let saved, projects.contains(where: { $0.id == saved && $0.archivedAt == nil }) {
+            selectedProjectId = saved
+          } else {
+            selectedProjectId = projects.first { $0.archivedAt == nil }?.id
+          }
+        }
         adapters = try await api.adapters()
         let report = try await api.diagnostics()
         clientStatus = Dictionary(uniqueKeysWithValues: report.clients.map { ($0.clientId, $0) })
@@ -165,6 +178,9 @@ final class ContextModel: ObservableObject {
   func ensureCore() async -> String {
     let probe = await api.probe()
     if probe == .healthy {
+      if ownedCore?.isRunning == true {
+        return "This app started the Core. Quit the app to stop only that process. The development CLI is unchanged."
+      }
       return "Using the Core already listening on 127.0.0.1. This app did not start it."
     }
     if ownedCore?.isRunning == true {
@@ -235,6 +251,7 @@ final class ContextModel: ObservableObject {
 
   func loadProject(_ id: String) async throws {
     selectedProjectId = id
+    UserDefaults.standard.set(id, forKey: lastProjectKey)
     messages = try await api.memory(projectId: id, clientId: filterClient, query: query, status: "approved")
     drafts = try await api.memory(projectId: id, clientId: filterClient, query: query, status: "draft")
     sessions = try await api.sessions(projectId: id)
@@ -360,11 +377,14 @@ final class ContextModel: ObservableObject {
   }
 
   func selectActiveSessionForTarget() {
+    UserDefaults.standard.set(targetClient, forKey: lastTargetKey)
     if let active = sessions.first(where: { $0.status == "active" && $0.targetClientId == targetClient }) {
       activeSessionId = active.id
       selectedSessionId = active.id
+      notice = retrievalNotice(for: active)
     } else {
       activeSessionId = nil
+      notice = ""
     }
   }
 
@@ -488,6 +508,17 @@ final class ContextModel: ObservableObject {
       openApplication(app)
       notice = "\(app.title) was opened. This application has no conversation link, so nothing was bound."
     }
+  }
+
+  func pasteChatLink(_ app: DesktopChatApp) {
+    let text = NSPasteboard.general.string(forType: .string)?
+      .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    var links = chatLinks
+    links[app.id] = text
+    chatLinks = links
+    notice = text.isEmpty
+      ? "The clipboard has no chat link."
+      : "Pasted the clipboard text. Save it only if it is the chat link for this application."
   }
 
   func connectChatLink(_ app: DesktopChatApp) async {
@@ -764,18 +795,64 @@ final class ContextModel: ObservableObject {
   }
 
   private func cursorMcpConfigured() -> Bool {
-    let url = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appending(path: ".cursor/mcp.json")
-    let home = URL(fileURLWithPath: NSHomeDirectory()).appending(path: ".cursor/mcp.json")
-    for candidate in [url, home] {
-      guard let data = try? Data(contentsOf: candidate),
-            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-            let servers = json["mcpServers"] as? [String: Any],
-            servers["contextbridge"] != nil
-      else { continue }
-      let raw = String(data: data, encoding: .utf8) ?? ""
-      if !raw.contains("CONTEXTBRIDGE_MCP_TOKEN=") { return true }
+    var candidates = [
+      URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appending(path: ".cursor/mcp.json"),
+      URL(fileURLWithPath: NSHomeDirectory()).appending(path: ".cursor/mcp.json"),
+    ]
+    for project in projects {
+      if let root = project.rootPath, !root.isEmpty {
+        candidates.append(URL(fileURLWithPath: root).appending(path: ".cursor/mcp.json"))
+      }
+    }
+    candidates.append(contentsOf: cursorWorkspaceMcpConfigs())
+    for candidate in candidates {
+      if cursorConfigHasContextBridge(candidate) { return true }
     }
     return commandContains("cursor-mcp.env")
+  }
+
+  private func cursorConfigHasContextBridge(_ url: URL) -> Bool {
+    guard let data = try? Data(contentsOf: url),
+          let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let servers = json["mcpServers"] as? [String: Any],
+          servers["contextbridge"] != nil
+    else { return false }
+    let raw = String(data: data, encoding: .utf8) ?? ""
+    return !raw.contains("CONTEXTBRIDGE_MCP_TOKEN=")
+  }
+
+  private func cursorWorkspaceMcpConfigs() -> [URL] {
+    let storage = URL(fileURLWithPath: NSHomeDirectory())
+      .appending(path: "Library/Application Support/Cursor/User/globalStorage/storage.json")
+    guard let data = try? Data(contentsOf: storage),
+          let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    else { return [] }
+    var folders: [String] = []
+    if let backup = json["backupWorkspaces"] as? [String: Any],
+       let items = backup["folders"] as? [[String: Any]] {
+      for item in items {
+        if let uri = item["folderUri"] as? String { folders.append(uri) }
+      }
+    }
+    if let windows = json["windowsState"] as? [String: Any],
+       let last = windows["lastActiveWindow"] as? [String: Any],
+       let folder = last["folder"] as? String {
+      folders.append(folder)
+    }
+    return folders.compactMap { folder in
+      guard let root = fileURL(from: folder) else { return nil }
+      return root.appending(path: ".cursor/mcp.json")
+    }
+  }
+
+  private func fileURL(from value: String) -> URL? {
+    if value.hasPrefix("file:") {
+      return URL(string: value)
+    }
+    if value.hasPrefix("/") {
+      return URL(fileURLWithPath: value)
+    }
+    return nil
   }
 
   private func claudeMcpConfigured() -> Bool {
@@ -1156,13 +1233,16 @@ struct ChatsPane: View {
               Button("Remove \(app.title) link") { Task { await model.removeBinding(linked.id) } }
             } else {
               TextField(app.pasteLabel, text: chatLink(app))
-              Button("Save pasted chat link") { Task { await model.connectChatLink(app) } }
-                .disabled((model.chatLinks[app.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+              HStack {
+                Button("Paste chat link") { model.pasteChatLink(app) }
+                Button("Save pasted chat link") { Task { await model.connectChatLink(app) } }
+                  .disabled((model.chatLinks[app.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+              }
             }
           }
         }
       }
-      Text("Name a ChatGPT chat with Cmd+Option+R and copy its link with Cmd+Option+L. Claude Desktop has no title parameter; paste the chat URL, which ends in the conversation id. Cursor has no equivalent link. Nothing is sent automatically.")
+      Text("Name a ChatGPT chat with Cmd+Option+R and copy its link with Cmd+Option+L. Claude Desktop has no title parameter; paste the chat URL, which ends in the conversation id. Paste chat link reads the clipboard once. Cursor has no equivalent link. Nothing is sent automatically.")
         .font(.caption)
         .foregroundStyle(.secondary)
     }
@@ -1364,7 +1444,7 @@ struct SettingsPane: View {
       LabeledContent("Core") { Text(model.coreUp ? "Listening on 127.0.0.1" : "Unavailable") }
       Text(model.coreDetail).font(.caption).foregroundStyle(.secondary)
       Button("Recheck Core") { Task { await model.refresh() } }
-      Text("If the Core is down, press Recheck Core. The app starts a Core only when nothing healthy is listening. If Claude Desktop has no MCP process, quit Claude completely and reopen it. If Cursor has no MCP process, turn the ContextBridge server off and on, then open a new agent chat. MCP launchers can use the installed runtime under the storage folder after install-runtime. This window does not edit application configuration.")
+      Text("If the Core is down, press Recheck Core. The app starts a Core only when nothing healthy is listening. If Claude Desktop has no MCP process, quit Claude completely and reopen it. If Cursor has no MCP process, turn the ContextBridge server off and on, then open a new agent chat. Cursor MCP is configured in the Cursor project, so this window checks the current directory, each project folder, and Cursor's recorded workspace folders. MCP launchers can use the installed runtime under the storage folder after install-runtime. This window does not edit application configuration.")
         .font(.caption)
         .foregroundStyle(.secondary)
       LabeledContent("Storage") { Text(NSHomeDirectory() + "/.contextbridge") }
@@ -1400,6 +1480,7 @@ struct SettingsPane: View {
 struct ProjectRow: Identifiable, Decodable {
   let id: String
   let name: String
+  let rootPath: String?
   let archivedAt: String?
 }
 

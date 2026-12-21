@@ -318,6 +318,16 @@ describe('MCP and clipboard', () => {
       id: 4,
       error: { code: -32001, message: 'The ContextBridge Core is not reachable on loopback.' },
     });
+    const stayedDown = await forwardMcpLine({
+      url: 'http://127.0.0.1:1/mcp',
+      token: 'x'.repeat(64),
+      line: JSON.stringify({ jsonrpc: '2.0', id: 6, method: 'tools/list', params: {} }),
+    });
+    expect(JSON.parse(stayedDown ?? '')).toEqual({
+      jsonrpc: '2.0',
+      id: 6,
+      error: { code: -32001, message: 'The ContextBridge Core is not reachable on loopback.' },
+    });
     const delayedStore = ContextStore.open(path.join(tempDir(), 'delayed'));
     const delayedProject = delayedStore.createProject({ name: 'Delayed' });
     const delayedToken = delayedStore.createMcpCredential({
@@ -333,12 +343,28 @@ describe('MCP and clipboard', () => {
       token: delayedToken,
       line: JSON.stringify(initializeBody()),
     });
-    await new Promise((resolve) => setTimeout(resolve, 80));
+    await new Promise((resolve) => setTimeout(resolve, 900));
     const restarted = await startServer(delayedStore, { port: delayedPort, log: () => undefined });
     const recovered = await pending;
     expect(JSON.parse(recovered ?? '').result.protocolVersion).toBe('2025-11-25');
     expect(JSON.parse(recovered ?? '').result.instructions).toMatch(/get_active_session/);
+    const listed = await forwardMcpLine({
+      url: `http://127.0.0.1:${delayedPort}/mcp`,
+      token: delayedToken,
+      line: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/list', params: {} }),
+    });
+    expect(JSON.parse(listed ?? '').result.tools).toHaveLength(12);
     await restarted.close();
+    const duringRestart = forwardMcpLine({
+      url: `http://127.0.0.1:${delayedPort}/mcp`,
+      token: delayedToken,
+      line: JSON.stringify({ jsonrpc: '2.0', id: 5, method: 'tools/list', params: {} }),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    const again = await startServer(delayedStore, { port: delayedPort, log: () => undefined });
+    const resumed = await duringRestart;
+    expect(JSON.parse(resumed ?? '').result.tools).toHaveLength(12);
+    await again.close();
     delayedStore.close();
     const dashboard = readFileSync(
       path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/dashboard/app.js'),

@@ -2,11 +2,11 @@
 
 Client id `cursor`, bundle `com.todesktop.230313mzl4w4u92`. Some builds localize the display name as Grok Build. It is the same application. The model Cursor uses, such as a Grok model, is not the client id.
 
-Status: MCP connectivity and authorized memory retrieval are verified. See the [capability matrix](capability-matrix.md) and the [2026-12-20 results](../validation/integration-results.md#2026-12-20-claude-desktop-to-cursor).
+Status: MCP connectivity and authorized memory retrieval were verified on 2026-12-18 and 2026-12-20. On 2026-12-21 the Cursor config was pointed at the installed runtime. Cursor has not started that proxy again, so live connectivity on the installed runtime is not yet observed. See the [capability matrix](capability-matrix.md) and the [2026-12-21 results](../validation/integration-results.md#2026-12-21-installed-runtime-work-and-conversation-reopen).
 
 ## Setup
 
-1. Start the Core: `node packages/core/dist/cli.js serve`. `contextbridge install-runtime` copies the built Core into the storage directory. Existing live configs may still point at a checkout until they are changed.
+1. Start the Core from the macOS app, or with `node packages/core/dist/cli.js serve`. `contextbridge install-runtime` copies the built Core into the storage directory. Point the Cursor MCP entry at that installed CLI.
 2. Create a credential that includes **every project Cursor should read from**:
 
    ```bash

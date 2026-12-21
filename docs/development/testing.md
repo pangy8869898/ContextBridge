@@ -4,7 +4,7 @@
 
 ## Current result
 
-The suite is 91 tests. That count passed when last run on 2026-12-21. Bidirectional memory transfer, delayed Core recovery over stdio, and runtime install are covered inside existing files.
+The suite is 91 tests. That count passed when last run on 2026-12-21. Bidirectional memory transfer, a slow Core start, a Core restart during `tools/list`, a Core that stays down, runtime self-upgrade, and duplicate Claude bindings are covered inside existing files.
 
 | Package                               | Files | Tests | Covers                                                                                                                                             |
 | ------------------------------------- | ----- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -15,7 +15,7 @@ Current status lives in the [capability matrix](../integrations/capability-matri
 
 | Blocker                                | Effect                                                                                                              | Next step                                                                                                                                     |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Live MCP configs use a checkout path   | Cursor and Claude Desktop still launch the repository CLI.                                                          | After approval, point those configs at the runtime written by `install-runtime`.                                                              |
+| Cursor MCP after the runtime switch    | The Cursor config points at the installed runtime, and the proxy is not running.                                    | Turn the ContextBridge server off and on in Cursor, then open a new agent chat.                                                               |
 | ChatGPT MCP                            | No ChatGPT tool call has been observed.                                                                             | Configure the ChatGPT app's stdio server and record whether it calls a tool.                                                                  |
 | Draft approval in the macOS app        | The Memory pane has an Approve control. It has not been live-tested.                                                | Approve one draft in the running app and confirm the record becomes shared only after that action.                                             |
 | Live ChatGPT browser check             | The browser experiment has run only on fixtures.                                                                    | Run the unpacked check on a real tab (see `experiments/browser-compatibility/README.md`), then decide whether an extension is worth building. |
@@ -27,7 +27,7 @@ Current status lives in the [capability matrix](../integrations/capability-matri
 ## Next
 
 - **Automatic capture.** An Accessibility or extension adapter feeds confirmed-binding capture into `capture-message` as drafts. It needs a trusted probe that can see chat text, which so far it cannot.
-- **Conversation reopening.** Live-test reopening ChatGPT and Claude Desktop chats from stored bindings.
+- **Conversation reopening.** Claude Desktop reopen was observed from a stored binding. ChatGPT reopen still needs a pasted thread link. Detect a stale binding after the application reports that the chat is gone.
 - **Packaging.** A signed app and a launch agent for the Core.
 
 ## Later

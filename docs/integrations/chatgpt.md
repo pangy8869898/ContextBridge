@@ -7,13 +7,13 @@ Client id `chatgpt`. There are two Mac apps, and they are separate bundles:
 
 The chatgpt.com website cannot reach `127.0.0.1`, so it cannot use the local Core.
 
-Status: no ChatGPT tool call has been observed. The clipboard path works today. See the [capability matrix](capability-matrix.md).
+Status: no ChatGPT tool call has been observed. On 2026-12-21, Continue opened ChatGPT and Copy placed the approved records on the clipboard. The text was not inserted, and Send was not pressed. See the [capability matrix](capability-matrix.md).
 
 ## Clipboard (works today)
 
 1. Copy text from ChatGPT yourself.
 2. In the ContextBridge macOS app, choose the project, open Capture, and choose **Import clipboard into this project**. The app reads the clipboard once, when you press the button. It never watches the clipboard.
-3. To send context to ChatGPT, create a session with target ChatGPT. Then review, activate, and choose **Copy approved text**. Paste it and press Send yourself.
+3. To send context to ChatGPT, choose ChatGPT on Work and press Continue, or create a session, review, and activate it. Then choose **Copy approved text**. Paste it and press Send yourself.
 
 ## MCP (in progress)
 

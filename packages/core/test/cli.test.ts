@@ -116,6 +116,19 @@ describe('CLI', () => {
       usage = `${failed.stdout ?? ''}${failed.stderr ?? ''}`;
     }
     expect(usage).toContain('ContextBridge moves selected text');
+    const upgrade = main(['--storage', storage, '--json', 'install-runtime'], {
+      stdout: (line) => stdout.push(line),
+      stderr: () => undefined,
+    });
+    expect(upgrade).toBe(0);
+    expect(existsSync(installed.cli)).toBe(true);
+    const fromInstalled: string[] = [];
+    const upgraded = execFileSync(process.execPath, [installed.cli, '--storage', storage, '--json', 'install-runtime'], {
+      encoding: 'utf8',
+    });
+    fromInstalled.push(upgraded);
+    expect(existsSync(installed.cli)).toBe(true);
+    expect(JSON.parse(fromInstalled.join('')).cli).toBe(installed.cli);
   });
 });
 

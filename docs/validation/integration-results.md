@@ -162,9 +162,28 @@ The rebuilt app opened on Work. Selecting project `test 1` showed the selected a
 
 The Core process that answered during this check was the one started before the rebuild. Cursor and Claude Desktop MCP processes stayed running.
 
+## 2026-12-21: installed runtime, Work, and conversation reopen
+
+These checks ran after the person approved changing only the existing ContextBridge MCP entries in Cursor and Claude Desktop. Unrelated settings, credentials, and token files were left in place. The token files stayed mode `0600`. The previous configs were backed up, with a rollback note that restores those files and does not revoke credentials. The development checkout was not deleted.
+
+- **Installed runtime.** Cursor and Claude Desktop now launch the Core copied into the storage directory. The installed copy contained no checkout path and no symlink. A second `install-runtime` from that copy left the CLI in place.
+- **Standalone check.** An isolated storage directory, started from the installed CLI with the working directory outside the checkout, answered health, served the dashboard, migrated to schema 6, kept a project across a Core restart, and completed MCP `initialize` and `tools/list` with twelve tools. That probe is not a live application call.
+- **Claude Desktop connectivity.** After Claude Desktop was quit and reopened, it started the installed-runtime proxy. Claude's MCP log recorded `initialize`, `notifications/initialized`, and `tools/list`. No prompt was submitted, so this handshake is not retrieval of the new session.
+- **Cursor connectivity.** The Cursor project config points at the installed runtime and still uses the existing token file. After that file was rewritten, Cursor did not start the proxy again. Settings then showed MCP configured, process not running, and a handshake recorded earlier. Live Cursor connectivity on the installed runtime was not observed. The required action is to turn the ContextBridge server off and on in Cursor, then open a new agent chat.
+- **Work.** Before Continue, Work showed project `test 1` and no new session. Continue used the selected project, the selected application, and the three selected approved records. Cursor, Claude Desktop, and ChatGPT each came forward. Retrieval stayed unrecorded. Switching from Claude Desktop to Cursor and back reused the existing session for that application. No prompt was submitted.
+- **Restart recovery.** Quitting ContextBridge stopped the Core it had started. Reopening the app restored project `test 1`, the last selected application, and the active session. Recheck Core then kept reporting that this app had started the Core.
+- **Claude Desktop reopen.** A pasted Claude chat URL was stored as one binding. A second binding of the same chat was refused. After Claude Desktop had been quit and reopened, it showed the home screen. Open conversation then brought Claude forward, and the window title became the bound chat. The composer stayed empty. The Mac app still labels reopen as not verified, because it does not read the window title.
+- **ChatGPT.** Continue opened ChatGPT. Copy placed the three approved records on the clipboard. The text was not inserted, and Send was not pressed. No ChatGPT thread link was provided, so ChatGPT reopen was not attempted. ChatGPT and Codex configuration were not edited.
+- **Core restart and Claude Desktop.** Quitting ContextBridge made loopback health fail while Claude's MCP process stayed running. After the app started Core again, Claude's log recorded no new handshake. Quitting and reopening Claude then recorded `initialize` and `tools/list` again. A Core that stays down is a stdio JSON-RPC error in the automated tests. A Claude Desktop process that stays up after Core returns still needs a Claude restart before a new handshake is observed.
+- **Accessibility.** Settings still reported `permission_required`. This Mac has no code-signing identity, and the rebuild is ad-hoc. No chat text was captured.
+
+Not done in this pass: Cursor retrieval of the new session, Claude Desktop retrieval of the new session, ChatGPT conversation reopen, stale-binding detection after an application reports that a chat is gone, and authorized Accessibility capture.
+
 ## Not yet observed
 
 - Any ChatGPT tool call.
 - Claude Code or Codex reading an exported packet.
 - The browser experiment on a live ChatGPT tab.
-- A conversation id captured and reopened.
+- ChatGPT conversation reopen from a pasted thread link.
+- Cursor MCP connectivity after the installed-runtime config change, until the Cursor server is toggled and a new agent chat is opened.
+- Retrieval of the sessions activated by the 2026-12-21 Work Continue check.

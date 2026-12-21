@@ -718,6 +718,14 @@ describe('project memory and context sessions', () => {
         externalRef: 'not-a-chat',
       }),
     ).toThrow(/Claude Desktop chat URL/);
+    expect(() =>
+      createBinding(store, {
+        projectId: project.id,
+        clientId: 'claude-desktop',
+        label: 'Bad host',
+        externalRef: 'https://example.com/chat/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+      }),
+    ).toThrow(/Claude Desktop chat URL/);
     const claude = createBinding(store, {
       projectId: project.id,
       clientId: 'claude-desktop',
@@ -725,6 +733,14 @@ describe('project memory and context sessions', () => {
       externalRef: 'https://claude.ai/chat/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
     });
     expect(claude.externalRef).toBe('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
+    expect(() =>
+      createBinding(store, {
+        projectId: project.id,
+        clientId: 'claude-desktop',
+        label: 'Same chat',
+        externalRef: 'claude://claude.ai/chat/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+      }),
+    ).toThrow(/already bound/);
     const chatgpt = createBinding(store, {
       projectId: project.id,
       clientId: 'chatgpt',

@@ -2,11 +2,11 @@
 
 Client id `claude-desktop`, bundle `com.anthropic.claudefordesktop`. This is the desktop chat application. It is not Claude Code (`claude-code`) and not a model name.
 
-Status: MCP connectivity was restored on 2026-12-21 after Claude Desktop was quit and reopened. Claude then retrieved the approved Cursor marker, including source and approval status. See the [capability matrix](capability-matrix.md) and the [2026-12-21 results](../validation/integration-results.md#2026-12-21-cursor-to-claude-desktop).
+Status: MCP connectivity was restored on 2026-12-21 after Claude Desktop was quit and reopened. Claude then retrieved the approved Cursor marker, including source and approval status. Later the same day, Claude launched the installed runtime and completed `initialize` and `tools/list`. A stored chat link reopened the bound conversation. See the [capability matrix](capability-matrix.md) and the [2026-12-21 results](../validation/integration-results.md#2026-12-21-installed-runtime-work-and-conversation-reopen).
 
 ## Setup
 
-1. Build and start the Core. `contextbridge install-runtime` copies the built Core into the storage directory. Existing live configs may still point at a checkout until they are changed:
+1. Build and start the Core. `contextbridge install-runtime` copies the built Core into the storage directory. Point the Claude Desktop MCP entry at that installed CLI:
 
    ```bash
    pnpm install && pnpm run build
@@ -60,10 +60,10 @@ The config format is Anthropic's local stdio server format, as documented in [Co
 ## Limits
 
 - **New conversations.** `claude://claude.ai/new` opens a new chat, but it has no title parameter. ContextBridge never passes the `q` prefill.
-- **Reopening.** Anthropic documents `claude://claude.ai/chat/<id>`. A binding stores a pasted chat UUID. Reopening has not been live-tested.
+- **Reopening.** Anthropic documents `claude://claude.ai/chat/<id>`. A binding stores a pasted chat UUID. On 2026-12-21, Open conversation brought Claude Desktop forward and the window title became the bound chat. The Mac app does not read that title, so Settings still labels reopen as not verified.
 - **Logs.** Claude's MCP log does not name the tool in each call. Evidence is matched to Core `session_events`.
 - **Status display.** The Mac app reports detection, configuration, process, handshake, tools, credential, project, session, and retrieval separately. A historical Claude log line is not a current handshake.
-- **Restart.** Claude Desktop starts local MCP servers when the application launches. If the server has shut down, quit Claude completely and reopen it.
+- **Restart.** Claude Desktop starts local MCP servers when the application launches. If the Core stops and later returns, Claude's MCP process can stay running without a new handshake. Quit Claude completely and reopen it.
 
 ## Remove
 
