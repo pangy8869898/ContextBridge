@@ -10,7 +10,7 @@ short=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Con
 build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist")
 display=$(/usr/libexec/PlistBuddy -c 'Print :ContextBridgeDisplayVersion' "$app/Contents/Info.plist")
 bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")
-if [ "$short" != "0.1.0" ] || [ "$build" != "4" ] || [ "$display" != "v0.1.0-alpha.4" ] || [ "$bundle" != "dev.contextbridge.macos" ]; then
+if [ "$short" != "0.1.0" ] || [ "$build" != "5" ] || [ "$display" != "v0.1.0-alpha.5" ] || [ "$bundle" != "dev.contextbridge.macos" ]; then
   echo "Info.plist version metadata does not match AppVersion." >&2
   exit 1
 fi

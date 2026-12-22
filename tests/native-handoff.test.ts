@@ -57,11 +57,11 @@ describe('native ChatGPT and Cursor handoff', () => {
     expect(orchestration).toContain('pressExactChatGPTProject');
     expect(product).toContain('Open ChatGPT Create project');
     expect(product).toContain('Choose Cursor folder');
-    expect(version).toContain('v0.1.0-alpha.4');
+    expect(version).toContain('v0.1.0-alpha.5');
     expect(app).toContain('AppVersion.windowTitle');
     expect(settings).toContain('About');
-    expect(plist).toContain('v0.1.0-alpha.4');
-    expect(plist).toContain('<string>4</string>');
+    expect(plist).toContain('v0.1.0-alpha.5');
+    expect(plist).toContain('<string>5</string>');
     expect(plist).toContain('ContextBridgeDisplayVersion');
     expect(orchestration).toContain('folderLabel');
     expect(orchestration).toContain('directoryURL');
@@ -72,6 +72,8 @@ describe('native ChatGPT and Cursor handoff', () => {
     expect(app).toContain('refreshAccessibilityTrust');
     expect(app).toContain('applicationDidBecomeActive');
     expect(app).toContain('func switchProject');
+    expect(app).toContain('restoreNativeEnvironmentsOnLaunchIfNeeded');
+    expect(app).toContain('didRestoreNativeOnLaunch');
     expect(app).toContain('AppVersion.isMainWindowTitle');
     expect(app).toContain('orderFrontRegardless');
     expect(app).toContain('other.title == "Settings"');

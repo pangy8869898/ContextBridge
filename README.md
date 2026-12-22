@@ -4,7 +4,7 @@
 
 _Your subscriptions. Your models. Your memory._
 
-ContextBridge is a local-first context layer for the AI applications you already use. The current macOS development version is v0.1.0-alpha.4. That version is not a release. ContextBridge runs no model, needs no API key, and keeps project memory on your Mac.
+ContextBridge is a local-first context layer for the AI applications you already use. The current macOS development version is v0.1.0-alpha.5. That version is not a release. ContextBridge runs no model, needs no API key, and keeps project memory on your Mac.
 
 | Theme                 | What it means                                                                                                            |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------ |

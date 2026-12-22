@@ -251,6 +251,7 @@ final class ContextModel: ObservableObject {
   @Published var chatgptLinkDraft = ""
   @Published var cursorFolderDraft = ""
   @Published var allowNativeRestore = false
+  private var didRestoreNativeOnLaunch = false
   @Published var selectedConversationId = ""
   @Published var selectedSessionId: String?
   @Published var bindingLabel = ""
@@ -377,6 +378,18 @@ final class ContextModel: ObservableObject {
     }
   }
 
+  func restoreNativeEnvironmentsOnLaunchIfNeeded() {
+    guard !didRestoreNativeOnLaunch else { return }
+    guard let project = selectedProject, project.archivedAt == nil else { return }
+    didRestoreNativeOnLaunch = true
+    let conversation = linkedBinding("chatgpt")
+    let hasAssociation = cursorFolderPath() != nil
+      || chatgptProjectName() != nil
+      || (conversation?.externalRef != nil && conversation?.staleAt == nil)
+    guard hasAssociation else { return }
+    restoreNativeEnvironments()
+  }
+
   func switchProject(_ id: String) {
     selectedProjectId = id
     productArea = "project"
@@ -416,6 +429,7 @@ final class ContextModel: ObservableObject {
         clientStatus = Dictionary(uniqueKeysWithValues: report.clients.map { ($0.clientId, $0) })
         if let id = selectedProjectId { try await loadProject(id) }
         allowNativeRestore = true
+        restoreNativeEnvironmentsOnLaunchIfNeeded()
         prepareOnboarding()
       }
       await refreshIntegrationStatus()

@@ -4,6 +4,15 @@ All notable changes. Dates are commit dates. Live observations with real applica
 
 ## Unreleased
 
+## 0.1.0-alpha.5 — 2026-12-22
+
+This identifier marks first-launch native association restore. It is not a release.
+
+### Changed
+
+- **First launch restore.** After the selected project loads, ContextBridge restores that project's stored ChatGPT and Cursor associations once. A later Recheck does not repeat that restore. A project with no stored association is left unchanged.
+- **Version metadata.** The macOS app version is `v0.1.0-alpha.5`. The bundle short version stays `0.1.0`, the build is `5`, and the bundle identifier stays `dev.contextbridge.macos`.
+
 ## 0.1.0-alpha.4 — 2026-12-22
 
 This identifier marks the Accounts Local MCP row. It is not a release.
