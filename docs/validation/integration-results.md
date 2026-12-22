@@ -301,3 +301,18 @@ The current signed bundle was installed to `~/Applications/ContextBridge.app` wi
 - ChatGPT Accessibility still exposed `app://-/index.html` and no thread id. A window title was not used as a conversation id.
 - Return to ChatGPT through the installed app was not attempted after that refusal, because the same Accessibility grant is required.
 - This Mac still has no codesigning identity. The installed copy is ad-hoc signed. The app does not change the Accessibility setting.
+
+## 2026-12-21: product window redesign
+
+The redesigned signed bundle was installed to `~/Applications/ContextBridge.app`. Existing user projects were not modified. A disposable project was created for the interface check. Send was not pressed. Create Chat was not pressed.
+
+- The main window listed projects, Activity, New Project, and Settings. Archived projects stayed hidden. New Project opened a modal. A project context menu offered Rename and Archive.
+- The selected project showed ChatGPT and Cursor as Permission required. The labels did not say the applications were connected.
+- Send to Cursor and Return to ChatGPT were pressed in the project window. Both reported that Accessibility is not trusted for this copy. No new handoff was stored.
+- Activity listed transfers with source, destination, preview, timestamp, and status. Expanding a record showed the full text, provenance, approval status, and a technical receipt.
+- A disposable draft was approved from the project window. The summary changed from 0 approved and 1 draft to 1 approved and 0 drafts.
+- Settings showed General, Keyboard Shortcuts, Permissions, Privacy, and Advanced. Recheck still reported Accessibility Required after the ad-hoc rebuild.
+- The menu bar showed the current project, transfer shortcuts, Switch Project, Recent Activity, Open ContextBridge, Settings, and Quit. Switch Project changed the selected project. Send to Cursor from the menu bar, with the main window closed, reported the same Accessibility refusal.
+- After relaunch, the previously selected project and the approved disposable memory were still present.
+- Light and dark appearance both rendered the project window. The window remained usable at the minimum size.
+- This Mac still has no codesigning identity. Rebuilding the ad-hoc signed app dropped the Accessibility grant. The app does not change that setting.

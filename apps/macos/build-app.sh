@@ -24,6 +24,9 @@ swiftc -parse-as-library -O -sdk "$sdk" -target arm64-apple-macos14.0 \
   "$root/apps/macos/Sources/TransferActions.swift" \
   "$root/apps/macos/Sources/TransferFeedback.swift" \
   "$root/apps/macos/Sources/TransferView.swift" \
+  "$root/apps/macos/Sources/ProductStatus.swift" \
+  "$root/apps/macos/Sources/ProductRoot.swift" \
+  "$root/apps/macos/Sources/ProductSettings.swift" \
   "$root/apps/macos/Sources/WorkspaceActions.swift" \
   "$root/apps/macos/Sources/WorkspaceView.swift" \
   "$root/apps/macos/Sources/ContextBridgeApp.swift"

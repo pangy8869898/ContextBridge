@@ -11,46 +11,72 @@ struct ContextBridgeApp: App {
     Window("ContextBridge", id: "main") {
       TransferRoot()
         .environmentObject(appDelegate.model)
-        .frame(minWidth: 720, minHeight: 360)
+        .frame(minWidth: 780, minHeight: 520)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
           appDelegate.model.stopOwnedCore()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .contextBridgeReveal)) { _ in
+          appDelegate.revealMainWindow()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .contextBridgeSettings)) { _ in
+          appDelegate.revealSettingsWindow()
+        }
     }
-    .defaultSize(width: 820, height: 420)
+    .defaultSize(width: 920, height: 620)
     .windowStyle(.titleBar)
     .commands {
       CommandGroup(replacing: .newItem) {}
+      CommandGroup(replacing: .appSettings) {
+        Button("Settings…") { openSettings() }
+          .keyboardShortcut(",", modifiers: .command)
+      }
     }
+    Settings {
+      ProductSettings()
+        .environmentObject(appDelegate.model)
+    }
+    Window("Settings", id: "settings") {
+      ProductSettings()
+        .environmentObject(appDelegate.model)
+        .frame(minWidth: 620, minHeight: 440)
+    }
+    .defaultSize(width: 640, height: 460)
     MenuBarExtra("ContextBridge", systemImage: "arrow.left.arrow.right") {
-      Button("Send to Cursor") { Task { await appDelegate.model.sendToCursor() } }
-      Button("Return to ChatGPT") { Task { await appDelegate.model.returnToChatGPT() } }
-      Button("Current Project") {
-        NSApp.activate(ignoringOtherApps: true)
-        NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
-        appDelegate.model.showManage = false
-        appDelegate.model.showWorkspaceExperiment = false
-        appDelegate.model.showRecentTasks = false
-        let name = appDelegate.model.selectedProject?.name ?? "none"
-        appDelegate.model.notice = "Current project: \(name). Select another project in this window if needed."
-      }
-      Button("Recent Tasks") {
-        NSApp.activate(ignoringOtherApps: true)
-        NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
-        appDelegate.model.showManage = false
-        appDelegate.model.showWorkspaceExperiment = false
-        appDelegate.model.showRecentTasks = true
-        Task { await appDelegate.model.loadRecentTasks() }
-      }
-      Divider()
-      Button("Settings") {
-        NSApp.activate(ignoringOtherApps: true)
-        NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
-        appDelegate.model.showManage = true
-        appDelegate.model.manageSection = "Settings"
-        appDelegate.model.showWorkspaceExperiment = false
-        appDelegate.model.showRecentTasks = false
+      MenuBarCommands(model: appDelegate.model)
+    }
+  }
+}
+
+struct MenuBarCommands: View {
+  @ObservedObject var model: ContextModel
+
+  var body: some View {
+    Text("Current Project: \(model.selectedProject?.name ?? "None")")
+    Button("Send to Cursor  \(HotKeyCenter.shared.spec(for: .sendToCursor).label)") {
+      Task { await model.sendToCursor() }
+    }
+    Button("Return to ChatGPT  \(HotKeyCenter.shared.spec(for: .returnToChatGPT).label)") {
+      Task { await model.returnToChatGPT() }
+    }
+    Menu("Switch Project") {
+      ForEach(model.projects.filter { $0.archivedAt == nil }) { project in
+        Button(project.name) {
+          model.selectedProjectId = project.id
+          Task { try? await model.loadProject(project.id) }
+          model.report("Current project: \(project.name).")
+        }
       }
     }
+    Button("Recent Activity") {
+      model.openMainWindow(area: "activity")
+      Task { await model.loadRecentTasks() }
+    }
+    Divider()
+    Button("Open ContextBridge") {
+      model.openMainWindow(area: "project")
+    }
+    Button("Settings") { openSettings() }
+    Button("Quit") { NSApp.terminate(nil) }
   }
 }
 
@@ -59,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   let model = ContextModel()
   private var sawWindow = false
   private var fallback: NSWindow?
+  private var settingsFallback: NSWindow?
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     NSApp.setActivationPolicy(.accessory)
@@ -67,7 +94,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     HotKeyCenter.shared.install(model: model)
     TransferFeedback.prepare()
     model.detectPermissions()
-    Task { await model.refresh() }
+    NotificationCenter.default.addObserver(
+      forName: .contextBridgeSettings,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      Task { @MainActor in
+        self?.revealSettingsWindow()
+      }
+    }
+    Task {
+      await model.refresh()
+      if model.accessibility != "trusted" || model.selectedProjectId == nil {
+        revealMainWindow()
+      }
+    }
+  }
+
+  func revealMainWindow() {
+    NSApp.activate(ignoringOtherApps: true)
+    ensureVisibleWindow()
+  }
+
+  func revealSettingsWindow() {
+    NSApp.activate(ignoringOtherApps: true)
+    if let window = NSApp.windows.first(where: { $0.title == "Settings" }) {
+      window.makeKeyAndOrderFront(nil)
+      return
+    }
+    if settingsFallback == nil {
+      let window = NSWindow(
+        contentRect: NSRect(x: 0, y: 0, width: 640, height: 460),
+        styleMask: [.titled, .closable, .miniaturizable, .resizable],
+        backing: .buffered,
+        defer: false
+      )
+      window.title = "Settings"
+      window.contentView = NSHostingView(rootView: ProductSettings().environmentObject(model))
+      window.center()
+      settingsFallback = window
+    }
+    settingsFallback?.makeKeyAndOrderFront(nil)
   }
 
   @objc func sendToCursor(_ pboard: NSPasteboard, userData: String, error: NSErrorPointer) {
@@ -125,6 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       )
       window.title = "ContextBridge"
       window.contentView = NSHostingView(rootView: TransferRoot().environmentObject(model))
+      window.setContentSize(NSSize(width: 920, height: 620))
       window.center()
       fallback = window
     }
@@ -132,6 +200,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     NSApp.activate(ignoringOtherApps: true)
     sawWindow = true
   }
+}
+
+extension Notification.Name {
+  static let contextBridgeReveal = Notification.Name("contextbridge.reveal")
+  static let contextBridgeSettings = Notification.Name("contextbridge.settings")
 }
 
 @MainActor
@@ -176,6 +249,13 @@ final class ContextModel: ObservableObject {
   @Published var manageSection = "Work"
   @Published var showWorkspaceExperiment = false
   @Published var showRecentTasks = false
+  @Published var productArea = "project"
+  @Published var showCreateProject = false
+  @Published var showRenameProject = false
+  @Published var showAdvancedManage = false
+  @Published var showArchivedProjects = false
+  @Published var projectDraftName = ""
+  @Published var recovery: RecoveryItem?
   @Published var recentTasks: [HandoffRow] = []
   @Published var observedWebURLs: [String: String] = [:]
   @Published var observedConversationIds: [String: String] = [:]
@@ -231,9 +311,22 @@ final class ContextModel: ObservableObject {
   }
 
   var visibleProjects: [ProjectRow] {
+    let source = showArchivedProjects ? projects : projects.filter { $0.archivedAt == nil }
     let needle = projectQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-    if needle.isEmpty { return projects }
-    return projects.filter { $0.name.localizedCaseInsensitiveContains(needle) }
+    if needle.isEmpty { return source }
+    return source.filter { $0.name.localizedCaseInsensitiveContains(needle) }
+  }
+
+  func openMainWindow(area: String) {
+    productArea = area
+    showManage = false
+    showRecentTasks = false
+    NSApp.activate(ignoringOtherApps: true)
+    if let window = NSApp.windows.first(where: { $0.canBecomeMain }) {
+      window.makeKeyAndOrderFront(nil)
+    } else {
+      NotificationCenter.default.post(name: .contextBridgeReveal, object: nil)
+    }
   }
 
   func refresh() async {
@@ -378,6 +471,7 @@ final class ContextModel: ObservableObject {
     sessions = try await api.sessions(projectId: id)
     conversations = try await api.conversations(projectId: id)
     bindings = try await api.bindings(projectId: id)
+    await loadRecentTasks()
     let approved = Set(messages.map(\.id))
     knownApprovedIds.formUnion(approved)
     knownDraftIds.formUnion(drafts.map(\.id))
@@ -417,7 +511,10 @@ final class ContextModel: ObservableObject {
     await perform {
       _ = try await self.api.archive(id: id)
       self.projects = try await self.api.projects()
-      self.notice = "Archived the project. Restore it from the project list when you need it again."
+      if self.selectedProjectId == id {
+        self.selectedProjectId = self.projects.first { $0.archivedAt == nil }?.id
+      }
+      self.notice = "Archived the project."
     }
   }
 
@@ -1618,6 +1715,18 @@ struct SettingsPane: View {
   }
 }
 
+struct RecoveryItem: Identifiable {
+  let id = UUID()
+  let message: String
+}
+
+struct ReceiptRow: Identifiable, Decodable {
+  let id: String
+  let checkName: String
+  let detail: String
+  let createdAt: String
+}
+
 struct ProjectRow: Identifiable, Decodable {
   let id: String
   let name: String
@@ -1632,6 +1741,8 @@ struct MemoryRow: Identifiable, Decodable, Hashable {
   let role: String
   let text: String
   let captureMethod: String
+  let capturedAt: String?
+  let authorizationStatus: String?
 }
 
 struct SessionRow: Identifiable, Decodable, Hashable {
@@ -1887,6 +1998,10 @@ struct CoreAPI {
 
   func handoffs(projectId: String) async throws -> [HandoffRow] {
     try await send("GET", "/api/v1/projects/\(projectId)/handoffs")
+  }
+
+  func receipts(handoffId: String) async throws -> [ReceiptRow] {
+    try await send("GET", "/api/v1/handoffs/\(handoffId)/receipts")
   }
 
   func saveHandoffResult(handoffId: String, text: String) async throws -> HandoffRow {

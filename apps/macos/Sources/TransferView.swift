@@ -2,27 +2,8 @@ import Carbon
 import SwiftUI
 
 struct TransferRoot: View {
-  @EnvironmentObject private var model: ContextModel
-
   var body: some View {
-    if model.showManage {
-      ManageRoot()
-    } else if model.showRecentTasks {
-      RecentTasksView()
-    } else if model.showWorkspaceExperiment {
-      VStack(spacing: 0) {
-        HStack {
-          Button("Back to transfers") { model.showWorkspaceExperiment = false }
-          Spacer()
-          Text("Paused workspace experiment")
-            .foregroundStyle(.secondary)
-        }
-        .padding(12)
-        WorkspaceRoot()
-      }
-    } else {
-      TransferView()
-    }
+    ProductRoot()
   }
 }
 
@@ -169,29 +150,4 @@ struct RecentTasksView: View {
     .frame(minWidth: 720, minHeight: 360)
     .task { await model.loadRecentTasks() }
   }
-}
-
-private func hotKeySpec(from press: KeyPress) -> HotKeySpec? {
-  var modifiers: UInt32 = 0
-  if press.modifiers.contains(.control) { modifiers |= UInt32(controlKey) }
-  if press.modifiers.contains(.option) { modifiers |= UInt32(optionKey) }
-  if press.modifiers.contains(.shift) { modifiers |= UInt32(shiftKey) }
-  if press.modifiers.contains(.command) { modifiers |= UInt32(cmdKey) }
-  guard modifiers != 0 else { return nil }
-  let key: UInt32?
-  switch press.key {
-  case .leftArrow: key = UInt32(kVK_LeftArrow)
-  case .rightArrow: key = UInt32(kVK_RightArrow)
-  case KeyEquivalent("s"): key = UInt32(kVK_ANSI_S)
-  case KeyEquivalent("p"): key = UInt32(kVK_ANSI_P)
-  case KeyEquivalent("c"): key = UInt32(kVK_ANSI_C)
-  case KeyEquivalent("g"): key = UInt32(kVK_ANSI_G)
-  case KeyEquivalent("m"): key = UInt32(kVK_ANSI_M)
-  case KeyEquivalent("j"): key = UInt32(kVK_ANSI_J)
-  case KeyEquivalent("l"): key = UInt32(kVK_ANSI_L)
-  case KeyEquivalent("r"): key = UInt32(kVK_ANSI_R)
-  default: key = nil
-  }
-  guard let key else { return nil }
-  return HotKeySpec(key: key, modifiers: modifiers)
 }
