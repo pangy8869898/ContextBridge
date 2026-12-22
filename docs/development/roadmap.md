@@ -6,18 +6,17 @@ Current status lives in the [capability matrix](../integrations/capability-matri
 
 - **Packets.** Immutable packets, canonical JSON hashing, the privacy scanner, file transfers, receipts, recovery, and the CLI.
 - **Core server.** The loopback HTTP API, the dashboard, and the clipboard paste box.
-- **MCP.** Streamable HTTP with twelve tools, per-application credentials, and the stdio proxy with `--token-file`.
+- **MCP.** Streamable HTTP with sixteen tools, per-application credentials, and the stdio proxy with `--token-file`. Listing a handoff does not start an application.
+- **Native transfers.** The menu-bar app sends the latest completed ChatGPT response to Cursor and returns the latest Cursor report to the originating ChatGPT conversation. A trusted live check of that capture and insertion path verified both directions on 2026-12-21. ContextBridge button delivery still needs Accessibility on the current app copy. The workspace redesign is paused.
 - **Memory.** Project memory with keyword search, drafts and approval, context sessions (review, activate, expire, close, revoke), conversation bindings, and the session capture endpoint.
 - **macOS app.** The SwiftUI app over the loopback API.
-- **Live checks.** Cursor connected and called a tool. Claude Desktop connected, retrieved approved memory, and saved a draft.
+- **Live checks.** Cursor and Claude Desktop connected. Bidirectional project-memory transfer was observed, including source and approval status.
 
 ## Blockers
 
 | Blocker                                | Effect                                                                                                              | Next step                                                                                                                                     |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cursor credential scope                | The Claude Desktop → Cursor transfer cannot finish. The active Cursor credential does not include the test project. | The person creates a Cursor credential for that project, updates the token file, and asks Cursor to call `get_project_context`.               |
-| Live handshake recording not observed  | The Core now records authenticated MCP requests. A live Cursor or Claude Desktop call against this build has not been recorded yet. | Restart the Core, call a tool from the real application, and confirm diagnostics show that client as connected.                               |
-| Live revocation refusal not observed   | Revocation is tested only in automated tests.                                                                       | Ask the application to retrieve after revoking, and record the `SESSION_INACTIVE` refusal.                                                    |
+| Cursor MCP after the runtime switch    | The Cursor config points at the installed runtime, and the proxy is not running.                                    | Turn the ContextBridge server off and on in Cursor, then open a new agent chat.                                                               |
 | ChatGPT MCP                            | No ChatGPT tool call has been observed.                                                                             | Configure the ChatGPT app's stdio server and record whether it calls a tool.                                                                  |
 | Draft approval in the macOS app        | The Memory pane has an Approve control. It has not been live-tested.                                                | Approve one draft in the running app and confirm the record becomes shared only after that action.                                             |
 | Live ChatGPT browser check             | The browser experiment has run only on fixtures.                                                                    | Run the unpacked check on a real tab (see `experiments/browser-compatibility/README.md`), then decide whether an extension is worth building. |
@@ -29,13 +28,13 @@ Current status lives in the [capability matrix](../integrations/capability-matri
 ## Next
 
 - **Automatic capture.** An Accessibility or extension adapter feeds confirmed-binding capture into `capture-message` as drafts. It needs a trusted probe that can see chat text, which so far it cannot.
-- **Conversation reopening.** Live-test reopening ChatGPT and Claude Desktop chats from stored bindings.
+- **Conversation reopening.** Claude Desktop reopen was observed from a stored binding. ChatGPT reopen still needs a pasted thread link. A person can mark a stored link stale. The application still does not report that a chat is gone.
 - **Packaging.** A signed app and a launch agent for the Core.
 
 ## Later
 
 - **Redaction of attachment bytes.**
-- **Insertion without sending.** Insertion into a composer, only with an explicit per-use confirmation, and never pressing Send.
+- **Insertion without sending.** The insertion path is implemented. Live verification still needs Accessibility re-granted to the current ad-hoc signed copy. Send is never pressed.
 
 ## Future direction (not implemented)
 

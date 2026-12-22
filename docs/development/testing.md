@@ -4,15 +4,18 @@
 
 ## Current result
 
-The suite is 88 tests. That count passed when last run on 2026-12-20.
+The suite is 102 tests. That count passed when last run on 2026-12-21. Bidirectional memory transfer, repeated application switching, stale conversation bindings, a slow Core start, a Core restart during `tools/list`, a Core that stays down, runtime self-upgrade, duplicate Claude bindings, duplicate clipboard capture, the host-probe hang check, and the Alpha store workflow are covered inside existing files.
 
 | Package                               | Files | Tests | Covers                                                                                                                                             |
 | ------------------------------------- | ----- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/privacy`                    | 1     | 15    | Secret and personal-data detection, redaction into a child packet.                                                                                 |
 | `packages/protocol`                   | 4     | 18    | Canonical JSON and the known hash vector, schemas, selection scopes, composer checks.                                                              |
 | `experiments/browser-compatibility`   | 2     | 15    | Fixture page extraction and composer state. No live site.                                                                                          |
-| `packages/core`                       | 9     | 38    | Store, path confinement, recovery, HTTP auth and origin rules, MCP protocol and authorization, memory, sessions, bindings, capture, project restore, handshake recording, app lifecycle. |
+| `packages/core`                       | 11    | 45    | Store, path confinement, recovery, HTTP auth and origin rules, MCP protocol and authorization, memory, sessions, bindings, stale links, capture, bidirectional transfer, Alpha acceptance workflow, project restore, handshake recording, runtime install, app lifecycle, native handoffs. |
 | Root `tests/no-model-runtime.test.ts` | 1     | 2     | No model, embedding, or provider SDK dependency. No provider call, vendor CLI spawn, or private ChatGPT API.                                       |
+| Root `tests/host-probe.test.ts`       | 1     | 1     | Host process listing stays off the UI thread, a large listing finishes, and a stuck command times out. Copy after revoke stays disabled in source. |
+| Root `tests/workspace-hybrid.test.ts` | 1     | 1     | Official ChatGPT and Grok web panels, isolated persistent data stores, and native Cursor orchestration stay distinct. |
+| Root `tests/native-handoff.test.ts`   | 1     | 2     | Native ChatGPT and Cursor transfers stay user-triggered and never press Send. Draft preservation, Unicode, multiline text, long messages, and exact composer readback are checked without touching a live app. |
 
 The MCP tests connect a real `@modelcontextprotocol/client` to the Core over loopback. They negotiate `2025-11-25` through `initialize` and `2026-07-28` through `server/discover`. They also cover tool schemas, credential authentication and revocation, project scope, cross-client refusal, packet approval, reply drafts, session expiry, and the session target check.
 
@@ -32,6 +35,9 @@ Run these yourself. Record the date and the result in [integration results](../v
 3. **Draft.** Ask the application to call `save_interaction_draft`. Confirm the new record is `draft` and attributed to that client.
 4. **Revocation.** Revoke the session, then ask for retrieval again. Expect `SESSION_INACTIVE`.
 5. **Transfer.** Approve the draft, activate a session for a second application, and retrieve it there.
+6. **Native handoff.** Choose a disposable project, then run Send to Cursor and Return to ChatGPT. Confirm the stored ChatGPT response, the associated Cursor report, and whether each delivery was copied or inserted. Do not press Send. Success is insertion only after the destination composer has been read back.
+7. **Latest response and return.** Confirm that Send to Cursor uses the latest completed ChatGPT response and that Return to ChatGPT uses the latest completed Cursor report. Confirm that ChatGPT insertion is refused when the originating conversation cannot be verified. Returning a report does not approve project memory.
+8. **Latest-response live check.** With ChatGPT and Cursor open on completed replies, compile `apps/macos/Sources/ComposerDraft.swift`, `apps/macos/Sources/AXSupport.swift`, `apps/macos/Sources/ComposerInsertion.swift`, `apps/macos/Sources/LatestResponse.swift`, and `apps/macos/Tests/LatestResponseLive.swift`, then run the binary with `--live`. The check restores each composer and never presses Send. Repeat the older synthetic composer-insertion live check only if a regression is suspected.
 
 ## Formatting and lint
 

@@ -69,7 +69,12 @@ export async function forwardMcpLine(input: {
   } catch {
     // The Core returns the parse error. Forward the bytes unchanged.
   }
-  const response = await post(endpoint, headers, line);
+  let response: { status: number; body: string };
+  try {
+    response = await postWithRetry(endpoint, headers, line);
+  } catch {
+    return jsonRpcError(line, 'The ContextBridge Core is not reachable on loopback.') ?? undefined;
+  }
   if (response.status === 202 || response.body.length === 0) return undefined;
   if (response.status === 401 || response.status === 403) {
     return jsonRpcRefusal(line, response.body) ?? response.body;
@@ -96,6 +101,18 @@ function jsonRpcRefusal(line: string, body: string): string | undefined {
   } catch {
     // Keep the generic refusal. The HTTP body is not a JSON-RPC response.
   }
+  return jsonRpcError(line, message);
+}
+
+function jsonRpcError(line: string, message: string): string | undefined {
+  let id: unknown;
+  try {
+    const request = JSON.parse(line) as { id?: unknown };
+    if (request.id === undefined) return undefined;
+    id = request.id;
+  } catch {
+    return undefined;
+  }
   return JSON.stringify({
     jsonrpc: '2.0',
     id,
@@ -120,6 +137,33 @@ export async function runMcpStdio(input: {
       input.stderr.write(`${message}\n`);
     }
   }
+}
+
+const RETRY_DELAYS_MS = [40, 80, 160, 320, 640];
+
+async function postWithRetry(
+  endpoint: URL,
+  headers: Record<string, string>,
+  body: string,
+): Promise<{ status: number; body: string }> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
+    try {
+      return await post(endpoint, headers, body);
+    } catch (error) {
+      lastError = error;
+      const delay = RETRY_DELAYS_MS[attempt];
+      if (delay === undefined) break;
+      await sleep(delay);
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('The ContextBridge Core is not reachable on loopback.');
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 }
 
 function post(

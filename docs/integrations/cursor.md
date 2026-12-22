@@ -2,11 +2,11 @@
 
 Client id `cursor`, bundle `com.todesktop.230313mzl4w4u92`. Some builds localize the display name as Grok Build. It is the same application. The model Cursor uses, such as a Grok model, is not the client id.
 
-Status: MCP connectivity and authorized memory retrieval are verified. See the [capability matrix](capability-matrix.md) and the [2026-12-20 results](../validation/integration-results.md#2026-12-20-claude-desktop-to-cursor).
+Status: MCP connectivity and authorized memory retrieval were verified on 2026-12-18 and 2026-12-20. On 2026-12-21 the Cursor config was pointed at the installed runtime. Cursor has not started that proxy again, so live connectivity on the installed runtime is not yet observed. The same day, a trusted live check inserted a ChatGPT response into the Cursor Agent composer. The installed ContextBridge menu-bar Send to Cursor action later refused because Accessibility was `permission_required`. See the [capability matrix](capability-matrix.md) and the [2026-12-21 results](../validation/integration-results.md#2026-12-21-installed-app-lifecycle-and-menu-bar-permission-check).
 
 ## Setup
 
-1. Start the Core: `node packages/core/dist/cli.js serve`.
+1. Start the Core from the macOS app, or with `node packages/core/dist/cli.js serve`. `contextbridge install-runtime` copies the built Core into the storage directory. Point the Cursor MCP entry at that installed CLI.
 2. Create a credential that includes **every project Cursor should read from**:
 
    ```bash
@@ -26,7 +26,7 @@ Status: MCP connectivity and authorized memory retrieval are verified. See the [
          "type": "stdio",
          "command": "<absolute path to node>",
          "args": [
-           "<repo>/packages/core/dist/cli.js",
+           "<installed-runtime>/packages/core/dist/cli.js",
            "mcp-stdio",
            "--token-file",
            "<home>/.contextbridge/config/cursor-mcp.env"
@@ -44,12 +44,16 @@ A remote HTTP entry (`url` plus `headers`) is also documented by Cursor. It need
 
 ## Use
 
-- **Memory.** Create a context session with target Cursor and activate it. Then ask the agent to call `get_active_session`, followed by `get_project_context` or `search_project_memory`.
+- **Memory.** Create a context session with target Cursor and activate it. Then ask the agent to call `get_active_session`, followed by `get_project_context` or `search_project_memory`. The project rule `.cursor/rules/contextbridge-continue.mdc` asks Cursor to do that when the person asks to continue a ContextBridge project. The rule does not submit a prompt.
 - **Packets.** Approve a packet for client `cursor`. Then ask the agent to call `get_inbox` and `get_packet`, and to return a reply with `save_reply_draft`. The walkthrough is in [`handoffs/cursor/README.md`](../../handoffs/cursor/README.md).
+- **Tasks.** With an active Cursor session, `list_pending_handoffs` shows authorized tasks without text. `get_handoff` retrieves one task. `save_handoff_result` stores the execution result as a draft. These calls do not start Cursor or inference.
 
 ## Limits
 
-- **No conversation link.** Cursor documents prompt, command, and rule deeplinks. None of them creates or reopens an agent chat, and Cursor exposes no conversation id. ContextBridge cannot bind to a Cursor chat.
+- **No conversation link.** Cursor documents prompt, command, and rule deeplinks. None of them reopens an existing agent chat, and Cursor exposes no conversation id. ContextBridge cannot bind to a Cursor chat.
+- **Prompt deeplink.** On 2026-12-21 `cursor://anysphere.cursor-deeplink/prompt` opened a confirmation dialog that showed the exact prompt. Create Chat was not pressed. That dialog is not insertion into the current Agent composer.
+- **Agent composer.** When Cursor is frontmost, the Agent composer is a settable Accessibility text area with placeholder `Send follow-up`. A window walk often finds no text fields, so insertion uses the focused composer. On 2026-12-21 a trusted live check activated Cursor, preserved an unsent draft, inserted multiline and long messages, and independently verified the composer contents. Send was never pressed. ContextBridge can insert there only after Accessibility is granted.
+- **Latest response.** Cursor splits a reply across short static texts. Reconstructing that reply is not exact. The last Copy message control inside the Chat transcript yields the latest completed Agent report. On 2026-12-21 a trusted live check recovered the exact 230-character report and restored the previous clipboard. Send was not pressed.
 - **Status display.** MCP state becomes `connected` after the Core records an authenticated request. A handshake is not memory retrieval.
 
 ## Remove

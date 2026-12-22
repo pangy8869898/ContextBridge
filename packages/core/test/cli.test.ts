@@ -1,6 +1,8 @@
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { sealPacket } from '@contextbridge/protocol';
 import { describe, expect, it } from 'vitest';
@@ -88,6 +90,45 @@ describe('CLI', () => {
       true,
     );
     expect(JSON.stringify(history)).not.toContain('submitted-to-model');
+  });
+
+  it('installs a runtime that does not depend on the checkout path', () => {
+    const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+    const cli = path.join(repo, 'packages/core/dist/cli.js');
+    if (!existsSync(cli)) {
+      throw new Error('Missing packages/core/dist/cli.js. Run pnpm run build first.');
+    }
+    const storage = path.join(tempDir(), 'storage');
+    const stdout: string[] = [];
+    const code = main(['--storage', storage, '--json', 'install-runtime'], {
+      stdout: (line) => stdout.push(line),
+      stderr: () => undefined,
+    });
+    expect(code).toBe(0);
+    const installed = JSON.parse(stdout.join('\n')) as { cli: string; root: string };
+    expect(installed.cli.startsWith(storage)).toBe(true);
+    expect(existsSync(installed.cli)).toBe(true);
+    let usage = '';
+    try {
+      execFileSync(process.execPath, [installed.cli], { encoding: 'utf8' });
+    } catch (error) {
+      const failed = error as { stdout?: string; stderr?: string };
+      usage = `${failed.stdout ?? ''}${failed.stderr ?? ''}`;
+    }
+    expect(usage).toContain('ContextBridge moves selected text');
+    const upgrade = main(['--storage', storage, '--json', 'install-runtime'], {
+      stdout: (line) => stdout.push(line),
+      stderr: () => undefined,
+    });
+    expect(upgrade).toBe(0);
+    expect(existsSync(installed.cli)).toBe(true);
+    const fromInstalled: string[] = [];
+    const upgraded = execFileSync(process.execPath, [installed.cli, '--storage', storage, '--json', 'install-runtime'], {
+      encoding: 'utf8',
+    });
+    fromInstalled.push(upgraded);
+    expect(existsSync(installed.cli)).toBe(true);
+    expect(JSON.parse(fromInstalled.join('')).cli).toBe(installed.cli);
   });
 });
 

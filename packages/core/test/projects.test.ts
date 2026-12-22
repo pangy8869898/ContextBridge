@@ -162,9 +162,21 @@ describe('project management and recorded MCP activity', () => {
       headers: { accept: ACCEPT },
     });
     expect(handshake.status).toBe(200);
+    expect(JSON.stringify(handshake.body)).toMatch(/get_active_session/);
+    expect(JSON.stringify(handshake.body)).toMatch(/another application/);
+    expect(JSON.stringify(handshake.body)).toMatch(/does not submit messages/);
     const afterHandshake = diagnostics(store);
     expect(afterHandshake.mcp.handshakeObserved).toBe(true);
     expect(afterHandshake.mcp.cursor).toBe('connected');
+    expect(afterHandshake.clients.find((item) => item.clientId === 'cursor')).toEqual(
+      expect.objectContaining({
+        credentialValid: true,
+        projectAuthorized: true,
+        toolsDiscovered: false,
+        activeSession: false,
+        retrievalRecorded: false,
+      }),
+    );
     expect(JSON.stringify(afterHandshake)).not.toContain(cursor.token);
     const idle = call(store, cursor.token, 'get_active_session', {});
     expect(idle.sessions).toEqual([]);

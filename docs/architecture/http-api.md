@@ -28,7 +28,7 @@ Errors look like `{ "error": { "code": "…", "message": "…" } }`, with no sta
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 400    | `HOST`, `SCHEMA_INVALID`                                                                                                                                                                   |
 | 401    | `UNAUTHORIZED`                                                                                                                                                                             |
-| 403    | `ORIGIN`, `PATH_REFUSED`, `NOT_APPROVED`, `PROJECT_SCOPE`, `SESSION_INACTIVE`, `SESSION_EXPIRED`, `SESSION_CLIENT`                                                                         |
+| 403    | `ORIGIN`, `PATH_REFUSED`, `NOT_APPROVED`, `PROJECT_SCOPE`, `SESSION_INACTIVE`, `SESSION_EXPIRED`, `SESSION_CLIENT`, `BINDING_STALE`                                                         |
 | 404    | `NOT_FOUND` and every `*_MISSING` code (project, packet, transfer, credential, draft, message, file, session, binding)                                                                     |
 | 409    | `PRIVACY_REVIEW_REQUIRED`, `CONFIRMATION_REQUIRED`, `STALE_PACKET`, `GITIGNORE_REQUIRED`, `HASH_MISMATCH`, `INVALID_STATE`, `PROJECT_ARCHIVED`, `BINDING_MISMATCH`, `BINDING_DUPLICATE`, `DESTINATION_MISMATCH` |
 | 413    | `PAYLOAD_TOO_LARGE`, `PACKET_TOO_LARGE`, `CONTEXT_TOO_LARGE`                                                                                                                               |
@@ -39,11 +39,11 @@ Errors look like `{ "error": { "code": "…", "message": "…" } }`, with no sta
 
 | Method | Path                           | Body                                                                                   | Result                                          |
 | ------ | ------------------------------ | -------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| GET    | `/api/v1/health`               |                                                                                        | `{ status, protocol, bind }`                    |
+| GET    | `/api/v1/health`               |                                                                                        | `{ status, protocol, bind, migration, runtime }` |
 | GET    | `/api/v1/status`               |                                                                                        | Projects, recent transfers, operations, clients |
 | GET    | `/api/v1/clients`              |                                                                                        | Static client list                              |
 | GET    | `/api/v1/adapters`             |                                                                                        | Declared capability states per application      |
-| GET    | `/api/v1/diagnostics`          |                                                                                        | Store and MCP diagnostics                       |
+| GET    | `/api/v1/diagnostics`          |                                                                                        | Store diagnostics, recorded MCP activity, and per-client credential, session, and retrieval checks |
 | GET    | `/api/v1/projects`             |                                                                                        | Projects                                        |
 | POST   | `/api/v1/projects`             | `{ name, rootPath? }`                                                                  | Project                                         |
 | GET    | `/api/v1/projects/:id`         |                                                                                        | Project                                         |
@@ -98,6 +98,7 @@ Errors look like `{ "error": { "code": "…", "message": "…" } }`, with no sta
 | POST   | `/api/v1/bindings`                    | `{ projectId, clientId, label, externalRef?, workspaceRef?, conversationId? }`                                    | Binding (`unverified`)     |
 | POST   | `/api/v1/bindings/:id/update`         | `{ label?, externalRef?, workspaceRef? }`                                                                         | Binding                    |
 | POST   | `/api/v1/bindings/:id/confirm`        | `{}`                                                                                                              | Binding (`user_confirmed`) |
+| POST   | `/api/v1/bindings/:id/stale`          | `{}`                                                                                                              | Binding marked stale       |
 | POST   | `/api/v1/bindings/:id/remove`         | `{}`                                                                                                              | Removed binding            |
 
 ## Context sessions
@@ -106,7 +107,7 @@ Errors look like `{ "error": { "code": "…", "message": "…" } }`, with no sta
 | ------ | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ |
 | GET    | `/api/v1/projects/:id/context-sessions`        |                                                                                                                                                              | Sessions           |
 | POST   | `/api/v1/context-sessions`                     | `{ projectId, ttlSeconds? }`                                                                                                                                 | `project_selected` |
-| GET    | `/api/v1/context-sessions/:id`                 |                                                                                                                                                              | Session            |
+| GET    | `/api/v1/context-sessions/:id`                 |                                                                                                                                                              | Session, including whether retrieval was recorded |
 | POST   | `/api/v1/context-sessions/:id/client`          | `{ clientId, targetModel? }`                                                                                                                                 | `client_selected`  |
 | POST   | `/api/v1/context-sessions/:id/review`          | `{ mode, messageIds?, fileIds?, recentCount?, sourceClientId?, since?, byteLimit?, acknowledgeFindings?, conversationId?, workspaceId?, captureClipboard? }` | `context_reviewed` |
 | GET    | `/api/v1/context-sessions/:id/preview`         |                                                                                                                                                              | Delivery text      |
@@ -120,6 +121,24 @@ Errors look like `{ "error": { "code": "…", "message": "…" } }`, with no sta
 | GET    | `/api/v1/context-sessions/:id/events`          |                                                                                                                                                              | Session events     |
 
 Behavior is described in the [memory system](memory-system.md).
+
+## Native handoffs
+
+A handoff is selected text saved for one project and one destination. Saving it does not start an application. ContextBridge never records `submitted`. Each handoff has a task id, optional conversation and binding ids, a result status of `none`, `draft`, or `approved`, and a lifecycle of `created`, `delivered`, `awaiting_execution`, `result_captured`, `result_returned`, `completed`, `failed`, or `cancelled`. Lifecycle moves only when the corresponding evidence is recorded. Copied is not delivered. A result draft is not approved project memory.
+
+| Method | Path                                         | Body                                                                 | Result                                      |
+| ------ | -------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------- |
+| POST   | `/api/v1/handoffs`                           | `{ projectId, sourceClient, destinationClient, text, confirm: true, conversationId?, bindingId? }` | Handoff (`saved`)                           |
+| GET    | `/api/v1/projects/:id/handoffs`              |                                                                      | Handoffs for that project                   |
+| GET    | `/api/v1/handoffs/:id`                       |                                                                      | Handoff                                     |
+| POST   | `/api/v1/handoffs/:id/delivery`              | `{ status, mechanism }`                                              | Delivery update. `submitted` is refused.    |
+| POST   | `/api/v1/handoffs/:id/conversation`          | `{ conversationCheck, conversationId? }`                             | `thread_id` or `content_fallback`           |
+| POST   | `/api/v1/handoffs/:id/result`                | `{ text, confirm: true }`                                            | Stores a draft execution report             |
+| POST   | `/api/v1/handoffs/:id/result/delivery`       | `{ status, mechanism }`                                              | Result delivery. Inserted completes the task. |
+| POST   | `/api/v1/handoffs/:id/fail`                  | `{ detail }`                                                         | Marks the task failed                       |
+| POST   | `/api/v1/handoffs/:id/cancel`                |                                                                      | Marks the task cancelled                    |
+| POST   | `/api/v1/handoffs/:id/result/approve`        |                                                                      | Approves a draft task result.               |
+| GET    | `/api/v1/handoffs/:id/receipts`              |                                                                      | Receipts                                    |
 
 ## Recovery
 

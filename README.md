@@ -22,7 +22,7 @@ Every AI application keeps its own history. A decision made in one chat does not
 - **Keeps project memory in one place.** Approved notes and decisions live in a local SQLite store, organized by project.
 - **Lets each application read only what you authorize.** A context session grants one application a fixed set of approved records for a limited time. You can close or revoke it at any time.
 - **Brings work back as drafts.** An application can save its output to ContextBridge. Nothing becomes shared memory until you approve it.
-- **Works with what you already pay for.** Applications connect over MCP where they support it. Everywhere else, the clipboard works. ContextBridge never chooses or calls a model, never presses Send, and never reads another product's private API.
+- **Works with what you already pay for.** ChatGPT and Cursor stay in their own windows. ContextBridge sends selected text between them. Applications connect over MCP where they support it. Everywhere else, the clipboard works. ContextBridge never chooses or calls a model, never presses Send, and never reads another product's private API.
 
 ## Workflow
 
@@ -67,7 +67,7 @@ flowchart LR
   S --> DB
 ```
 
-One local Node.js process owns the database and serves a loopback HTTP API, a dashboard, and a Streamable HTTP MCP endpoint with twelve tools. A SwiftUI macOS app manages projects, memory, and sessions through that API. See [system design](docs/architecture/system-design.md).
+One local Node.js process owns the database and serves a loopback HTTP API, a dashboard, and a Streamable HTTP MCP endpoint with sixteen tools. A SwiftUI macOS app sends selected text between the installed ChatGPT and Cursor apps. The original applications stay in their own windows. See [system design](docs/architecture/system-design.md).
 
 The interactive product demo and the architecture visualization are in [`apps/showcase`](apps/showcase/README.md). The demo is a browser simulation with sample data. It does not read `~/.contextbridge` and does not call an AI application.
 
@@ -84,27 +84,29 @@ The showcase source is in this repository. GitHub Pages is not published yet. Se
 
 ## Verified so far
 
-Observed with the real applications on 2026-12-18. Evidence is in [integration results](docs/validation/integration-results.md). A handshake is not interoperability: each later step is recorded separately.
+Observed with the real applications. Evidence is in [integration results](docs/validation/integration-results.md). A handshake is not interoperability: each later step is recorded separately.
 
-- **Claude Desktop.** It connected over MCP, retrieved approved project memory from an active session (`get_project_context` and `search_project_memory`), and saved its result back as a draft. The draft was then approved and the session revoked.
-- **Cursor.** It connected over MCP, listed the ContextBridge tools in an agent chat, and called `get_active_session`.
-- **Authorization boundary.** Retrieval is limited to the session's application, project, and selected records, and stops after the session expires, closes, or is revoked. This is covered by the automated suite.
-- **Model independence.** The suite is 82 automated tests, including a check that the code depends on no model, embedding, or provider SDK.
+- **Claude Desktop.** It connected over MCP, retrieved approved project memory from an active session, and saved its result back as a draft. It later retrieved a Cursor contribution with source and approval status. After a Core restart, a full Claude quit and reopen restored the installed-runtime handshake.
+- **Cursor.** It connected over MCP, retrieved an approved Claude Desktop record, and saved a draft. On 2026-12-21 the config was pointed at the installed runtime. Cursor has not started that proxy again.
+- **ChatGPT.** Continue copied approved text. The text was not inserted, and Send was not pressed. No ChatGPT tool call has been observed.
+- **Authorization boundary.** Retrieval is limited to the session's application, project, and selected records, and stops after the session expires, closes, or is revoked.
+- **Model independence.** The suite is 96 automated tests, including a check that the code depends on no model, embedding, or provider SDK.
 
 ## Integration status
 
 | Application    | MCP connection           | Memory retrieval             | Drafts back                  | Clipboard                    |
 | -------------- | ------------------------ | ---------------------------- | ---------------------------- | ---------------------------- |
-| Claude Desktop | Implemented and verified | Implemented and verified     | Implemented and verified     | Implemented, not live-tested |
-| Cursor         | Implemented and verified | Implemented, not live-tested | Implemented, not live-tested | Implemented, not live-tested |
-| ChatGPT        | In progress              | In progress                  | In progress                  | Implemented, not live-tested |
+| Claude Desktop | Implemented and verified | Implemented and verified     | Implemented and verified     | Implemented and verified |
+| Cursor         | Implemented and verified | Implemented and verified     | Implemented and verified     | Implemented and verified |
+| ChatGPT        | In progress              | In progress                  | In progress                  | Implemented and verified for copy |
+| Grok           | Unsupported              | Unsupported                  | Unsupported                  | Clipboard fallback |
 
 | Capability                                          | Status                                                                                                                                                  |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cross-application transfer, Claude Desktop → Cursor | In progress. The Claude Desktop leg was verified. Cursor retrieval has not run, because the current Cursor credential is scoped to a different project. |
-| Conversation creation, binding, and reopening       | Experimental or unsupported, depending on the application. No named conversation was created or confirmed.                                              |
-| Automatic conversation capture                      | In progress. The Core capture endpoint exists. No adapter feeds it.                                                                                     |
-| ChatGPT in a browser                                | Experimental. Fixture checks only, isolated from the Core.                                                                                              |
+| Cross-application transfer                          | Implemented and verified for Claude Desktop and Cursor. ChatGPT and Grok web panels can copy; signed-in insert is not verified.                         |
+| Conversation creation, binding, and reopening       | Claude Desktop reopen was verified from a pasted chat URL. ChatGPT and Grok web panels can store an official conversation URL. Cursor has no conversation link. |
+| Automatic conversation capture                      | Off until a conversation is linked and capture is allowed. Captured text stays a draft. Signed-in capture is not verified. Manual import remains available. |
+| ChatGPT and Grok official web panels                | Logged-out chatgpt.com and grok.com pages loaded in the workspace on 2026-12-21. Signed-in interaction is not verified.                                 |
 | Claude Code and Codex file handoff                  | Implemented, not live-tested.                                                                                                                           |
 | Automatic chat synchronization                      | Unsupported. This is not a goal.                                                                                                                        |
 | Agentic teams                                       | Planned future direction. ContextBridge does not run or coordinate agents.                                                                              |

@@ -40,15 +40,16 @@ flowchart TB
 | --------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Protocol        | `packages/protocol`                   | Packet schemas, canonical JSON, SHA-256, Markdown rendering, selection scopes, the static client list, and receipt names. No I/O.                         |
 | Privacy scanner | `packages/privacy`                    | Heuristic detection of likely secrets and personal data. Pure functions. It never edits text in place.                                                    |
-| Core store      | `packages/core/src/store.ts`, `db.ts` | SQLite through `node:sqlite`. Projects, conversations, messages, immutable packets, transfers, receipts, artifacts, credentials, and migrations 1–6.      |
+| Core store      | `packages/core/src/store.ts`, `db.ts` | SQLite through `node:sqlite`. Projects, conversations, messages, immutable packets, transfers, receipts, artifacts, credentials, native handoffs, and migrations 1–9. |
 | Memory system   | `packages/core/src/memory.ts`         | Memory records, drafts, approval, context sessions, conversation bindings, session capture, and diagnostics. See [memory system](memory-system.md).       |
 | HTTP server     | `packages/core/src/server.ts`         | One listener on `127.0.0.1`: `/api/v1`, the dashboard files, and `POST /mcp`. See [HTTP API](http-api.md).                                                |
-| MCP endpoint    | `packages/core/src/mcp.ts`            | Streamable HTTP JSON-RPC with twelve tools. See [MCP integration](mcp-integration.md).                                                                    |
-| stdio proxy     | `packages/core/src/mcp-stdio.ts`      | `contextbridge mcp-stdio` forwards line-delimited JSON-RPC from an application to `/mcp`. It never opens the database.                                    |
+| MCP endpoint    | `packages/core/src/mcp.ts`            | Streamable HTTP JSON-RPC with sixteen tools. See [MCP integration](mcp-integration.md).                                                                    |
+| stdio proxy     | `packages/core/src/mcp-stdio.ts`      | `contextbridge mcp-stdio` forwards line-delimited JSON-RPC from an application to `/mcp`. It retries a brief loopback failure and never opens the database. |
+| Installed runtime | `packages/core/src/runtime-install.ts` | `contextbridge install-runtime` copies the built Core into the storage directory. It does not edit application configuration. |
 | Adapter reports | `packages/core/src/adapters.ts`       | Declared, static capability states per application. Nothing is probed to build them.                                                                      |
 | CLI             | `packages/core/src/cli.ts`            | Store operations, `serve`, `recover`, `mcp-client`, and `mcp-stdio`.                                                                                      |
 | Dashboard       | `apps/dashboard`                      | Browser UI for packets, the clipboard paste box, read grants, and reply drafts. Served by the Core.                                                       |
-| macOS app       | `apps/macos`                          | SwiftUI window over the loopback API: projects, memory, clipboard import, conversation links, context sessions, adapter states, and Accessibility status. |
+| macOS app       | `apps/macos`                          | Native ChatGPT and Cursor transfers over the loopback API. The original applications stay in their own windows. The menu bar, configurable shortcuts, and Services run the same user-triggered actions. The paused workspace experiments remain in the tree. The previous management screens remain under Manage. Host process and config checks run off the main actor. |
 | AX diagnostic   | `apps/macos-accessibility-diagnostic` | Read-only Accessibility probe. It is not linked from the Core or the app.                                                                                 |
 | Browser test    | `experiments/browser-compatibility`   | Fixture-level ChatGPT page extraction and composer checks. The Core does not import it.                                                                   |
 
@@ -111,13 +112,18 @@ The client ids are `chatgpt`, `claude-code`, `claude-desktop`, `codex`, `cursor`
 
 On launch, the app checks `127.0.0.1:47321/api/v1/health`:
 
-- If a healthy Core answers, the app reuses it.
+- If a healthy Core answers and reports schema migration 10 or newer, the app reuses it.
+- If a healthy Core is older than this app, the app restarts a Core it started, or a leftover Core from this app bundle. It does not use an incompatible Core started from somewhere else.
 - If the port is open, health failed, and `core.pid` names a live process, the app leaves that process alone.
 - If the port is open and health failed with no live recorded process, the app reports a conflict.
 - If the port is closed, the app starts `contextbridge serve`, even when `core.pid` names a live pid. A live pid with a closed port is treated as stale, including pid reuse.
 - After starting a Core, the app waits for health and reports a recovery action if health never arrives.
 
 Quitting the app stops only a Core it started. The app reads the dashboard token from the store and does not display it.
+
+Host checks that list processes or read application config files run in `HostProbe` on a detached task. They drain the command output while the process runs, and they stop a command that exceeds its timeout. The main actor does not wait on that pipe.
+
+A Core update and a native-app rebuild are separate. `install-runtime` replaces the installed Core that MCP launchers start. Rebuilding the macOS app is required only when Swift source changes. An ad-hoc rebuild changes the app's signature hash and can drop an Accessibility grant. MCP clients keep using the installed runtime until their own configuration is reloaded.
 
 ## Differences from the research notes
 
@@ -127,5 +133,5 @@ The notes in [`docs/research/`](../research/) are the original design. The code 
 - **Transfer states.** The notes used `draft`, `staged`, `presented`, and `closed`. The code uses verification milestones instead. "The person marked this submitted" is a receipt, not a state.
 - **Empty custom selection.** `selectMessages` falls back to the last 10 messages, as AI Relay did. `packet create` does not use it, and it rejects an empty list.
 - **Privacy findings.** Any scanner finding blocks confirmation until it is acknowledged or redacted into a child packet, not only high-severity findings.
-- **Project memory and sessions.** Memory records, context sessions, conversation bindings, and the macOS app were added after the notes (migrations 4 through 6).
+- **Project memory and sessions.** Memory records, context sessions, conversation bindings, and the macOS app were added after the notes (migrations 4 through 7).
 - **Database.** The Core uses Node's built-in `node:sqlite`, with no native addon.

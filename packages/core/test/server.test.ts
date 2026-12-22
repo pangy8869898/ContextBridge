@@ -16,6 +16,8 @@ describe('local HTTP API', () => {
     const health = await request(port, { method: 'GET', path: '/api/v1/health' });
     expect(health.status).toBe(200);
     expect(JSON.parse(health.body).bind).toBe('127.0.0.1');
+    expect(JSON.parse(health.body).migration).toBe(10);
+    expect(JSON.parse(health.body).runtime).toBe('0.1.0');
     const badHost = await request(port, {
       method: 'GET',
       path: '/api/v1/projects',
@@ -145,6 +147,99 @@ describe('local HTTP API', () => {
     expect(clients.body).not.toContain(running.token);
     await running.close();
     store.close();
+  });
+
+  it('refuses a stale conversation binding over HTTP', async () => {
+    const { store, port, token, close } = await listen();
+    const created = await request(port, {
+      method: 'POST',
+      path: '/api/v1/projects',
+      token,
+      body: JSON.stringify({ name: 'Stale link' }),
+    });
+    expect(created.status).toBe(201);
+    const project = JSON.parse(created.body) as { id: string };
+    const bindingResponse = await request(port, {
+      method: 'POST',
+      path: '/api/v1/bindings',
+      token,
+      body: JSON.stringify({
+        projectId: project.id,
+        clientId: 'claude-desktop',
+        label: 'Claude chat',
+        externalRef: 'https://claude.ai/chat/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+      }),
+    });
+    expect(bindingResponse.status).toBe(201);
+    const binding = JSON.parse(bindingResponse.body) as { id: string };
+    const stale = await request(port, {
+      method: 'POST',
+      path: `/api/v1/bindings/${binding.id}/stale`,
+      token,
+      body: '{}',
+    });
+    expect(stale.status).toBe(200);
+    expect(JSON.parse(stale.body).staleAt).toBeTruthy();
+    const confirm = await request(port, {
+      method: 'POST',
+      path: `/api/v1/bindings/${binding.id}/confirm`,
+      token,
+      body: '{}',
+    });
+    expect(confirm.status).toBe(403);
+    expect(JSON.parse(confirm.body).error.code).toBe('BINDING_STALE');
+    expect(store.migrationVersion()).toBe(10);
+    await close();
+  });
+
+  it('records handoff lifecycle, conversation checks, and cancellation over HTTP', async () => {
+    const { store, port, token, close } = await listen();
+    const created = await request(port, {
+      method: 'POST',
+      path: '/api/v1/projects',
+      token,
+      body: JSON.stringify({ name: 'Lifecycle' }),
+    });
+    const project = JSON.parse(created.body) as { id: string };
+    const handoffResponse = await request(port, {
+      method: 'POST',
+      path: '/api/v1/handoffs',
+      token,
+      body: JSON.stringify({
+        projectId: project.id,
+        sourceClient: 'chatgpt',
+        destinationClient: 'cursor',
+        text: 'Implement the parser.',
+        confirm: true,
+      }),
+    });
+    expect(handoffResponse.status).toBe(201);
+    const handoff = JSON.parse(handoffResponse.body) as { id: string; lifecycle: string };
+    expect(handoff.lifecycle).toBe('created');
+    const checked = await request(port, {
+      method: 'POST',
+      path: `/api/v1/handoffs/${handoff.id}/conversation`,
+      token,
+      body: JSON.stringify({ conversationCheck: 'content_fallback' }),
+    });
+    expect(checked.status).toBe(200);
+    expect(JSON.parse(checked.body).conversationCheck).toBe('content_fallback');
+    const delivered = await request(port, {
+      method: 'POST',
+      path: `/api/v1/handoffs/${handoff.id}/delivery`,
+      token,
+      body: JSON.stringify({ status: 'inserted', mechanism: 'accessibility' }),
+    });
+    expect(JSON.parse(delivered.body).lifecycle).toBe('awaiting_execution');
+    const cancelled = await request(port, {
+      method: 'POST',
+      path: `/api/v1/handoffs/${handoff.id}/cancel`,
+      token,
+      body: '{}',
+    });
+    expect(JSON.parse(cancelled.body).lifecycle).toBe('cancelled');
+    expect(store.migrationVersion()).toBe(10);
+    await close();
   });
 });
 

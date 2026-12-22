@@ -2,130 +2,172 @@
 
 This is the persistent development backlog. Status words match the [capability matrix](../integrations/capability-matrix.md). Automated results and live results stay separate.
 
-Last update: 2026-12-20. Branch `cursor/local-core-and-dashboard`. The suite is 88 tests. Live Cursor retrieval and governance are recorded separately from that suite.
+Last update: 2026-12-21. Branch `cursor/workspace-redesign`. The suite is 102 tests. Live Cursor and Claude Desktop transfers are recorded separately from that suite. Cursor and Claude Desktop MCP configs launch the installed runtime. The multi-panel workspace redesign is paused.
+
+Each unresolved capability is classified as one of: Ready for implementation, Requires user interaction, Requires external permission, Limited by the external platform, Verified complete.
+
+## Native ChatGPT and Cursor transfers
+
+| Field | Record |
+| --- | --- |
+| Classification | Implemented for the everyday menu-bar path. Trusted capture and insertion were verified earlier. Installed-app menu-bar insertion still Requires external permission. |
+| Current implementation | The installed menu-bar app offers Send to Cursor, Return to ChatGPT, Current Project, Recent Tasks, and Settings. Schema 10 records an evidence-based lifecycle. A thread id is stored only when observed. Content matching is a fallback and is not a conversation identifier. If the originating conversation cannot be verified, automatic insertion is refused. Returning a report does not approve project memory. Insertion preserves drafts and never presses Send. |
+| Required improvements | Re-grant Accessibility to the installed ad-hoc signed copy, then verify Send to Cursor and Return to ChatGPT through the installed menu-bar actions. |
+| Dependencies | Accessibility permission and a selected project. ChatGPT still does not expose a thread id through Accessibility. |
+| Acceptance criteria | Exact content, correct destination, project association, lifecycle evidence, and a delivery status that distinguishes copied, inserted, retrieved, and submitted. Send is not pressed. Clipboard-only delivery is not insertion. |
+| Automated tests | `packages/core/test/handoff.test.ts`, `packages/core/test/server.test.ts`, and `tests/native-handoff.test.ts`. |
+| Live integration | 2026-12-21: a trusted live check captured the exact 1213-character ChatGPT response and inserted it into Cursor. Later the same day, the installed app menu-bar Send to Cursor action was triggered. Accessibility was `permission_required`, no new handoff was stored, and the Cursor composer stayed empty. Send was not pressed. |
+| Remaining blockers | Accessibility is `permission_required` on the installed ad-hoc copy. ChatGPT Accessibility still does not expose a thread id. Installed-app insertion and return have not succeeded. |
+
+## Hybrid workspace
+
+| Field | Record |
+| --- | --- |
+| Classification | Paused. Official logged-out web panels and login navigation were Verified complete before the pause. |
+| Current implementation | The workspace sources remain in the tree. The main window no longer opens them. |
+| Required improvements | None while the native ChatGPT and Cursor path is the primary objective. |
+| Dependencies | The existing Core, sessions, and approval path. |
+| Acceptance criteria | The paused experiments stay available for reference and are not the default window. |
+| Automated tests | `tests/workspace-hybrid.test.ts` and the extended binding cases in `packages/core/test/memory.test.ts`. |
+| Live integration | 2026-12-21: logged-out ChatGPT and Grok home pages loaded before the pause. Signed-in chat was not observed. |
+| Remaining blockers | Paused by product direction. |
+
+## Required manual actions
+
+These are the remaining person actions. Other work can continue without them.
+
+1. In Cursor, turn the ContextBridge MCP server off and on, then open a new agent chat and ask it to continue the project.
+2. In Claude Desktop, ask it to call `get_active_session`, then `get_project_context` for the still-active `test 1` session.
+3. Paste a real ChatGPT `codex://threads/<id>` link if ChatGPT reopen should be tested. Do not invent an id.
+4. Approve a ChatGPT or Codex MCP config edit only if ChatGPT MCP should be attempted.
+5. If Accessibility capture is wanted, grant Accessibility to the current ContextBridge copy, then press Recheck. A rebuild can drop that grant on this ad-hoc signed Mac.
+6. Approve merge, push, or publish only when release review is done.
+7. Re-grant Accessibility to the current ContextBridge copy if composer insertion should be live-tested. System Settings can still show ContextBridge as enabled after an ad-hoc rebuild. Remove that entry, add the current copy, then press Recheck.
+8. Paste the ChatGPT `codex://threads/<id>` link for the acceptance conversation if Return to ChatGPT should reopen that conversation by thread id. Do not invent an id. Without a visible thread id, return checks that the originating ChatGPT response is still on screen.
+9. Dismiss the macOS Desktop-folder prompt if a ContextBridge copy launched from the Desktop asks for that access.
 
 ## P0 — Native application reliability
 
 | Field | Record |
 | --- | --- |
-| Priority | P0 |
-| Current implementation | The macOS app reuses a healthy Core, reports a foreign listener, and starts a bundled Core when the port is closed. A live recorded pid with a closed port is treated as stale. After starting Core, the app waits for health. A fallback window is created if SwiftUI does not show one. Process checks no longer run during view layout. |
-| Required improvements | Repeated quit-and-relaunch of the same build still needs another live pass. |
+| Classification | Verified complete for the hang fix. Remaining Accessibility grant is Requires external permission. |
+| Current implementation | Host process and config checks run off the main actor, with a timeout. Core requests time out after five seconds. Launch does not double-refresh. The app reuses a healthy Core, reports a foreign listener, and starts a bundled Core when the port is closed. |
+| Required improvements | Keep the window responsive during normal project operations. |
 | Dependencies | Node.js on the Mac and the bundled Core inside `ContextBridge.app`. |
-| Acceptance criteria | Repeated launches reuse one healthy Core. A stale or reused pid with a closed port starts a new Core. A foreign listener is reported and left alone. The user does not start a terminal process for normal use. |
-| Automated tests | Lifecycle decision tests cover the stale-pid start case. |
-| Live integration | 2026-12-20: rebuilt app showed a window, reused a healthy Core on `127.0.0.1:47321`, listed projects, and reported ChatGPT, Cursor, and Claude Desktop as detected. Store migration became 6. |
-| Remaining blockers | Accessibility is still untrusted after the ad-hoc rebuild. This Mac has no signing identity. |
+| Acceptance criteria | Repeated Accessibility snapshots succeed during Work, Capture, Settings, and Recheck. A large process listing does not stall the UI. |
+| Automated tests | `tests/host-probe.test.ts` checks that the app uses the detached probe, that a large listing finishes, and that a stuck command times out. |
+| Live integration | 2026-12-21: after the HostProbe change, repeated Accessibility snapshots succeeded through import, approve, authorize, Continue, copy, revoke, Settings, and relaunch. |
+| Remaining blockers | Accessibility is still `permission_required` after the ad-hoc rebuild. This Mac has no signing identity. |
 
 ## P0 — Project management
 
 | Field | Record |
 | --- | --- |
-| Priority | P0 |
-| Current implementation | Create, rename, archive, restore, list, search in the macOS sidebar, and per-project memory exist. Duplicate names are allowed. Creating a project does not create an MCP credential. |
-| Required improvements | Live check of restore and search in the running app. |
+| Classification | Verified complete |
+| Current implementation | Create, rename, archive, restore, list, search, and per-project memory exist. Duplicate names are allowed. Creating a project does not create an MCP credential. |
+| Required improvements | None for the local workflow. |
 | Dependencies | Store and loopback API. |
-| Acceptance criteria | Persistence across Core restart. Invalid names rejected. Archive and restore work. Two projects with the same name stay isolated. A new project is absent from every existing credential. |
-| Automated tests | `packages/core/test/projects.test.ts` covers invalid names, duplicate-name isolation, persistence, archive, restore, credential isolation, and HTTP restore. |
-| Live integration | 2026-12-20: the running app listed existing projects, including archived ones, and showed Search, Restore, Archive, Rename, and Create. Restore stayed disabled for an open project. |
-| Remaining blockers | None for the local workflow. |
+| Acceptance criteria | Persistence across Core restart. Invalid names rejected. Archive and restore work. Two projects with the same name stay isolated. |
+| Automated tests | `packages/core/test/projects.test.ts`. |
+| Live integration | 2026-12-20: the running app listed existing projects. 2026-12-21: disposable project `Alpha cycle 2026-12-21` was created through the loopback API and later restored after relaunch. |
+| Remaining blockers | Live Create-button success was not observed, because Accessibility set-value did not update SwiftUI state. |
 
 ## P0 — External conversation integration
 
 | Field | Record |
 | --- | --- |
-| Priority | P0 |
-| Current implementation | The app can open documented new-chat links and store a pasted ChatGPT or Claude Desktop link. Cursor has no conversation id. Bindings start `unverified` until the person confirms them. A second binding of the same conversation in the same project is refused. |
-| Required improvements | Live reopen of a pasted conversation id. Detect a stale stored link after the application reports that the chat is gone. |
-| Dependencies | Documented URL schemes only. No private APIs, cookies, or conversation databases. |
-| Acceptance criteria | A binding is project-scoped and unique per application link. Reopening uses the stored link. Unsupported naming and Cursor reopen stay documented as unsupported. |
-| Automated tests | Binding create, confirm, and remove are tested. |
-| Live integration | 2026-12-18: new-chat links opened; no named conversation was confirmed; reopening was not attempted. |
-| Remaining blockers | Live reopen needs the applications open and a pasted conversation id. Cursor has no documented reopen link. |
+| Classification | ChatGPT reopen Requires user interaction. Cursor reopen Limited by the external platform. Claude Desktop reopen Verified complete. |
+| Current implementation | The app stores a pasted ChatGPT or Claude Desktop link. Cursor has no conversation id. Bindings start unverified until the person confirms them. A stale link refuses confirm, attach, capture, and reopen. |
+| Required improvements | Live-test ChatGPT reopen from a pasted thread link. |
+| Dependencies | Documented URL schemes only. |
+| Acceptance criteria | A binding is project-scoped. Reopening uses the stored link. A successful deep-link command is not treated as proof that the chat opened. |
+| Automated tests | Binding create, confirm, remove, invalid-link refusal, duplicate Claude bindings, stale refusal, and Cursor refusal of a conversation id. |
+| Live integration | 2026-12-21: a pasted Claude Desktop chat URL reopened the bound chat. ChatGPT reopen was not attempted. |
+| Remaining blockers | ChatGPT reopen needs a pasted thread link. Cursor has no documented reopen link. |
 
 ## P0 — MCP integration
 
 | Field | Record |
 | --- | --- |
-| Priority | P0 |
-| Current implementation | Streamable HTTP MCP, stdio proxy, per-client credentials, twelve tools. Authenticated requests are recorded without tokens or message text. Diagnostics derive MCP state from that record. |
-| Required improvements | Live confirmation that a real Cursor or Claude Desktop call updates diagnostics on this build. ChatGPT remains unverified until a real tool call. |
-| Dependencies | Existing Core MCP server. No separate gateway. |
-| Acceptance criteria | A credentialed `initialize` or `tools/call` is recorded for that client. Diagnostics distinguish recorded activity from a running process. ChatGPT stays unverified until observed. |
-| Automated tests | Handshake recording and token absence are tested in `projects.test.ts`. |
-| Live integration | 2026-12-20: Cursor tool calls were recorded in `mcp_client_activity`. Claude Desktop retrieval remains the 2026-12-18 observation. ChatGPT: no tool call. |
-| Remaining blockers | ChatGPT MCP configuration needs approval before a live attempt. Claude Desktop still needs to retrieve the approved Cursor record. |
+| Classification | Cursor installed-runtime reload Requires user interaction. ChatGPT MCP Requires external permission. Claude Desktop handshake Verified complete. |
+| Current implementation | Streamable HTTP MCP, stdio proxy, per-client credentials, twelve tools. Initialize tells the client to call `get_active_session` and then `get_project_context`. Cursor has a project continue rule. |
+| Required improvements | Live confirmation that Cursor starts the installed-runtime proxy after a toggle. ChatGPT remains unverified until a real tool call. |
+| Dependencies | Existing Core MCP server. |
+| Acceptance criteria | A credentialed `initialize` or `tools/call` is recorded for that client. ChatGPT stays unverified until observed. |
+| Automated tests | Handshake recording, token absence, and initialize instructions. |
+| Live integration | 2026-12-21: after Claude was quit and reopened, it launched the installed runtime and recorded `initialize` and `tools/list`. Cursor's proxy was not running. ChatGPT: no tool call. |
+| Remaining blockers | ChatGPT MCP configuration needs approval. Cursor needs the ContextBridge server toggled, then a new agent chat. |
 
 ## P0 — Cross-application memory interoperability
 
 | Field | Record |
 | --- | --- |
-| Priority | P0 |
-| Current implementation | Sessions, approval, and MCP retrieval work in automated tests, including Claude Desktop to Cursor inside the store. |
-| Required improvements | Live transfers with unique markers in each supported direction. |
-| Dependencies | Working MCP or an explicit clipboard fallback, plus destination credential scope. |
-| Acceptance criteria | Destination output contains the marker. Session is closed or revoked afterward. Manual import, MCP retrieval, clipboard delivery, insertion, and submission stay distinct. |
-| Automated tests | Session boundary and approval tests exist. |
-| Live integration | 2026-12-20: Cursor retrieved the approved Claude Desktop record. Cursor saved a unique draft, it was approved, and a Claude Desktop session was activated with that record. Claude has not retrieved it yet. |
-| Remaining blockers | Claude Desktop retrieval of the Cursor record needs a prompt in Claude. ChatGPT remains clipboard-only. |
+| Classification | Claude Desktop and Cursor transfer Verified complete. Live retrieval of the 2026-12-21 Work sessions Requires user interaction. ChatGPT MCP Limited by the external platform until a config edit is approved. |
+| Current implementation | Sessions, approval, and MCP retrieval work in automated tests, including both transfer directions. Switching keeps each application's session isolated. |
+| Required improvements | Live retrieval of the sessions left active on `test 1`. |
+| Dependencies | Working MCP or an explicit clipboard fallback. |
+| Acceptance criteria | Destination output contains the marker. Switching cannot use another application's session. |
+| Automated tests | `memory.test.ts` and `alpha.test.ts`. |
+| Live integration | 2026-12-20 and 2026-12-21: bidirectional Claude Desktop and Cursor transfer. 2026-12-21 disposable cycle: clipboard delivery of the new contribution, not MCP retrieval. |
+| Remaining blockers | Cursor MCP is not running on the installed runtime. ChatGPT remains clipboard-only. |
 
 ## P1 — Memory capture and management
 
 | Field | Record |
 | --- | --- |
-| Priority | P1 |
-| Current implementation | Clipboard and manual capture, MCP drafts, approval API, draft listing, search, provenance, pin. The macOS Memory pane lists drafts and can approve them. |
-| Required improvements | Live approval in the running app. Keep automatic capture off until a bound window can be read. |
+| Classification | Manual import Verified complete. Automatic capture Limited by the external platform. Accessibility grant Requires external permission. |
+| Current implementation | Clipboard and manual capture, typed drafts, duplicate detection, MCP drafts, approval, and session capture for a confirmed binding. Automatic window capture is not enabled. |
+| Required improvements | Keep automatic capture off until conversation identity and Accessibility permission both exist. |
 | Dependencies | Approval API. |
-| Acceptance criteria | A draft is visible, stays unshared, and becomes approved only after an explicit action. Original text is unchanged. |
-| Automated tests | Draft invisibility, listing, and approval are tested. |
-| Live integration | Claude Desktop draft approval was done through the API. The macOS Approve control has not been live-tested. |
-| Remaining blockers | Automatic capture cannot read chat text. |
+| Acceptance criteria | A draft stays unshared until approval. Original text is unchanged. Duplicate import leaves the original record. Capture stops when authorization ends. |
+| Automated tests | Draft invisibility, listing, approval, duplicate clipboard capture, capture refusal after revoke, and capture refusal for a stale binding. |
+| Live integration | 2026-12-21: clipboard import, duplicate import, typed draft, and Work Approve were observed on the disposable project. |
+| Remaining blockers | No reliable conversation identifier is available from window titles or the inspected Accessibility trees. ContextBridge Accessibility is untrusted. |
 
 ## P1 — Context retrieval and delivery
 
 | Field | Record |
 | --- | --- |
-| Priority | P1 |
-| Current implementation | Manual, recent, and on-demand modes. Preview, byte limit, omitted ids, FTS search. `get_active_session` returns ids and project names and does not activate a session. |
-| Required improvements | Live check that a client sees the project name and the empty-state instruction. |
-| Dependencies | MCP tools. |
-| Acceptance criteria | A client can find the active session without guessing. Empty state names the user action. No automatic activation. |
-| Automated tests | Project name and empty-state wording are tested. |
-| Live integration | 2026-12-20: Cursor `get_active_session` returned the project name, and `get_project_context` returned the authorized text. |
-| Remaining blockers | None for Cursor retrieval of an active session. |
+| Classification | Clipboard delivery Verified complete. MCP retrieval of the new Work sessions Requires user interaction. |
+| Current implementation | Work Continue authorizes, copies, and opens the application. Copy is disabled when no session is active. Copied is not inserted, submitted, or retrieved. |
+| Required improvements | Live-check Continue copy for Cursor. |
+| Dependencies | MCP tools or clipboard fallback. |
+| Acceptance criteria | Availability is not shown as retrieval. Copied is not shown as inserted or submitted. |
+| Automated tests | Retrieval status and clipboard delivery state are tested. The host-probe source check covers Copy disable after revoke. |
+| Live integration | 2026-12-21: ChatGPT Continue copied. Cursor and Claude Desktop Copy approved text recorded `delivery_copied`. After the rebuild, Claude Desktop Continue copied and reported that retrieval was not recorded. Copy stayed disabled after revoke. |
+| Remaining blockers | Cursor and Claude Desktop have not retrieved the sessions activated on 2026-12-21. |
 
 ## P1 — Agent governance and security
 
 | Field | Record |
 | --- | --- |
-| Priority | P1 |
-| Current implementation | Loopback bind, dashboard token, hashed MCP credentials, project and client scope, session expiry, revoke, privacy scan, packet grants separate from memory sessions. Handshake records omit tokens. The stdio proxy turns a Core `401` or `403` into a JSON-RPC error. |
-| Required improvements | Keep packet grants from reading session memory. Continue isolation tests as features change. |
+| Classification | Verified complete for the automated boundary. Live MCP refusal after the disposable revoke Requires user interaction. |
+| Current implementation | Loopback bind, hashed credentials, project and client scope, session expiry, revoke, and stdio JSON-RPC refusal. |
+| Required improvements | Keep packet grants from reading session memory. |
 | Dependencies | Existing auth paths. |
 | Acceptance criteria | Foreign credentials, projects, sessions, drafts, expired and revoked sessions are refused. |
-| Automated tests | Broad coverage in `mcp.test.ts` and `memory.test.ts`. Creating a project does not widen an existing credential. The stdio refusal is asserted in `mcp.test.ts`. |
-| Live integration | 2026-12-20: Cursor observed `SESSION_INACTIVE`, `SESSION_EXPIRED`, `PROJECT_SCOPE`, `NOT_APPROVED`, and a credential refusal after revocation. |
-| Remaining blockers | None for these Cursor checks. ChatGPT governance is unobserved. |
+| Automated tests | `mcp.test.ts`, `memory.test.ts`, and `alpha.test.ts`. |
+| Live integration | 2026-12-20: Cursor observed session and credential refusals. 2026-12-21: disposable sessions were revoked, and Work refused copy until a new session is active. |
+| Remaining blockers | ChatGPT governance is unobserved. Live MCP refusal of the disposable sessions was not observed. |
 
 ## P1 — User experience
 
 | Field | Record |
 | --- | --- |
-| Priority | P1 |
-| Current implementation | The app opens on Work: select a project, choose the application, authorize memory, and continue. Session and binding lists use application names. Settings explains the Accessibility grant and the ad-hoc rebuild. |
-| Required improvements | Live window check of the Work pane. |
+| Classification | Verified complete for the Work path that was live-tested. |
+| Current implementation | The app opens on Work. Switching keeps the project. Continue copies and does not submit. |
+| Required improvements | None that block Alpha, beyond the manual actions above. |
 | Dependencies | The API work above. |
-| Acceptance criteria | The main path is Select Project → Choose Your AI → Authorize Context → Continue Working. |
-| Automated tests | No SwiftUI tests. API behavior is covered in Core tests. |
-| Live integration | 2026-12-20: the rebuilt window opened on Work, listed projects, and showed Choose your AI, authorization status, and Continue. Selecting another project was not clicked because the Mac screen was locked. |
-| Remaining blockers | Accessibility remains untrusted, so conversation capture was not attempted. |
+| Acceptance criteria | The main path is Select Project → Choose Your AI → Continue Working. |
+| Automated tests | API behavior is covered in Core tests. The host-probe test covers the detached probe and Copy disable. |
+| Live integration | 2026-12-21: the disposable cycle ran on Work, Capture, Session, and Settings. |
+| Remaining blockers | Cursor MCP is not running until the person toggles the server. |
 
 ## P2 — Adapter architecture
 
 | Field | Record |
 | --- | --- |
-| Priority | P2 |
+| Classification | Verified complete |
 | Current implementation | Adapter reports for ChatGPT, Cursor, and Claude Desktop. MCP state is derived from recorded activity. |
 | Required improvements | Do not add more applications yet. |
 | Dependencies | Handshake recording. |
@@ -134,9 +176,15 @@ Last update: 2026-12-20. Branch `cursor/local-core-and-dashboard`. The suite is 
 | Live integration | See the capability matrix. |
 | Remaining blockers | None for the declaration model. |
 
-## External blockers that do not stop other work
+## Installation and permission stability
 
-- Claude Desktop reverse retrieval: the person must submit the prepared prompt in Claude Desktop.
-- ChatGPT MCP config: needs approval before editing an external application config.
-- Accessibility capture: this Mac has no signing identity, the current build is ad-hoc, and the grant is not currently trusted. Clipboard import remains the fallback.
-- Public Pages publish, merge to `main`, and history rewrite: need explicit approval.
+| Field | Record |
+| --- | --- |
+| Classification | Limited by the external platform without a signing identity. Core updates without a native rebuild are Ready for implementation and already separated in `install-runtime`. |
+| Current implementation | The bundle id is `dev.contextbridge.macos`. The build uses an Apple Development identity when one exists, otherwise ad-hoc signing. `install-app.sh` copies the signed bundle to `~/Applications/ContextBridge.app` without signing again, stops the previous installed copy, and stops a Core started from that bundle. The app detects missing Accessibility on launch and on transfer, and it refuses an incompatible Core. |
+| Required improvements | A stable signing identity would keep the Accessibility grant across rebuilds. |
+| Dependencies | A codesigning identity on the Mac. |
+| Acceptance criteria | Docs state the ad-hoc limit. Core updates do not require a native rebuild. Missing Accessibility is reported with recovery steps. |
+| Automated tests | Runtime install and self-upgrade are tested. Native source checks assert the bundle id and single-instance flag. |
+| Live integration | 2026-12-21: `security find-identity -p codesigning -v` reported no identities. The installed copy is ad-hoc. Launching it reported Accessibility `permission_required`. |
+| Remaining blockers | No signing identity. Rebuilding or replacing the app can drop an Accessibility grant. |

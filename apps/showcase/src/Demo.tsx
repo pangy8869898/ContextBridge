@@ -47,14 +47,15 @@ const WORK: Record<AppName, { reply: string; card: string }> = {
 const SOURCE_NOTE: Record<AppName, string> = {
   ChatGPT: 'Saving from ChatGPT is simulated. ChatGPT integration is in progress.',
   'Claude Desktop': 'Saving a draft from Claude Desktop has been verified live. It is simulated here.',
-  Cursor: 'Saving from Cursor is simulated.',
+  Cursor: 'Saving a draft from Cursor has been verified live. It is simulated here.',
 };
 
 const TARGET_NOTE: Record<AppName, string> = {
-  ChatGPT: 'Simulated path. ChatGPT integration is in progress.',
+  ChatGPT: 'Simulated path. ChatGPT copy is verified. ChatGPT MCP retrieval is not.',
   'Claude Desktop':
-    'Simulated path. Claude Desktop reading approved memory from ContextBridge has been verified live; the cross-app transfer has not.',
-  Cursor: 'Simulated path. Cursor connects over MCP, but live memory transfer into Cursor is still being validated.',
+    'Simulated path. Claude Desktop reading approved memory, including a Cursor contribution, has been verified live.',
+  Cursor:
+    'Simulated path. Cursor reading an approved Claude Desktop record has been verified live. A later installed-runtime reload has not been observed.',
 };
 
 const ACTIONS = ['Choose your AI', 'Authorize memory', 'Transfer context', 'Continue working'];

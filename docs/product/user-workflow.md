@@ -19,11 +19,21 @@ flowchart LR
   F -. close / revoke / expire .-> H[Access ends]
 ```
 
-The macOS app opens on **Work**: select a project, choose the application, authorize the memory it may read, then continue in that application. The steps below are the same workflow.
+The macOS app stays in the menu bar. The original applications stay in their own windows. Select a project, then use the menu bar, a global shortcut, or the transfer window:
+
+- **Send to Cursor** copies the latest completed ChatGPT response with that response's Copy control, stores it on the selected project, and inserts it into the Cursor Agent composer.
+- **Return to ChatGPT** copies the latest completed Cursor Agent report with the Copy message control in the chat transcript, associates that report with the originating ChatGPT handoff, and inserts it into ChatGPT when the originating conversation can be verified.
+- **Current Project** shows the selected project.
+- **Recent Tasks** lists handoffs for the selected project and can cancel a task that is not completed.
+- **Settings** opens Core, Accessibility, and recovery controls.
+
+A supported ChatGPT thread id is used when one is observed or stored and can be verified. A stored binding is not treated as observed at capture time. When no thread id is visible, Return to ChatGPT uses a content fallback: the originating response must still be visible, including a distinct ending when the response has one. That fallback is not a conversation identifier. If the original conversation cannot be verified, automatic insertion is refused and the report stays on the clipboard. A window title is not a conversation id. Incomplete streaming responses are not captured. Reconstructing a reply from static texts is not used. Returning a report does not approve project memory. Approval stays a separate action. Success and failure are also posted as a notification, so the main window does not have to be open.
+
+ContextBridge stores the text with the project, source, destination, and conversation binding when one exists. It activates the destination, checks that the destination is frontmost, identifies the composer, preserves an unsent draft, inserts the complete text, and reads the composer back. Success is reported only after that independent readback. If the destination, composer, draft, or originating conversation cannot be verified, it refuses insertion and keeps the transferred text on the clipboard. The Cursor prompt deeplink opens a confirmation dialog and is not composer insertion. ContextBridge does not press Create Chat or Send. Copied is not inserted, inserted is not submitted, and neither one is retrieval. MCP can retrieve an authorized task and save a result draft. Listing or retrieving a handoff does not start ChatGPT, Cursor, or inference. The clipboard is read only when you run a transfer or save action. Permissions, diagnostics, and memory management stay in Settings. The paused workspace experiments remain available for reference. The memory-session workflow below is unchanged.
 
 1. **Select a project.** Create, rename, or archive a project in the macOS app sidebar, or through the loopback API.
 2. **Save memory.** Text enters as a memory record in one of three ways:
-   - The person pastes or imports clipboard text and confirms it. It is stored as `approved`.
+   - The person pastes or imports clipboard text and confirms it. It is stored as `approved`. Typed text can be saved as a draft. Importing the same project, client, role, and text again leaves the original record unchanged.
    - An application connected over MCP calls `save_interaction_draft`. It is stored as a `draft`.
    - Session capture, for a confirmed conversation binding. It is stored as a `draft`. No application adapter feeds this yet.
 3. **Approve.** Drafts are approved one at a time with `POST /api/v1/memory/messages/:id/approve`, or with Approve in the macOS Memory pane. Approval changes only the status. The text, source application, and content hash stay as they were.
@@ -39,8 +49,9 @@ The macOS app opens on **Work**: select a project, choose the application, autho
 ## What the workflow does not do
 
 - It does not create, rename, or synchronize conversations in the applications. A conversation binding is a link the person pastes.
-- It does not insert text into a composer or press Send.
+- It does not press Send, Create Chat, or otherwise submit a message.
 - It does not capture chat history automatically.
+- A saved handoff, a copied fallback, an inserted composer, an MCP retrieval, and a person pressing Send are different states.
 
 ## Packet file handoff (coding agents)
 

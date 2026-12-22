@@ -131,10 +131,173 @@ The app was rebuilt, ad-hoc signed, and launched. It started a Core from the bun
 
 `security find-identity -p codesigning -v` reported no identities. The built app is ad-hoc signed, with no team identifier. That is why a rebuild can drop an Accessibility grant. The grant was not changed in this pass, and no window text was read.
 
+## 2026-12-21: Claude Desktop MCP unavailable
+
+Claude Desktop reported that no ContextBridge MCP tools were available. The observed state:
+
+- The Core was healthy on loopback. The bundled Core and the repository CLI both answered.
+- Claude Desktop was still the process started on 2026-12-18. No `mcp-stdio` process was running for `claude-desktop-mcp.env`.
+- The Claude config still pointed at the repository CLI, Homebrew Node, and the existing token file. Those paths existed. The token file was mode `0600` and matched the active Claude Desktop credential, which is scoped only to the transfer project.
+- Claude's MCP logs stop on 2026-12-18. The last entries show `initialize`, then `ECONNREFUSED` to the Core, then the server shutting down. The logs were not written again after that.
+- A direct Core call and a stdio proxy call with the Claude token file both completed `initialize` and `tools/list`. Those probes are not Claude Desktop calls.
+- The earlier Claude session holding the Cursor marker had expired.
+
+The Mac app had been treating the 2026-12-18 log lines as a current handshake even while the MCP process was not running. That display is now separate from process state. The reverse transfer is not verified.
+
+## 2026-12-21: Cursor to Claude Desktop
+
+After Claude Desktop was quit and reopened, it started the existing stdio proxy. Claude called `get_project_context`. The Core recorded `context_retrieved` for the active Claude Desktop session. Claude reported this text:
+
+`CB-XFER-20261220-CURSOR-7F3A: Cursor retrieved the approved Claude Desktop record and saved this unique reverse-transfer marker.`
+
+That is the approved Cursor record. The tool result Claude received contained the text and role, and it did not contain `sourceClient` or `authorizationStatus`. Claude correctly did not treat words inside the marker as those fields. The store attributes the record to `cursor` and marks it `approved`; that attribution was not in the payload Claude saw.
+
+A second Claude `get_project_context` call, after the Core began returning those fields, recorded another `context_retrieved` event. Claude reported the same marker, `sourceClient: cursor`, and `authorizationStatus: approved`, in project `test 1`. That matches the stored record.
+
+The Claude Desktop session used for that reverse transfer was closed on 2026-12-21 after the result was recorded. Later retrieval on that session is refused. The approved records stay in the project.
+
+## 2026-12-21: Work pane after the switching change
+
+The rebuilt app opened on Work. Selecting project `test 1` showed the selected application, the Cursor conversation limit, three approved records already selected, that the previous session had ended, and that no session was active. Settings still held Core recovery, Accessibility status, and per-application diagnostics. Chats listed ChatGPT, Cursor, and Claude Desktop without those diagnostic lines. No conversation link was stored, so reopen was not attempted. Continue was not pressed, so no new session was activated.
+
+The Core process that answered during this check was the one started before the rebuild. Cursor and Claude Desktop MCP processes stayed running.
+
+## 2026-12-21: installed runtime, Work, and conversation reopen
+
+These checks ran after the person approved changing only the existing ContextBridge MCP entries in Cursor and Claude Desktop. Unrelated settings, credentials, and token files were left in place. The token files stayed mode `0600`. The previous configs were backed up, with a rollback note that restores those files and does not revoke credentials. The development checkout was not deleted.
+
+- **Installed runtime.** Cursor and Claude Desktop now launch the Core copied into the storage directory. The installed copy contained no checkout path and no symlink. A second `install-runtime` from that copy left the CLI in place.
+- **Standalone check.** An isolated storage directory, started from the installed CLI with the working directory outside the checkout, answered health, served the dashboard, migrated to schema 6, kept a project across a Core restart, and completed MCP `initialize` and `tools/list` with twelve tools. That probe is not a live application call.
+- **Claude Desktop connectivity.** After Claude Desktop was quit and reopened, it started the installed-runtime proxy. Claude's MCP log recorded `initialize`, `notifications/initialized`, and `tools/list`. No prompt was submitted, so this handshake is not retrieval of the new session.
+- **Cursor connectivity.** The Cursor project config points at the installed runtime and still uses the existing token file. After that file was rewritten, Cursor did not start the proxy again. Settings then showed MCP configured, process not running, and a handshake recorded earlier. Live Cursor connectivity on the installed runtime was not observed. The required action is to turn the ContextBridge server off and on in Cursor, then open a new agent chat.
+- **Work.** Before Continue, Work showed project `test 1` and no new session. Continue used the selected project, the selected application, and the three selected approved records. Cursor, Claude Desktop, and ChatGPT each came forward. Retrieval stayed unrecorded. Switching from Claude Desktop to Cursor and back reused the existing session for that application. No prompt was submitted.
+- **Restart recovery.** Quitting ContextBridge stopped the Core it had started. Reopening the app restored project `test 1`, the last selected application, and the active session. Recheck Core then kept reporting that this app had started the Core.
+- **Claude Desktop reopen.** A pasted Claude chat URL was stored as one binding. A second binding of the same chat was refused. After Claude Desktop had been quit and reopened, it showed the home screen. Open conversation then brought Claude forward, and the window title became the bound chat. The composer stayed empty. The Mac app still labels reopen as not verified, because it does not read the window title.
+- **ChatGPT.** Continue opened ChatGPT. Copy placed the three approved records on the clipboard. The text was not inserted, and Send was not pressed. No ChatGPT thread link was provided, so ChatGPT reopen was not attempted. ChatGPT and Codex configuration were not edited.
+- **Core restart and Claude Desktop.** Quitting ContextBridge made loopback health fail while Claude's MCP process stayed running. After the app started Core again, Claude's log recorded no new handshake. Quitting and reopening Claude then recorded `initialize` and `tools/list` again. A Core that stays down is a stdio JSON-RPC error in the automated tests. A Claude Desktop process that stays up after Core returns still needs a Claude restart before a new handshake is observed.
+- **Accessibility.** Settings still reported `permission_required`. This Mac has no code-signing identity, and the rebuild is ad-hoc. No chat text was captured.
+
+Not done in this pass: Cursor retrieval of the new session, Claude Desktop retrieval of the new session, ChatGPT conversation reopen, stale-binding detection after an application reports that a chat is gone, and authorized Accessibility capture.
+
+## 2026-12-21: session isolation, ChatGPT copy, and Accessibility inspection
+
+These checks ran against the rebuilt Work pane after migration 7. Continue was not pressed during the switching check. No prompt was submitted.
+
+- **Switching.** Work stayed on project `test 1`. The picker moved from ChatGPT to Claude Desktop, to Cursor, back to ChatGPT, then to Claude Desktop and Cursor again. Each application showed its own authorization sentence. The other applications were listed as still having a separate active session. Retrieval stayed unrecorded. The store still held one active session each for Cursor, Claude Desktop, and ChatGPT, and none of those sessions had a `context_retrieved` event.
+- **Session list.** The Session pane listed Cursor, Claude Desktop, and ChatGPT as active and authorized until the session ends. Older sessions stayed revoked, expired, or closed.
+- **ChatGPT Continue.** Continue reused the ChatGPT session, opened ChatGPT, and copied the three approved records. The notice said the text was copied, not inserted, and that Send was not pressed. The ChatGPT composer still showed its placeholder. A new `delivery_copied` event was recorded. Retrieval was not recorded.
+- **Claude Desktop connectivity.** Claude's installed-runtime proxy was still running. Its log showed `initialize` and `tools/list` after the 13:25 restart. No later tool call was recorded, so this handshake is not retrieval of the new session.
+- **Cursor connectivity.** The Cursor project config still points at the installed runtime. No Cursor `mcp-stdio` process was running. A token-file `initialize` against the installed runtime succeeded for the Cursor, Claude Desktop, and ChatGPT credentials. Those probes are not live application calls.
+- **Accessibility inspection.** ContextBridge still cannot be treated as trusted for capture. A Computer Use inspection of ChatGPT showed a settable composer and sidebar titles, and no conversation id. Sidebar titles were not used as identifiers and are not recorded here. A Computer Use inspection of Claude Desktop showed a window title and no conversation or message text. Computer Use cannot inspect Cursor. Automatic capture and insertion were refused because conversation identity could not be verified.
+- **Restart.** The rebuilt app restored project `test 1`, Claude Desktop as the last selected application, the three approved records, and the three active sessions. Copy approved text was enabled without pressing Continue. Retrieval stayed unrecorded.
+- **Credentials and rollback.** The existing Cursor, Claude Desktop, and ChatGPT credentials stayed active. Token files stayed mode `0600`. Application configs were not edited in this pass.
+
+The Alpha workflow record is in [Alpha acceptance](alpha-acceptance.md).
+
+## 2026-12-21: native responsiveness, disposable Alpha cycle, and conversation identity
+
+These checks used synthetic text on disposable project `Alpha cycle 2026-12-21`. Existing user projects were not modified. No prompt was submitted. Token-file probes were not treated as application calls.
+
+- **Accessibility hang.** During an earlier disposable pass, Computer Use screenshots succeeded while `computer_app_state` sometimes reported that ContextBridge did not answer Accessibility in time. `ContextModel` is main-actor. Host checks ran `/bin/ps` on that actor. The listing on this Mac is larger than a pipe buffer, so waiting without a concurrent reader can stall the UI. The old code usually finished, but it still blocked the window. The failure was in the application. The harness timeout made the stall visible. Process listing, Cursor and Claude config reads, and Claude log reads now run in `HostProbe` off the main actor, with a timeout. After that change, repeated Accessibility snapshots of the rebuilt app succeeded, including Recheck Core, Capture, Work approve, authorize, Continue, copy, revoke, and Settings.
+- **Create control.** Accessibility set-value filled the project-name field without updating SwiftUI state, so Create stayed disabled. The disposable project was created through the loopback API, then selected after Recheck Core. That is a harness and binding limitation, not a live Create-button success.
+- **Disposable cycle.** Clipboard import, duplicate import, typed draft, Work Approve, Cursor authorization, ChatGPT Continue copy, return to Cursor copy, Claude Desktop Continue and copy, revoke, copy refusal, and relaunch persistence all ran on the disposable project. Retrieval was not recorded. Details are in [Alpha acceptance](alpha-acceptance.md).
+- **Claude Desktop recovery.** After the Core restart, the previous Claude proxy stayed running and did not record a new handshake. Quitting and reopening Claude Desktop started the installed-runtime proxy and recorded `initialize` and `tools/list`. No later tool call was recorded.
+- **Cursor connectivity.** Cursor was running. No Cursor `mcp-stdio` process was running. This agent session had no ContextBridge tools. Installed-runtime Cursor connectivity after a config reload was not observed.
+- **Conversation identity.** ChatGPT documents `codex://threads/<thread-id>` and Copy chat deep link. The inspected ChatGPT window exposed a composer and `app://-/index.html`, with no thread id. Claude Desktop documents `claude://claude.ai/chat/{conversation-id}`. Cursor documents only prompt, command, and rule deeplinks. Window titles were not used. Automatic capture stayed off.
+- **Accessibility.** Settings reported `permission_required`. ChatGPT detection moved from checking to detected, which shows the detached host probe completed.
+
+## 2026-12-21: hybrid workspace panels
+
+The rebuilt hybrid workspace was opened from the local build. Existing user projects were not modified.
+
+- The window showed ChatGPT, Cursor, and Grok panels. Claude Desktop stayed optional and off.
+- The ChatGPT panel loaded `https://chatgpt.com/`. The official Log in control, heading, and Ask ChatGPT composer were visible. The page was not signed in.
+- The Grok panel loaded `https://grok.com/`. The official Sign in control, heading, and Ask anything composer were visible. The page was not signed in. Grok Bot was not opened.
+- The Cursor panel said Cursor is not embedded and that work stays in the Cursor window. Cursor was running.
+- Copy stayed disabled while no session was active.
+- Signed-in ChatGPT or Grok chat, conversation linking, capture, composer insertion, and MCP retrieval from this workspace were not observed.
+
+## 2026-12-21: web panel responsiveness and login navigation
+
+The hybrid workspace was rebuilt and reopened. Existing user projects were not modified. No credentials were entered. Send was not pressed.
+
+- An earlier rebuild spun the window and stopped answering Accessibility. URL observation republished the same page on every SwiftUI update. The observer now ignores an unchanged URL, and the rebuilt window stayed idle while ChatGPT and Grok remained visible.
+- The ChatGPT panel loaded `https://chatgpt.com/`. Log in opened the official login dialog. The dialog was closed without entering an email or choosing a provider.
+- The Grok panel loaded `https://grok.com/`. Sign in opened the official login dialog. Continue with GitHub opened the GitHub sign-in page for Grok. No username or password was entered.
+- After relaunch, both panels returned to the logged-out home pages.
+- Signed-in conversation navigation, model selection, attachments in a signed-in chat, streaming replies, login persistence, capture, and insertion were not observed.
+
+Automatic in this pass: official page load, isolated panel stores, allowed login navigation, Core start, and workspace restore of the last project and panel layout.
+
+Requires the person: sign in inside each panel, open a conversation, link it, authorize memory, enable capture, and approve drafts.
+
+Still unsupported from these panels: ChatGPT or Grok MCP, pressing Send, reading cookies or tokens, and treating a window title as a conversation id.
+
+## 2026-12-21: native ChatGPT and Cursor transfers
+
+The rebuilt transfer window was opened. Existing user projects were not modified. A disposable project was created for the checks. Send was not pressed. Create Chat was not pressed.
+
+- The main window offered Send to Cursor, Send to ChatGPT, and Save to Project Memory. The paused workspace experiments remained reachable and were not the default.
+- ChatGPT and Cursor publish no Apple Events dictionary and no Services of their own. ContextBridge provides the Services.
+- When ChatGPT was frontmost, the new-chat composer was a settable Accessibility text area. A trusted probe inserted a marker, verified it, and cleared it.
+- When Cursor was frontmost, the Agent composer was a settable Accessibility text area with placeholder `Send follow-up`. A trusted probe inserted a marker, verified it, and restored the composer.
+- Send to Cursor saved the exact marker on the disposable project. Accessibility on the rebuilt ContextBridge copy was `permission_required`, so the app used the Cursor prompt deeplink. Cursor opened a confirmation dialog that showed the exact marker. The recorded status was `copied` via `deeplink`. The Agent composer was not changed.
+- Send to ChatGPT saved the exact marker, opened ChatGPT, and left the new-chat composer unchanged. The marker was on the clipboard. The recorded status was `copied` via `clipboard`.
+- A real ChatGPT-generated development prompt and a real Cursor execution report were not transferred. Those checks need the person to select the response or report.
+- Copied, inserted, retrieved, and submitted stayed distinct. No MCP retrieval of these handoffs was observed.
+
 ## Not yet observed
 
 - Any ChatGPT tool call.
-- Claude Desktop retrieving the approved Cursor record.
 - Claude Code or Codex reading an exported packet.
 - The browser experiment on a live ChatGPT tab.
-- A conversation id captured and reopened.
+- ChatGPT conversation reopen from a pasted thread link.
+- Cursor MCP connectivity after the installed-runtime config change, until the Cursor server is toggled and a new agent chat is opened.
+- Retrieval of the sessions activated by the 2026-12-21 Work Continue check, including the disposable Alpha cycle.
+- Live MCP refusal after the disposable sessions were revoked.
+- Live stale-binding refusal in the Chats pane.
+- Authorized Accessibility capture or composer insertion by ContextBridge.
+- Continue copying for Cursor after the later Work change. Claude Desktop Continue copy was observed after the rebuild.
+- Signed-in ChatGPT or Grok chat inside the workspace panels, including conversation linking, capture, and composer insertion.
+- ContextBridge button insertion into ChatGPT or Cursor after an Accessibility grant.
+- Inserted delivery of a real ChatGPT-generated prompt into the Cursor Agent composer through the ContextBridge buttons.
+- Inserted delivery of a real Cursor execution report back into the original ChatGPT conversation through the ContextBridge buttons.
+- Live MCP retrieval of a pending handoff.
+
+## 2026-12-21: verified insertion path, real texts, and Accessibility refusal
+
+The rebuilt transfer window was opened from `/tmp` after an ad-hoc rebuild. Existing user projects were not modified. The disposable project `Native handoff 2026-12-21` stayed selected. Send was not pressed. Create Chat was not pressed.
+
+- The transfer window, menu bar, and Services now include Send Latest Response and Return Task Result. Settings remain under Manage memory and sessions.
+- The Core migrated the live store to schema 9.
+- ChatGPT generated a development prompt in a new conversation. The open conversation still exposed `app://-/index.html` and no thread id. Computer Use could read the response text. A ContextBridge-style Accessibility walk saw almost none of that text.
+- Send to Cursor stored the exact 1213-character ChatGPT prompt. Accessibility on the rebuilt copy was `permission_required`, so the app copied the prompt and opened Cursor. The Agent composer did not contain the prompt. Status was `copied` via `clipboard`.
+- Send to ChatGPT stored an exact Cursor execution report and copied it. The ChatGPT composer did not contain the report. Status was `copied` via `clipboard`. No ChatGPT thread link was stored, so the original conversation was not bound.
+- System Settings still listed ContextBridge as enabled. Recheck still reported `permission_required`. Copied is not inserted.
+- Send Latest Response was not treated as reliable. Selected-text and clipboard transfer remain available.
+- Later the same day, a trusted Accessibility probe activated the open ChatGPT conversation, pressed the latest response Copy control, and recovered the exact 1213-character prompt. Reconstructing that reply from static texts produced 1197 characters and did not match the stored hash. Send was not pressed. Cursor still exposed no Copy control.
+- A trusted live check of the same composer-insertion code used by ContextBridge activated ChatGPT and Cursor in both directions. It independently verified multiline messages, preserved unsent drafts, verified long messages, refused an incorrect or unbound ChatGPT conversation, refused empty insertion, and refused a Cursor conversation-id requirement. Each success was reported only after the destination composer was read back. The composers were restored to their placeholders. Send was not pressed. The rebuilt ContextBridge app itself still reported Accessibility `permission_required`, so those live checks are not ContextBridge button delivery.
+
+## 2026-12-21: latest ChatGPT response and Cursor report
+
+A trusted live check used the same latest-response capture and composer-insertion code as ContextBridge. Existing user projects were not modified. Send was not pressed. Create Chat was not pressed.
+
+- The latest completed ChatGPT response was copied with the Copy control after `ChatGPT said:`. The recovered text was 1213 characters.
+- That response was inserted into the Cursor Agent composer and independently read back.
+- The latest completed Cursor report was copied with the last Copy message control inside the Chat transcript. The recovered text was 230 characters.
+- The originating ChatGPT conversation still showed the captured ChatGPT response. A window title was not used as a conversation id.
+- The Cursor report was inserted into the ChatGPT composer and independently read back.
+- Both composers were restored. The previous clipboard was restored after each Copy. Send was not pressed.
+- This check is not ContextBridge menu-bar button delivery. The rebuilt app still needs Accessibility on the current copy.
+
+## 2026-12-21: installed app, lifecycle, and menu-bar permission check
+
+The current signed bundle was installed to `~/Applications/ContextBridge.app` with bundle id `dev.contextbridge.macos`. The Core listening on `127.0.0.1:47321` reported schema migration 10. Existing user projects were not modified. Send was not pressed.
+
+- Older ContextBridge copies from `/tmp` and `.tmp` were still running and showed the previous menu. Those copies were quit so the installed app was the one under test.
+- The installed menu bar listed Send to Cursor, Return to ChatGPT, Current Project, Recent Tasks, and Settings.
+- ChatGPT was open on the conversation whose latest completed response is the 1213-character development prompt. The Cursor Agent composer was empty.
+- Send to Cursor was triggered from the installed app menu bar. The app reported that Accessibility is not trusted for this copy and gave recovery steps. No new handoff was stored. The Cursor composer stayed empty. Copied is not inserted.
+- ChatGPT Accessibility still exposed `app://-/index.html` and no thread id. A window title was not used as a conversation id.
+- Return to ChatGPT through the installed app was not attempted after that refusal, because the same Accessibility grant is required.
+- This Mac still has no codesigning identity. The installed copy is ad-hoc signed. The app does not change the Accessibility setting.

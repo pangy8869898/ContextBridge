@@ -19,6 +19,19 @@ export {
 } from './paths.js';
 export { migrate, migrationVersion, openDatabase, withTransaction } from './db.js';
 export { ContextStore, defaultStorageRoot } from './store.js';
+export {
+  approveHandoffResult,
+  cancelHandoff,
+  createHandoff,
+  failHandoff,
+  getHandoff,
+  listHandoffs,
+  pendingReturnHandoffs,
+  recordConversationCheck,
+  recordHandoffDelivery,
+  recordResultReturned,
+  saveLocalHandoffResult,
+} from './handoff.js';
 export type {
   McpPrincipal,
   ReplyDraft,

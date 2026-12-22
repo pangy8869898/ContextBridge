@@ -6,17 +6,44 @@ All notable changes. Dates are commit dates. Live observations with real applica
 
 ### Added
 
+- **Native task lifecycle.** Schema 10 records ChatGPT–Cursor handoffs as created, delivered, awaiting execution, result captured, result returned, completed, failed, or cancelled. Copied is not delivered. Result drafts stay separate from approved project memory.
+- **Menu-bar transfers.** The menu bar offers Send to Cursor, Return to ChatGPT, Current Project, Recent Tasks, and Settings. Success and failure are posted as notifications.
+- **Conversation checks.** A handoff records `thread_id` only when a supported identifier is observed. Content matching is stored as `content_fallback`.
+- **Hybrid workspace.** The macOS app opens on ChatGPT and Grok official web panels plus Cursor native coordination. Claude Desktop is optional. Isolated persistent WKWebView stores keep a login the person performs in that panel. Cookies are not read. Signed-in chat is not yet verified.
+- **Official conversation URLs.** ChatGPT `https://chatgpt.com/c/<id>` and Grok `https://grok.com/chat/<id>` can be stored as bindings. A window title is still refused.
+
 - **Project restore and draft listing.** `POST /api/v1/projects/:id/restore` clears `archived_at`. Memory listing accepts `status=draft`. The macOS app can search projects, restore an archived project, and approve a draft.
 - **Recorded MCP activity.** Migration 6 stores the last authenticated MCP method and tool name per client. Diagnostics and adapter MCP state are derived from that table. Tokens and message text are not stored.
 - **Active session names.** `get_active_session` includes the project name. An empty list tells the client that a person must activate a session in ContextBridge.
 - **Duplicate conversation bindings.** Binding the same conversation to the same project and application a second time is refused.
 - **Work pane.** The macOS app opens on Select project, Choose your AI, Authorize memory, and Continue. Session and binding lists show application names instead of raw client ids.
 - **Stable app copy.** `apps/macos/install-app.sh` copies the current signed bundle to `~/Applications` without signing it again.
+- **Integration diagnostics.** The macOS app reports application detection, MCP configuration, process, handshake, tool discovery, credential, project authorization, active session, and retrieval as separate checks.
+- **Retrieval provenance.** `get_project_context` and search results include each record's source application and approval status. Claude Desktop then retrieved the Cursor marker with those fields.
+- **Installed runtime.** `contextbridge install-runtime` copies the built Core into the storage directory so MCP launchers can avoid a checkout path. It does not edit application configuration.
+- **Session retrieval status.** Session reads report whether a retrieval tool has run.
+- **Continue on Work.** Continue authorizes the selected memory if needed, opens a linked conversation where a link exists, and reports whether retrieval has been recorded.
+- **Work persistence.** The macOS app restores the last project and application after relaunch.
+- **Paste chat link.** The Chats pane can read the clipboard once into the chat-link field. Save still stores the binding.
+- **Session isolation on Work.** Switching applications keeps the project selected and shows each application's own authorization. Returning to an application reuses that application's session only when the selected records still match.
+- **Stale conversation links.** Migration 7 adds `stale_at`. A stale binding cannot be confirmed, attached, captured, or reopened until the link is replaced.
+- **ChatGPT Continue copy.** Continue copies approved text for ChatGPT and reports that it was copied, not inserted or submitted.
+- **Cursor continue rule.** `.cursor/rules/contextbridge-continue.mdc` asks Cursor to retrieve authorized memory when the person asks to continue a project.
+- **Typed draft and duplicate import.** Capture can save typed text as a draft. A repeated clipboard or manual import of the same project, client, role, and text returns the original record.
+- **Continue copy for every application.** Continue copies the authorized text and still reports copied, not inserted, submitted, or retrieved.
 
 ### Fixed
 
 - **Stale Core pid.** A live recorded pid with a closed port no longer blocks Core startup. The macOS app waits for health after it starts a Core and reports a recovery action if health never arrives. Closing the last window ends the app.
 - **Revoked MCP credential over stdio.** A `401` or `403` from the Core is returned to the stdio client as a JSON-RPC error. Cursor previously timed out after a credential was revoked.
+- **Unreachable Core over stdio.** If loopback refuses the connection, the proxy retries briefly, then returns a JSON-RPC error instead of leaving the client waiting.
+- **Invalid conversation links.** ChatGPT and Claude Desktop bindings refuse a link that does not match the documented form. Cursor bindings cannot store a conversation id.
+- **Stale Claude MCP log.** A 2026-12-18 Claude log line is no longer shown as a current handshake when the MCP process is not running.
+- **Runtime self-upgrade.** `install-runtime` stages the new copy before replacing the installed runtime, so an upgrade started from that runtime does not delete its own source.
+- **Cursor MCP status.** The Mac app looks for Cursor's project MCP file in the current directory, each project folder, and Cursor's recorded workspace folders. A Dock-launched app no longer reports Cursor as unconfigured merely because its working directory is not the Cursor project.
+- **Core ownership after Recheck.** Recheck Core keeps saying that this app started the Core when that process is still running.
+- **Main-thread host probe.** Process listing and application-config checks no longer run on the SwiftUI main actor. A large `ps` listing cannot stall the window by filling the pipe. Core requests time out after five seconds.
+- **Copy after revoke.** Ending the active session clears the preview, so Copy stays disabled until a new session is active.
 - **Claude Desktop support.** Client id `claude-desktop`, an adapter declaration, and Chats pane support in the macOS app for opening `claude://` links and storing a pasted chat link. A test shows that Claude Desktop sessions follow the same session boundary as Cursor sessions.
 - **Showcase site.** `apps/showcase`, a React, Vite, and Tailwind product site with a browser-only simulated demo and an architecture visualization.
 - **Showcase workflow.** `.github/workflows/showcase.yml` builds the site on relevant pull requests. Publishing stays a manual `workflow_dispatch` after GitHub Pages is enabled.

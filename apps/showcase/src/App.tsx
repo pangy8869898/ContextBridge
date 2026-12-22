@@ -88,16 +88,16 @@ const VERIFIED = [
   'Native SwiftUI macOS application',
   'Local SQLite project memory',
   'MCP server and client authorization',
-  'Session-based memory retrieval',
-  'Live Claude Desktop memory retrieval and draft creation',
-  'Cursor MCP connectivity, not yet a live memory retrieval',
+  'Live Claude Desktop retrieval and draft creation',
+  'Live Cursor retrieval of approved Claude Desktop memory',
+  'Clipboard delivery that is not treated as retrieval',
 ];
 
 const IN_PROGRESS = [
-  'Cross-application memory transfer',
-  'Automatic conversation creation and binding',
-  'ChatGPT integration',
+  'Cursor MCP after an installed-runtime reload',
+  'ChatGPT MCP and conversation reopen',
   'Automatic conversation capture',
+  'Accessibility capture and composer insertion',
 ];
 
 const STACK = [
