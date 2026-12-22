@@ -226,7 +226,7 @@ Priorities: P0 is a core product requirement or blocking failure. P1 is reliabil
 | Implementation approach | Raise the ContextBridge window when Settings opens management tools. Restore native associations when the menu bar switches projects and the main window is closed. Show Save typed text as draft above the capture editor. |
 | Validation requirements | Open management tools does not leave the sheet behind Settings. A closed main window still restores Cursor on a menu-bar switch. A typed draft can be saved without importing the clipboard. |
 | Evidence | 2026-12-22 live check: Open management tools opened the sheet on the main window while Settings stayed in front. The installed Capture pane did not expose Save typed text as draft. Source checks cover the new window title lookup, menu-bar switch restore, and capture-button order. The suite remained 104 tests. |
-| Relevant commit | Pending this milestone |
+| Relevant commit | `347c7d8` |
 | Remaining limitations | These source fixes are not in the installed copy yet. |
 | Next action | Install with the next native batch. |
 
