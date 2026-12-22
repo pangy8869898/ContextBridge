@@ -38,7 +38,8 @@ Create the credential with `mcp-client create --client chatgpt …`. ContextBrid
 ## Conversations
 
 - **New chat.** ChatGPT.app documents `codex://threads/new`. It has no title parameter. The macOS app opens a new chat only if no link is saved for the project.
-- **Reopen.** `codex://threads/<thread-id>` reopens a chat. Copy the link with `Cmd+Option+L` and paste it into ContextBridge to store a binding. Reopening has not been live-tested. On 2026-12-21 an open ChatGPT conversation still exposed `app://-/index.html` and no thread id. A window title is not a conversation id. Return to the original conversation therefore refuses insertion unless the bound thread id can be verified.
+- **Reopen.** `codex://threads/<thread-id>` reopens a chat. Copy the link with `Cmd+Option+L` and paste it into ContextBridge to store a binding. Reopening has not been live-tested. On 2026-12-21 an open ChatGPT conversation still exposed `app://-/index.html` and no thread id. A window title is not a conversation id. Insertion into ChatGPT therefore refuses unless the bound thread id can be verified.
+- **Latest response.** When ChatGPT is frontmost and Accessibility is trusted, the latest completed reply exposes a Copy control. Pressing that control copied the exact 1213-character development prompt. Reconstructing the same reply from static texts was not exact. Send was not pressed. ContextBridge restores the previous clipboard after reading the copied response.
 - **Classic.** ChatGPT Classic's `chatgpt://` scheme has no documented thread route.
 
 ## Browser experiment

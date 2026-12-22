@@ -35,6 +35,7 @@ enum NativeBridge {
 
   static func frontmostBundleId() -> String? {
     NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+      ?? NSWorkspace.shared.menuBarOwningApplication?.bundleIdentifier
   }
 
   static func sourceClient(for bundleId: String?) -> String? {
@@ -45,19 +46,23 @@ enum NativeBridge {
   }
 
   static func activate(bundleIds: [String]) {
-    let running = NSWorkspace.shared.runningApplications.filter { app in
-      guard let id = app.bundleIdentifier else { return false }
-      return bundleIds.contains(id)
-    }
-    if let app = running.first {
+    if let app = runningApp(bundleIds) {
       app.activate()
-      return
+      waitUntilFrontmost(bundleIds)
+      if destinationIsFrontmost(bundleIds) { return }
     }
-    if bundleIds.contains("com.openai.codex") {
+    if let bundleId = bundleIds.first,
+       let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId)
+    {
+      NSWorkspace.shared.open(url)
+    } else if bundleIds.contains("com.openai.codex") {
       NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/ChatGPT.app"))
+    } else if bundleIds.contains("com.openai.chat") {
+      NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/ChatGPT (Classic).app"))
     } else if bundleIds.contains("com.todesktop.230313mzl4w4u92") {
       NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/Cursor.app"))
     }
+    waitUntilFrontmost(bundleIds)
   }
 
   static func cursorPromptURL(for text: String) -> URL? {
@@ -80,56 +85,24 @@ enum NativeBridge {
     conversationId: String? = nil,
     requireConversation: Bool = false
   ) -> InsertResult {
-    activate(bundleIds: bundleIds)
-    waitUntilFrontmost(bundleIds)
-    guard AXIsProcessTrusted() else {
-      return .refused("Accessibility is not trusted for ContextBridge.")
+    let destination: ComposerDestination = bundleIds.contains(where: cursorBundles.contains) ? .cursor : .chatgpt
+    switch ComposerInsertion.insert(
+      destination: destination,
+      text: text,
+      conversationId: conversationId,
+      requireConversation: requireConversation
+    ) {
+    case .inserted:
+      return .inserted
+    case .refused(let reason):
+      return .refused(reason)
     }
-    guard destinationIsFrontmost(bundleIds) else {
-      return .refused("The destination application is not frontmost.")
-    }
-    guard let app = runningApp(bundleIds) else {
-      return .refused("The destination application is not running.")
-    }
-    let axApp = AXUIElementCreateApplication(app.processIdentifier)
-    waitUntilComposer(axApp, bundleIds: bundleIds)
-    if requireConversation {
-      guard let conversationId, !conversationId.isEmpty else {
-        return .refused("The original conversation is not bound.")
-      }
-      if bundleIds.contains(where: chatgptBundles.contains) {
-        if treeContains(axApp, "Ready to dive in") {
-          return .refused("The intended ChatGPT conversation could not be verified.")
-        }
-        if !treeContains(axApp, conversationId) {
-          return .refused("The intended ChatGPT conversation could not be verified.")
-        }
-      }
-    }
-    guard let composer = findComposer(axApp, bundleIds: bundleIds) else {
-      return .refused("The intended composer could not be identified.")
-    }
-    focus(composer)
-    let current = copyString(composer, kAXValueAttribute as String) ?? ""
-    let next = merged(current: current, incoming: text)
-    let set = AXUIElementSetAttributeValue(composer, kAXValueAttribute as CFString, next as CFTypeRef)
-    guard set == .success else {
-      return .refused("The composer rejected the inserted text.")
-    }
-    Thread.sleep(forTimeInterval: 0.2)
-    guard composerContains(bundleIds: bundleIds, text: text) else {
-      return .refused("Insertion could not be verified.")
-    }
-    let after = composerValue(bundleIds: bundleIds) ?? ""
-    if !isPlaceholder(current) && !current.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !after.contains(current.trimmingCharacters(in: .whitespacesAndNewlines)) && current != after {
-      return .refused("The existing draft was not preserved.")
-    }
-    return .inserted
   }
 
   static func composerContains(bundleIds: [String], text: String) -> Bool {
-    guard let value = composerValue(bundleIds: bundleIds) else { return false }
-    return value.contains(text)
+    let destination: ComposerDestination = bundleIds.contains(where: cursorBundles.contains) ? .cursor : .chatgpt
+    guard let value = ComposerInsertion.readComposer(destination: destination) else { return false }
+    return value.contains(text) || ComposerDraft.matchesReadback(expected: text, observed: value)
   }
 
   static func latestCompletedResponse(from bundleIds: [String]) -> String? {
@@ -138,13 +111,13 @@ enum NativeBridge {
     guard AXIsProcessTrusted(), destinationIsFrontmost(bundleIds), let app = runningApp(bundleIds) else { return nil }
     let axApp = AXUIElementCreateApplication(app.processIdentifier)
     if isStreaming(axApp) { return nil }
-    let chunks = responseChunks(axApp)
-    guard let last = chunks.last, last.count >= 40 else { return nil }
-    // ChatGPT currently exposes almost no response text. Cursor splits a reply
-    // across short static texts. A single complete last response is required.
-    if bundleIds.contains(where: chatgptBundles.contains) { return nil }
-    if chunks.count > 1 && last.count < 200 { return nil }
-    return last
+    if bundleIds.contains(where: chatgptBundles.contains) {
+      return copyLatestChatGPTResponse(axApp)
+    }
+    // Cursor splits a reply across short static texts and does not expose a
+    // Copy control for the latest completed response. Selected-text transfer
+    // remains the reliable path.
+    return nil
   }
 
   /// Cursor's documented prompt deeplink opens a confirmation dialog.
@@ -162,6 +135,67 @@ enum NativeBridge {
     return false
   }
 
+  /// ChatGPT's response Copy control yields the exact completed assistant text.
+  /// Reconstructing the same reply from static texts dropped characters.
+  /// Send is never pressed.
+  private static func copyLatestChatGPTResponse(_ axApp: AXUIElement) -> String? {
+    guard let button = lastCopyButton(axApp) else { return nil }
+    let pasteboard = NSPasteboard.general
+    let previous = pasteboard.string(forType: .string)
+    let before = pasteboard.changeCount
+    let pressed = AXUIElementPerformAction(button, kAXPressAction as CFString)
+    guard pressed == .success else { return nil }
+    var copied: String?
+    for _ in 0..<12 {
+      Thread.sleep(forTimeInterval: 0.1)
+      if pasteboard.changeCount != before {
+        copied = pasteboard.string(forType: .string)?
+          .trimmingCharacters(in: .whitespacesAndNewlines)
+        break
+      }
+    }
+    pasteboard.clearContents()
+    if let previous { pasteboard.setString(previous, forType: .string) }
+    guard let copied, !copied.isEmpty else { return nil }
+    return copied
+  }
+
+  private static func lastCopyButton(_ axApp: AXUIElement) -> AXUIElement? {
+    var windowsValue: AnyObject?
+    guard AXUIElementCopyAttributeValue(axApp, kAXWindowsAttribute as CFString, &windowsValue) == .success,
+          let windows = windowsValue as? [AXUIElement]
+    else { return nil }
+    var found: AXUIElement?
+    var sawAssistant = false
+    for window in windows {
+      collectCopyButton(window, sawAssistant: &sawAssistant, found: &found, depth: 0)
+    }
+    return found
+  }
+
+  private static func collectCopyButton(
+    _ element: AXUIElement,
+    sawAssistant: inout Bool,
+    found: inout AXUIElement?,
+    depth: Int
+  ) {
+    if depth > 28 { return }
+    let title = copyString(element, kAXTitleAttribute as String) ?? ""
+    let value = copyString(element, kAXValueAttribute as String) ?? ""
+    if title == "ChatGPT said:" || value == "ChatGPT said:" { sawAssistant = true }
+    let role = copyString(element, kAXRoleAttribute as String) ?? ""
+    if sawAssistant && role == (kAXButtonRole as String) && title == "Copy" {
+      found = element
+    }
+    var childrenValue: AnyObject?
+    guard AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &childrenValue) == .success,
+          let children = childrenValue as? [AXUIElement]
+    else { return }
+    for child in children {
+      collectCopyButton(child, sawAssistant: &sawAssistant, found: &found, depth: depth + 1)
+    }
+  }
+
   private static func composerValue(bundleIds: [String]) -> String? {
     guard AXIsProcessTrusted(), let app = runningApp(bundleIds) else { return nil }
     let axApp = AXUIElementCreateApplication(app.processIdentifier)
@@ -172,20 +206,20 @@ enum NativeBridge {
   private static func waitUntilFrontmost(_ bundleIds: [String]) {
     for _ in 0..<16 {
       if destinationIsFrontmost(bundleIds) { return }
-      Thread.sleep(forTimeInterval: 0.15)
+      RunLoop.current.run(until: Date().addingTimeInterval(0.15))
     }
   }
 
   private static func waitUntilComposer(_ axApp: AXUIElement, bundleIds: [String]) {
     for _ in 0..<16 {
       if findComposer(axApp, bundleIds: bundleIds) != nil { return }
-      Thread.sleep(forTimeInterval: 0.15)
+      RunLoop.current.run(until: Date().addingTimeInterval(0.15))
     }
   }
 
   private static func destinationIsFrontmost(_ bundleIds: [String]) -> Bool {
-    guard let front = frontmostBundleId() else { return false }
-    return bundleIds.contains(front)
+    if let front = frontmostBundleId(), bundleIds.contains(front) { return true }
+    return runningApp(bundleIds)?.isActive == true
   }
 
   private static func runningApp(_ bundleIds: [String]) -> NSRunningApplication? {
@@ -343,35 +377,6 @@ enum NativeBridge {
       if elementHasStreamingHint(child, depth: depth + 1) { return true }
     }
     return false
-  }
-
-  private static func responseChunks(_ axApp: AXUIElement) -> [String] {
-    var chunks: [String] = []
-    var windowsValue: AnyObject?
-    guard AXUIElementCopyAttributeValue(axApp, kAXWindowsAttribute as CFString, &windowsValue) == .success,
-          let windows = windowsValue as? [AXUIElement]
-    else { return [] }
-    for window in windows {
-      collectResponseChunks(window, into: &chunks, depth: 0)
-    }
-    return chunks
-  }
-
-  private static func collectResponseChunks(_ element: AXUIElement, into chunks: inout [String], depth: Int) {
-    if depth > 22 { return }
-    let role = copyString(element, kAXRoleAttribute as String) ?? ""
-    if role == (kAXStaticTextRole as String) {
-      let value = (copyString(element, kAXValueAttribute as String) ?? copyString(element, kAXTitleAttribute as String) ?? "")
-        .trimmingCharacters(in: .whitespacesAndNewlines)
-      if value.count >= 40 && !isPlaceholder(value) { chunks.append(value) }
-    }
-    var childrenValue: AnyObject?
-    guard AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &childrenValue) == .success,
-          let children = childrenValue as? [AXUIElement]
-    else { return }
-    for child in children {
-      collectResponseChunks(child, into: &chunks, depth: depth + 1)
-    }
   }
 
   private static func copyString(_ element: AXUIElement, _ attribute: String) -> String? {

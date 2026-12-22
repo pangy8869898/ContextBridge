@@ -184,9 +184,10 @@ extension ContextModel {
         return (
           "inserted",
           "accessibility",
-          "Inserted into the Cursor Agent composer. The existing draft was preserved. Send was not pressed. Inserted is not submitted."
+          "Inserted into the Cursor Agent composer and independently verified the composer contents. The existing draft was preserved. Send was not pressed. Inserted is not submitted."
         )
       case .refused(let reason):
+        copyToClipboard(text)
         if let url = NativeBridge.cursorPromptURL(for: text) {
           NativeBridge.open(url)
           try? await Task.sleep(nanoseconds: 600_000_000)
@@ -194,11 +195,10 @@ extension ContextModel {
             return (
               "copied",
               "deeplink",
-              "\(reason) Cursor opened a confirmation dialog with the exact prompt. Create Chat was not pressed. Copied is not inserted, and Send was not pressed."
+              "\(reason) The prompt is on the clipboard for recovery. Cursor opened a confirmation dialog with the exact prompt. Create Chat was not pressed. Copied is not inserted, and Send was not pressed."
             )
           }
         }
-        copyToClipboard(text)
         NativeBridge.activate(bundleIds: NativeBridge.cursorBundles)
         return (
           "copied",
@@ -224,7 +224,7 @@ extension ContextModel {
       return (
         "inserted",
         "accessibility",
-        "Inserted into the ChatGPT composer. The existing draft was preserved. Send was not pressed. Inserted is not submitted."
+        "Inserted into the ChatGPT composer and independently verified the composer contents. The existing draft was preserved. Send was not pressed. Inserted is not submitted."
       )
     case .refused(let reason):
       copyToClipboard(text)

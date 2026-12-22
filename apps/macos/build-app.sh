@@ -13,6 +13,8 @@ swiftc -parse-as-library -O -sdk "$sdk" -target arm64-apple-macos14.0 \
   "$root/apps/macos/Sources/WorkspaceLayout.swift" \
   "$root/apps/macos/Sources/WindowArranger.swift" \
   "$root/apps/macos/Sources/ConversationIdentity.swift" \
+  "$root/apps/macos/Sources/ComposerDraft.swift" \
+  "$root/apps/macos/Sources/ComposerInsertion.swift" \
   "$root/apps/macos/Sources/WebPanelStore.swift" \
   "$root/apps/macos/Sources/OfficialWebPanel.swift" \
   "$root/apps/macos/Sources/NativeBridge.swift" \

@@ -22,7 +22,7 @@ flowchart LR
 The macOS app opens on native transfers between ChatGPT and Cursor. The original applications stay in their own windows. Select a project, then use the menu bar, a global shortcut, or the transfer window:
 
 - **Send to Cursor** and **Send to ChatGPT** move the current selection, or the clipboard if Accessibility cannot read a selection.
-- **Send Latest Response** tries to read the latest completed assistant response in the frontmost ChatGPT or Cursor window. If that response cannot be identified reliably, ContextBridge falls back to the current selection or clipboard.
+- **Send Latest Response** copies the latest completed ChatGPT response with that response's Copy control when Accessibility can see it. Reconstructing the same reply from window text is not exact. Cursor still falls back to the current selection or clipboard. Incomplete streaming responses are not captured.
 - **Return Task Result** delivers an approved Cursor result to the original ChatGPT conversation when that conversation is bound and can be verified.
 - **Current Project** shows the selected project.
 

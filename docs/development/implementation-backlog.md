@@ -2,7 +2,7 @@
 
 This is the persistent development backlog. Status words match the [capability matrix](../integrations/capability-matrix.md). Automated results and live results stay separate.
 
-Last update: 2026-12-21. Branch `cursor/workspace-redesign`. The suite is 98 tests. Live Cursor and Claude Desktop transfers are recorded separately from that suite. Cursor and Claude Desktop MCP configs launch the installed runtime. The multi-panel workspace redesign is paused.
+Last update: 2026-12-21. Branch `cursor/workspace-redesign`. The suite is 99 tests. Live Cursor and Claude Desktop transfers are recorded separately from that suite. Cursor and Claude Desktop MCP configs launch the installed runtime. The multi-panel workspace redesign is paused.
 
 Each unresolved capability is classified as one of: Ready for implementation, Requires user interaction, Requires external permission, Limited by the external platform, Verified complete.
 
@@ -11,13 +11,13 @@ Each unresolved capability is classified as one of: Ready for implementation, Re
 | Field | Record |
 | --- | --- |
 | Classification | Implemented, not live-tested for composer insertion by ContextBridge. Real ChatGPT and Cursor texts were stored and copied on 2026-12-21. Insertion by the rebuilt app was refused because Accessibility was `permission_required`. |
-| Current implementation | The menu bar, shortcuts, Services, and transfer window offer Send to Cursor, Send to ChatGPT, Send Latest Response, Return Task Result, and Current Project. Insertion activates the destination, checks that it is frontmost, identifies the composer, preserves an unsent draft, inserts the complete text, and reads the composer back. If the destination or a required ChatGPT conversation cannot be verified, insertion is refused and the clipboard is used. Schema 9 stores task id, binding, result text, result status, and result provenance. Cursor can retrieve an authorized task through MCP and save a result draft. Send and Create Chat are never pressed. |
+| Current implementation | The menu bar, shortcuts, Services, and transfer window offer Send to Cursor, Send to ChatGPT, Send Latest Response, Return Task Result, and Current Project. Insertion activates the destination, checks that it is frontmost, identifies the composer, preserves an unsent draft, inserts the complete text, and reads the composer back. ChatGPT insertion is refused unless the bound conversation can be verified. Send Latest Response copies the latest completed ChatGPT response with that response's Copy control. Cursor latest-response capture still falls back to selected text. Schema 9 stores task id, binding, result text, result status, and result provenance. Cursor can retrieve an authorized task through MCP and save a result draft. Send and Create Chat are never pressed. |
 | Required improvements | Re-grant Accessibility to the current ad-hoc signed copy, then verify insertion of the stored ChatGPT prompt into the Cursor Agent composer and the Cursor report into the original ChatGPT conversation. |
 | Dependencies | Accessibility permission, a selected project, selected or copied text, and a pasted ChatGPT thread link before a return can be verified. |
 | Acceptance criteria | Exact content, correct destination, project association, and a delivery status that distinguishes copied, inserted, retrieved, and submitted. Send is not pressed. Clipboard-only delivery is not insertion. |
 | Automated tests | `packages/core/test/handoff.test.ts` and `tests/native-handoff.test.ts`. |
 | Live integration | 2026-12-21: disposable project `Native handoff 2026-12-21`. ChatGPT generated a development prompt. ContextBridge stored the exact 1213-character prompt and recorded `copied` via clipboard. The Cursor composer did not receive it. A Cursor execution report was stored exactly and recorded `copied` via clipboard. The ChatGPT composer did not receive it. Send and Create Chat were not pressed. |
-| Remaining blockers | Accessibility is `permission_required` after the ad-hoc rebuild, even though System Settings still lists ContextBridge as enabled. ChatGPT Accessibility does not expose a thread id. Send Latest Response is not reliable. |
+| Remaining blockers | Accessibility is `permission_required` after the ad-hoc rebuild, even though System Settings still lists ContextBridge as enabled. ChatGPT Accessibility does not expose a thread id. Cursor latest-response capture is not reliable. |
 
 ## Hybrid workspace
 
