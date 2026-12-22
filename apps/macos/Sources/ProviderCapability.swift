@@ -27,6 +27,7 @@ struct ProviderAccountCard: Equatable, Identifiable {
   let projectAccess: String
   let conversationAccess: String
   let sharedMemory: String
+  let localMcp: String
   let canOpenNativeApplication: Bool
   let canManagePermissions: Bool
 }
@@ -112,6 +113,7 @@ enum ProviderCatalog {
       projectAccess: projectLinked ? "Project linked" : "Project not linked",
       conversationAccess: conversationLinked ? "Conversation linked" : "Conversation not linked",
       sharedMemory: "Available",
+      localMcp: "Unsupported",
       canOpenNativeApplication: installed,
       canManagePermissions: !accessibilityTrusted
     )
@@ -145,6 +147,7 @@ enum ProviderCatalog {
       projectAccess: folderLinked ? "Project linked" : "Project not linked",
       conversationAccess: "Unsupported",
       sharedMemory: handshakeRecorded ? "Available" : "Setup required",
+      localMcp: handshakeRecorded ? "Connected" : "Available",
       canOpenNativeApplication: installed,
       canManagePermissions: !accessibilityTrusted
     )
@@ -173,6 +176,7 @@ enum ProviderCatalog {
       projectAccess: "Unsupported",
       conversationAccess: "User-assisted",
       sharedMemory: handshakeRecorded ? "Available" : "Setup required",
+      localMcp: handshakeRecorded ? "Connected" : "Available",
       canOpenNativeApplication: installed,
       canManagePermissions: false
     )
@@ -197,6 +201,7 @@ enum ProviderCatalog {
       projectAccess: "Unsupported",
       conversationAccess: "Unsupported",
       sharedMemory: "Unsupported",
+      localMcp: "Unsupported",
       canOpenNativeApplication: false,
       canManagePermissions: false
     )

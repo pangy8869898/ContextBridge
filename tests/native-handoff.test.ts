@@ -57,11 +57,11 @@ describe('native ChatGPT and Cursor handoff', () => {
     expect(orchestration).toContain('pressExactChatGPTProject');
     expect(product).toContain('Open ChatGPT Create project');
     expect(product).toContain('Choose Cursor folder');
-    expect(version).toContain('v0.1.0-alpha.3');
+    expect(version).toContain('v0.1.0-alpha.4');
     expect(app).toContain('AppVersion.windowTitle');
     expect(settings).toContain('About');
-    expect(plist).toContain('v0.1.0-alpha.3');
-    expect(plist).toContain('<string>3</string>');
+    expect(plist).toContain('v0.1.0-alpha.4');
+    expect(plist).toContain('<string>4</string>');
     expect(plist).toContain('ContextBridgeDisplayVersion');
     expect(orchestration).toContain('folderLabel');
     expect(orchestration).toContain('directoryURL');
@@ -92,6 +92,7 @@ describe('native ChatGPT and Cursor handoff', () => {
     expect(product).not.toContain('Grok');
     expect(accounts).toContain('Open Native Application');
     expect(accounts).toContain('Verify Connection');
+    expect(accounts).toContain('Local MCP');
     expect(accounts).toContain('Manage Permissions');
     expect(accounts).toContain('A running application is not a connected account');
     expect(accounts).toContain('model.notice');

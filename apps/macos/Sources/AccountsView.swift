@@ -58,6 +58,7 @@ struct AccountsView: View {
       labeled("Permissions", card.permissions)
       labeled("Project access", card.projectAccess)
       labeled("Conversation access", card.conversationAccess)
+      labeled("Local MCP", card.localMcp)
       labeled("Shared memory", card.sharedMemory)
       DisclosureGroup("Available capabilities") {
         ForEach(card.capabilities, id: \.name) { line in
