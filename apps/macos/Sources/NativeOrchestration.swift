@@ -235,6 +235,7 @@ extension ContextModel {
 
   func refreshAccessibilityTrust() {
     accessibility = AXIsProcessTrusted() ? "trusted" : "permission_required"
+    refreshAccountSessions()
   }
 
   func openAssociatedChatGPT() {

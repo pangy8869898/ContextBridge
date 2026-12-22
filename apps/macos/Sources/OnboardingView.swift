@@ -55,7 +55,7 @@ struct OnboardingView: View {
     case 1:
       return "ContextBridge keeps your existing AI applications, subscriptions, and local project memory. It does not replace those applications."
     case 2:
-      return "Official third-party account authentication is unavailable today. Connect ChatGPT and Cursor as native applications. A running application is not a connected account."
+      return "Official third-party account authentication is unavailable today. Connect ChatGPT and Cursor as native applications. A running application is not a signed-in account."
     case 3:
       return "ChatGPT and Cursor can be opened, associated with a project, and used for user-triggered transfers. Cursor can read shared memory through MCP after you enable it. Account identity and subscription details are not available."
     case 4:
@@ -71,10 +71,10 @@ struct OnboardingView: View {
 
   private var accountSummary: some View {
     VStack(alignment: .leading, spacing: 6) {
-      Text("ChatGPT account: Unavailable")
-      Text("Cursor account: Unavailable")
-      Text("ChatGPT application: \(NativePresence.isInstalled(.chatgpt) ? "Installed" : "Not installed")")
-      Text("Cursor application: \(NativePresence.isInstalled(.cursor) ? "Installed" : "Not installed")")
+      Text("ChatGPT account session: \(model.accountSession(for: "chatgpt").display)")
+      Text("Cursor account session: \(model.accountSession(for: "cursor").display)")
+      Text("ChatGPT application: \(NativePresence.isRunning(.chatgpt) ? "Running" : (NativePresence.isInstalled(.chatgpt) ? "Installed" : "Not installed"))")
+      Text("Cursor application: \(NativePresence.isRunning(.cursor) ? "Running" : (NativePresence.isInstalled(.cursor) ? "Installed" : "Not installed"))")
     }
     .font(.callout)
   }

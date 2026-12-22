@@ -154,7 +154,7 @@ struct ProductSidebar: View {
         Button {
           model.productArea = "accounts"
         } label: {
-          Label("Accounts", systemImage: "person.crop.circle")
+          Label("Connections", systemImage: "person.crop.circle")
         }
         .buttonStyle(.borderless)
         .foregroundStyle(model.productArea == "accounts" ? Color.accentColor : Color.primary)
@@ -358,9 +358,9 @@ struct ProjectDetailView: View {
 
   private var associationSummary: some View {
     VStack(alignment: .leading, spacing: 6) {
-      labeledStatus("ChatGPT project", model.chatgptProjectName() == nil ? "Project not linked" : "Project linked")
+      labeledStatus("ChatGPT project", model.chatgptProjectName() == nil ? "Project not linked" : "Name stored")
       labeledStatus("ChatGPT conversation", model.linkedBinding("chatgpt") == nil ? "Conversation not linked" : "Conversation linked")
-      labeledStatus("Cursor workspace", model.cursorFolderPath() == nil ? "Project not linked" : "Project linked")
+      labeledStatus("Cursor workspace", cursorWorkspaceStatus())
       labeledStatus("Cursor conversation", "Unsupported")
       DisclosureGroup("Association details") {
         if let name = model.chatgptProjectName() {
@@ -378,6 +378,11 @@ struct ProjectDetailView: View {
           .foregroundStyle(.secondary)
       }
     }
+  }
+
+  private func cursorWorkspaceStatus() -> String {
+    guard let path = model.cursorFolderPath() else { return "Project not linked" }
+    return FileManager.default.fileExists(atPath: path) ? "Folder present" : "Folder missing"
   }
 
   private func labeledStatus(_ title: String, _ value: String) -> some View {

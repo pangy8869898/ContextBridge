@@ -22,7 +22,21 @@ A cell can carry more than one status. Official identity sign-in can be official
 
 ## What ContextBridge will implement
 
-Official third-party account authentication is not available to ContextBridge today for ChatGPT, Cursor, Claude, or Grok. The Accounts page therefore offers a clearly labeled native application connection where a native application exists. It does not show a fake login button. It does not claim that an account is connected because an application is running. It does not display an unverified identity or subscription.
+Official third-party account authentication is not available to ContextBridge today for ChatGPT, Cursor, Claude, or Grok. Native account session verification is a separate question. The Connections page therefore offers a clearly labeled native application connection where a native application exists. It does not show a fake login button. It does not claim that an account is signed in because an application is running. It does not display an unverified identity or subscription.
+
+## Native account session verification
+
+This 2026-12-22 check asked whether ContextBridge can tell that a person is already signed in to an installed native application, without owning that person's credentials.
+
+| Provider | Observable indicator | Result |
+| --- | --- | --- |
+| ChatGPT desktop | Application menu item `Log Out`, distinct from the Apple menu | Experimentally verified on 2026-12-22 with a trusted Accessibility probe. The ChatGPT window tree did not expose a sign-in or sign-out control. An avatar, project list, or composer is not proof. |
+| ChatGPT Classic | Application menu had Settings and no Log Out | Not verified from the application menu. |
+| Cursor | Application menu had Preferences and no Log Out. Desktop CLI `--status` reports process diagnostics, not account session. | Not verified. CLI authentication is not the desktop session. |
+| Claude Desktop | Official check is the profile or account settings. The application menu had Settings and no Log Out. The bounded window probe did not expose a sign-in or sign-out control. | Not verified unless a later trusted inspection sees a reliable control. |
+| Grok chat | No consumer Mac chat application is treated as installed. | Verification unavailable. |
+
+Apple-menu `Log Out` items are macOS user logout. They are ignored. ContextBridge does not store account names, emails, cookies, or tokens. If Accessibility is missing, the account session is Verification unavailable. Connection verification does not send a message.
 
 macOS Keychain is reserved for credentials ContextBridge is authorized to manage. No such provider account credential exists yet, so none is stored.
 
@@ -100,7 +114,7 @@ Primary sources:
 - [Use your Claude account to sign in to other apps](https://support.claude.com/en/articles/19079089-use-your-claude-account-to-sign-in-to-other-apps)
 - [Getting started with local MCP servers on Claude Desktop](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop)
 
-Sign in with Claude is a beta OpenID Connect flow. The app receives an identifier and, if requested, name and email. Approving sign-in does not share chats, projects, files, or memory. The app cannot use Claude for the person, use the Claude plan, or bill through Claude. A new OAuth app starts in testing and needs Anthropic review before other people can sign in. ContextBridge has no registered Claude OAuth app. Implementation priority remains ChatGPT and Cursor. The Accounts page still reports Claude honestly.
+Sign in with Claude is a beta OpenID Connect flow. The app receives an identifier and, if requested, name and email. Approving sign-in does not share chats, projects, files, or memory. The app cannot use Claude for the person, use the Claude plan, or bill through Claude. A new OAuth app starts in testing and needs Anthropic review before other people can sign in. ContextBridge has no registered Claude OAuth app. Implementation priority remains ChatGPT and Cursor. The Connections page still reports Claude honestly.
 
 | Capability | Status | Evidence and limitation |
 | --- | --- | --- |

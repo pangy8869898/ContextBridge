@@ -4,6 +4,18 @@ All notable changes. Dates are commit dates. Live observations with real applica
 
 ## Unreleased
 
+## 0.1.0-alpha.6 — 2026-12-22
+
+This identifier marks native account session verification. It is not a release.
+
+### Changed
+
+- **Connections.** The former Accounts page is Connections. Each card reports application, account session, native control, workspace, Local MCP, MCP tool execution, shared memory, and AI functionality separately. A running application is not a signed-in account.
+- **Account session.** Verify Connection inspects the native application when Accessibility is trusted. ChatGPT can report Signed in only when the application menu contains Log Out. An Apple-menu logout, avatar, window, or composer is not proof. Cursor and Claude Desktop report Not verified unless a reliable native sign-in or sign-out control is visible. CLI login is not treated as the desktop session. An MCP handshake is not consumer account authentication.
+- **Honest association and memory.** A stored ChatGPT project name is Name stored. Shared memory is Retrieval verified only after a recorded retrieval. A handshake or SQLite records alone do not mark shared memory verified.
+- **Version metadata.** The macOS app version is `v0.1.0-alpha.6`. The bundle short version stays `0.1.0`, the build is `6`, and the bundle identifier stays `dev.contextbridge.macos`.
+- **Installed copy.** The installed macOS app at the existing `~/Applications` location reports `v0.1.0-alpha.6` in the window title, Settings → About, and diagnostics. Existing project data is kept.
+
 ## 0.1.0-alpha.5 — 2026-12-22
 
 This identifier marks first-launch native association restore. It is not a release.

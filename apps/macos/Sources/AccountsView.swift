@@ -7,9 +7,9 @@ struct AccountsView: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
-        Text("Accounts")
+        Text("Connections")
           .font(.largeTitle.weight(.semibold))
-        Text("Account authentication and native application connection are separate. A running application is not a connected account.")
+        Text("Application, account session, native control, MCP, and shared memory are checked separately. A running application is not a signed-in account.")
           .foregroundStyle(.secondary)
         if !model.notice.isEmpty {
           Text(model.notice)
@@ -18,49 +18,67 @@ struct AccountsView: View {
             .textSelection(.enabled)
         }
         ForEach(cards) { card in
-          accountCard(card)
+          connectionCard(card)
         }
       }
       .padding(24)
       .frame(maxWidth: 760, alignment: .leading)
     }
+    .onAppear {
+      model.refreshAccountSessions()
+    }
   }
 
   private var cards: [ProviderAccountCard] {
-    ProviderCatalog.cards(
-      accessibilityTrusted: model.accessibility == "trusted",
-      chatgptInstalled: NativePresence.isInstalled(.chatgpt),
-      chatgptRunning: NativePresence.isRunning(.chatgpt),
-      cursorInstalled: NativePresence.isInstalled(.cursor),
-      cursorRunning: NativePresence.isRunning(.cursor),
-      claudeInstalled: ProviderCatalog.claudeInstalled(),
-      claudeRunning: ProviderCatalog.claudeRunning(),
-      cursorHandshakeRecorded: model.clientStatus["cursor"]?.handshakeAt != nil,
-      claudeHandshakeRecorded: model.clientStatus["claude-desktop"]?.handshakeAt != nil,
-      chatgptProjectLinked: model.chatgptProjectName() != nil,
-      cursorFolderLinked: model.cursorFolderPath() != nil,
-      chatgptConversationLinked: model.linkedBinding("chatgpt") != nil
+    let cursor = model.clientStatus["cursor"]
+    let claude = model.clientStatus["claude-desktop"]
+    let folder = model.cursorFolderPath()
+    return ProviderCatalog.cards(
+      ProviderConnectionInput(
+        accessibilityTrusted: model.accessibility == "trusted",
+        chatgptInstalled: NativePresence.isInstalled(.chatgpt),
+        chatgptRunning: NativePresence.isRunning(.chatgpt),
+        cursorInstalled: NativePresence.isInstalled(.cursor),
+        cursorRunning: NativePresence.isRunning(.cursor),
+        claudeInstalled: ProviderCatalog.claudeInstalled(),
+        claudeRunning: ProviderCatalog.claudeRunning(),
+        chatgptSession: model.accountSession(for: "chatgpt"),
+        cursorSession: model.accountSession(for: "cursor"),
+        claudeSession: model.accountSession(for: "claude"),
+        grokSession: model.accountSession(for: "grok"),
+        cursorHandshakeRecorded: cursor?.handshakeAt != nil,
+        cursorToolsDiscovered: cursor?.toolsDiscovered == true,
+        cursorToolExecuted: cursor?.lastToolName != nil,
+        cursorRetrievalRecorded: cursor?.retrievalRecorded == true,
+        claudeHandshakeRecorded: claude?.handshakeAt != nil,
+        claudeToolsDiscovered: claude?.toolsDiscovered == true,
+        claudeToolExecuted: claude?.lastToolName != nil,
+        claudeRetrievalRecorded: claude?.retrievalRecorded == true,
+        chatgptNameStored: model.chatgptProjectName() != nil,
+        cursorFolderStored: folder != nil,
+        cursorFolderPresent: folder.map { FileManager.default.fileExists(atPath: $0) } ?? false,
+        chatgptConversationLinked: model.linkedBinding("chatgpt") != nil
+      )
     )
   }
 
-  private func accountCard(_ card: ProviderAccountCard) -> some View {
+  private func connectionCard(_ card: ProviderAccountCard) -> some View {
     VStack(alignment: .leading, spacing: 10) {
-      HStack {
-        Text(card.displayName)
-          .font(.title2.weight(.semibold))
-        Spacer()
-        Text(card.accountAuthentication)
-          .foregroundStyle(.secondary)
-      }
-      labeled("Account authentication", card.accountAuthentication)
-      labeled("Native application", card.nativeDetection)
-      labeled("Native connection", card.nativeConnection)
-      labeled("Permissions", card.permissions)
-      labeled("Project access", card.projectAccess)
-      labeled("Conversation access", card.conversationAccess)
+      Text(card.displayName)
+        .font(.title2.weight(.semibold))
+      labeled("Application", card.application)
+      labeled("Account session", card.accountSession)
+      labeled("Native control", card.nativeControl)
+      labeled("Workspace", card.workspace)
+      labeled("Conversation", card.conversationAccess)
       labeled("Local MCP", card.localMcp)
+      labeled("MCP tool execution", card.mcpToolExecution)
       labeled("Shared memory", card.sharedMemory)
-      DisclosureGroup("Available capabilities") {
+      labeled("AI functionality", card.aiFunctionality)
+      DisclosureGroup("Technical details") {
+        ForEach(card.technicalDetails, id: \.name) { line in
+          labeled(line.name, line.status)
+        }
         ForEach(card.capabilities, id: \.name) { line in
           labeled(line.name, line.status)
         }
@@ -70,26 +88,11 @@ struct AccountsView: View {
           Button("Open Native Application") { openNative(card.provider) }
         }
         Button("Verify Connection") {
-          Task { await model.refresh() }
-          model.detectPermissions()
-          model.notice = verifyNotice(card)
+          Task { await model.verifyConnection(card.provider) }
         }
         if card.canManagePermissions {
           Button("Manage Permissions") { model.openAccessibilitySettings() }
         }
-      }
-      if card.provider == .chatgpt || card.provider == .cursor {
-        Text("Official third-party account authentication is unavailable. Connect the native application instead.")
-          .font(.caption)
-          .foregroundStyle(.secondary)
-      } else if card.provider == .claude {
-        Text("Sign in with Claude is not registered for ContextBridge. Native Claude Desktop can still be opened.")
-          .font(.caption)
-          .foregroundStyle(.secondary)
-      } else {
-        Text("No official consumer Grok account connection is available. Grok Bot and Grok Build are different products.")
-          .font(.caption)
-          .foregroundStyle(.secondary)
       }
     }
     .padding(16)
@@ -102,6 +105,7 @@ struct AccountsView: View {
         .foregroundStyle(.secondary)
       Spacer()
       Text(value)
+        .multilineTextAlignment(.trailing)
     }
     .font(.callout)
   }
@@ -119,9 +123,9 @@ struct AccountsView: View {
     case .grok:
       break
     }
-  }
-
-  private func verifyNotice(_ card: ProviderAccountCard) -> String {
-    "\(card.displayName) account authentication is unavailable. Native detection: \(card.nativeDetection). Native connection: \(card.nativeConnection). A running application is not a connected account."
+    Task {
+      try? await Task.sleep(nanoseconds: 800_000_000)
+      model.refreshAccountSessions()
+    }
   }
 }

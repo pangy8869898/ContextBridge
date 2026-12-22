@@ -6,11 +6,11 @@ Account authentication and native application connection are different states. A
 
 ## Account and Identity Layer
 
-Declared in `packages/core/src/account-capabilities.ts` and shown on the Accounts page.
+Declared in `packages/core/src/account-capabilities.ts` and shown on the Connections page.
 
 This layer records whether a provider offers a legitimate third-party authentication flow, whether ContextBridge can use it today, and which authorizations that flow would actually grant. It does not read another application's cookies, Keychain items, or CLI credentials. It does not display an unverified identity or subscription.
 
-Today no provider account is connected. Official sign-in, where it exists, is unavailable to this unregistered application. The Accounts page therefore offers a native application connection instead of a fake login button.
+Official third-party sign-in, where it exists, is unavailable to this unregistered application. Native account session verification is separate. When Accessibility is trusted, ContextBridge inspects native menus and sign-in controls. It reports Signed in only from a reliable native indicator. It does not read cookies, tokens, or another application's credential store. The Connections page offers a native application connection instead of a fake login button.
 
 ## Native Application Adapter Layer
 
@@ -32,4 +32,4 @@ Local memory stays on the Mac. An application reads approved records only throug
 
 ## What this split changes
 
-The project window shows concise statuses and disables a transfer when Accessibility or a selected project is missing. Account cards, capability limits, and diagnostics stay on Accounts or in Settings. Native ChatGPT and Cursor orchestration continues through the strongest legitimate mechanism available, without simulating an account connection that does not exist.
+The project window shows concise statuses and disables a transfer when Accessibility or a selected project is missing. Connection cards, capability limits, and diagnostics stay on Connections or in Settings. Native ChatGPT and Cursor orchestration continues through the strongest legitimate mechanism available, without simulating an account session that was not observed.

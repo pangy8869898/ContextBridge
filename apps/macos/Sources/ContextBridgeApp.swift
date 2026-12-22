@@ -71,7 +71,7 @@ struct MenuBarCommands: View {
       model.openMainWindow(area: "activity")
       Task { await model.loadRecentTasks() }
     }
-    Button("Accounts") {
+    Button("Connections") {
       model.openMainWindow(area: "accounts")
     }
     Divider()
@@ -97,6 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     HotKeyCenter.shared.install(model: model)
     TransferFeedback.prepare()
     model.detectPermissions()
+    model.observeProviderLaunches()
     NotificationCenter.default.addObserver(
       forName: .contextBridgeSettings,
       object: nil,
@@ -170,6 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   func applicationDidBecomeActive(_ notification: Notification) {
     Task { @MainActor in
       model.refreshAccessibilityTrust()
+      model.refreshAccountSessions()
     }
   }
 
@@ -229,7 +231,10 @@ final class ContextModel: ObservableObject {
   @Published var diagnostics = "Core has not been checked."
   @Published var coreUp = false
   @Published var accessibility = "unverified"
+  @Published var accountSessions: [String: AccountSessionRecord] = [:]
   @Published var notice = ""
+  private var providerLaunchObserver: NSObjectProtocol?
+  private var sessionRefreshInFlight = false
   @Published var preview = ""
   @Published var findings = ""
 
@@ -400,6 +405,7 @@ final class ContextModel: ObservableObject {
       if allowNativeRestore && !mainVisible {
         restoreNativeEnvironments()
       }
+      refreshAccountSessions()
     }
     if let name = projects.first(where: { $0.id == id })?.name {
       report("Current project: \(name).")
@@ -433,14 +439,113 @@ final class ContextModel: ObservableObject {
         prepareOnboarding()
       }
       await refreshIntegrationStatus()
+      refreshAccountSessions()
     } catch {
       coreUp = false
       diagnostics = "\(AppVersion.display). Core is unavailable. \(error.localizedDescription)"
+      refreshAccountSessions()
     }
   }
 
   func detectPermissions() {
     accessibility = AXIsProcessTrusted() ? "trusted" : "permission_required"
+  }
+
+  func accountSession(for provider: String) -> AccountSessionRecord {
+    accountSessions[provider] ?? AccountSessionStore.load(provider) ?? ProviderCatalog.placeholderSession(provider)
+  }
+
+  func observeProviderLaunches() {
+    guard providerLaunchObserver == nil else { return }
+    providerLaunchObserver = NSWorkspace.shared.notificationCenter.addObserver(
+      forName: NSWorkspace.didLaunchApplicationNotification,
+      object: nil,
+      queue: .main
+    ) { [weak self] notification in
+      let bundle = (notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
+      let watched: Set<String> = [
+        "com.openai.codex",
+        "com.openai.chat",
+        "com.todesktop.230313mzl4w4u92",
+        "com.anthropic.claudefordesktop",
+      ]
+      guard let bundle, watched.contains(bundle) else { return }
+      Task { @MainActor in
+        self?.refreshAccountSessions()
+      }
+    }
+  }
+
+  func refreshAccountSessions() {
+    guard !sessionRefreshInFlight else { return }
+    sessionRefreshInFlight = true
+    let trusted = AXIsProcessTrusted()
+    accessibility = trusted ? "trusted" : "permission_required"
+    Task.detached(priority: .utility) {
+      let records = AccountSessionInspector.inspectAll(accessibilityTrusted: trusted)
+      await MainActor.run {
+        self.accountSessions = records
+        self.sessionRefreshInFlight = false
+      }
+    }
+  }
+
+  func verifyConnection(_ provider: ProviderId) async {
+    await refresh()
+    detectPermissions()
+    let trusted = AXIsProcessTrusted()
+    let record = await Task.detached(priority: .userInitiated) {
+      AccountSessionInspector.inspect(provider: provider.rawValue, accessibilityTrusted: trusted)
+    }.value
+    AccountSessionStore.save(record)
+    accountSessions[provider.rawValue] = record
+    let card = connectionCard(for: provider)
+    notice = [
+      "\(card.displayName) verification.",
+      "Application: \(card.application).",
+      "Account session: \(card.accountSession).",
+      "Native control: \(card.nativeControl).",
+      "Workspace: \(card.workspace).",
+      "Local MCP: \(card.localMcp).",
+      "MCP tool execution: \(card.mcpToolExecution).",
+      "Shared memory: \(card.sharedMemory).",
+      "AI functionality: \(card.aiFunctionality).",
+      "A running application is not a signed-in account.",
+    ].joined(separator: " ")
+  }
+
+  private func connectionCard(for provider: ProviderId) -> ProviderAccountCard {
+    let cursor = clientStatus["cursor"]
+    let claude = clientStatus["claude-desktop"]
+    let folder = cursorFolderPath()
+    let cards = ProviderCatalog.cards(
+      ProviderConnectionInput(
+        accessibilityTrusted: accessibility == "trusted",
+        chatgptInstalled: NativePresence.isInstalled(.chatgpt),
+        chatgptRunning: NativePresence.isRunning(.chatgpt),
+        cursorInstalled: NativePresence.isInstalled(.cursor),
+        cursorRunning: NativePresence.isRunning(.cursor),
+        claudeInstalled: ProviderCatalog.claudeInstalled(),
+        claudeRunning: ProviderCatalog.claudeRunning(),
+        chatgptSession: accountSession(for: "chatgpt"),
+        cursorSession: accountSession(for: "cursor"),
+        claudeSession: accountSession(for: "claude"),
+        grokSession: accountSession(for: "grok"),
+        cursorHandshakeRecorded: cursor?.handshakeAt != nil,
+        cursorToolsDiscovered: cursor?.toolsDiscovered == true,
+        cursorToolExecuted: cursor?.lastToolName != nil,
+        cursorRetrievalRecorded: cursor?.retrievalRecorded == true,
+        claudeHandshakeRecorded: claude?.handshakeAt != nil,
+        claudeToolsDiscovered: claude?.toolsDiscovered == true,
+        claudeToolExecuted: claude?.lastToolName != nil,
+        claudeRetrievalRecorded: claude?.retrievalRecorded == true,
+        chatgptNameStored: chatgptProjectName() != nil,
+        cursorFolderStored: folder != nil,
+        cursorFolderPresent: folder.map { FileManager.default.fileExists(atPath: $0) } ?? false,
+        chatgptConversationLinked: linkedBinding("chatgpt") != nil
+      )
+    )
+    return cards.first { $0.provider == provider } ?? cards[0]
   }
 
   func loadRecentTasks() async {

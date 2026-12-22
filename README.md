@@ -4,7 +4,7 @@
 
 _Your subscriptions. Your models. Your memory._
 
-ContextBridge is a local-first context layer for the AI applications you already use. The current macOS development version is v0.1.0-alpha.5. That version is not a release. ContextBridge runs no model, needs no API key, and keeps project memory on your Mac.
+ContextBridge is a local-first context layer for the AI applications you already use. The current macOS development version is v0.1.0-alpha.6. That version is not a release. ContextBridge runs no model, needs no API key, and keeps project memory on your Mac.
 
 | Theme                 | What it means                                                                                                            |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -34,7 +34,7 @@ flowchart LR
   D -- save a draft, approve --> B
 ```
 
-1. **Open ContextBridge.** Review Accounts, grant Accessibility if asked, then create or select a project. Account authentication and a running native application are different states.
+1. **Open ContextBridge.** Review Connections, grant Accessibility if asked, then create or select a project. Account session, native control, MCP, and a running application are different states.
 2. **Transfer.** Send the latest ChatGPT response to Cursor, or return the Cursor report to ChatGPT. The original applications stay in their own windows. Send is never pressed.
 3. **Review activity.** Transfers, drafts, and approved memory stay on the selected project. A draft is not shared until you approve it.
 4. **Authorize memory when needed.** An application that reads project memory through MCP still needs an explicit session.
