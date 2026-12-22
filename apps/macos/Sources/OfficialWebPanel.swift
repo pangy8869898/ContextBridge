@@ -11,30 +11,47 @@ struct OfficialWebPanel: NSViewRepresentable {
 
   func makeNSView(context: Context) -> WKWebView {
     let view = WebPanelRegistry.shared.webView(for: clientId)
-    view.navigationDelegate = context.coordinator
-    view.uiDelegate = context.coordinator
+    context.coordinator.attach(view)
     return view
   }
 
   func updateNSView(_ nsView: WKWebView, context: Context) {
-    nsView.navigationDelegate = context.coordinator
-    nsView.uiDelegate = context.coordinator
     context.coordinator.onURLChange = onURLChange
+    context.coordinator.attach(nsView)
   }
 
   final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     let clientId: String
     var onURLChange: (String) -> Void
+    private var urlObservation: NSKeyValueObservation?
+    private var lastHref: String?
 
     init(clientId: String, onURLChange: @escaping (String) -> Void) {
       self.clientId = clientId
       self.onURLChange = onURLChange
     }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-      if let href = webView.url?.absoluteString {
-        onURLChange(href)
+    func attach(_ webView: WKWebView) {
+      webView.navigationDelegate = self
+      webView.uiDelegate = self
+      if urlObservation == nil {
+        urlObservation = webView.observe(\.url, options: [.new]) { [weak self] view, _ in
+          DispatchQueue.main.async { self?.notify(view.url?.absoluteString) }
+        }
       }
+      notify(webView.url?.absoluteString)
+    }
+
+    private func notify(_ href: String?) {
+      guard let href, href != lastHref else { return }
+      lastHref = href
+      DispatchQueue.main.async { [weak self] in
+        self?.onURLChange(href)
+      }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+      notify(webView.url?.absoluteString)
     }
 
     func webView(
@@ -128,17 +145,14 @@ enum WebPageAdapter {
   private static let grokSnapshot = """
   (() => {
     const stop = document.querySelector('button[data-testid="chat-stop"], button[data-testid="chat-stop-button"], button[aria-label="Stop"], button[aria-label="Stop generating"]');
-    const userNodes = Array.from(document.querySelectorAll('[data-testid="user-message"], .user-message'));
-    const assistantNodes = Array.from(document.querySelectorAll('[data-testid="assistant-message"], .assistant-message, .markdown'));
-    const messages = [];
-    userNodes.forEach((node) => {
-      const text = (node.innerText || '').trim();
-      if (text) messages.push({ role: 'user', text });
-    });
-    assistantNodes.forEach((node) => {
-      const text = (node.innerText || '').trim();
-      if (text) messages.push({ role: 'assistant', text });
-    });
+    const nodes = Array.from(document.querySelectorAll('[data-testid="user-message"], [data-testid="assistant-message"]'));
+    const messages = nodes.map((node) => {
+      const testId = node.getAttribute('data-testid') || '';
+      return {
+        role: testId === 'user-message' ? 'user' : 'assistant',
+        text: (node.innerText || '').trim()
+      };
+    }).filter((item) => item.text.length > 0);
     return JSON.stringify({ href: location.href, streaming: !!stop, messages });
   })()
   """

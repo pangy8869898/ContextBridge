@@ -100,7 +100,36 @@ extension ContextModel {
     return linked == observed
   }
 
+  func recoverCoreIfNeeded() async {
+    let healthy = (try? await api.health()) == true
+    if healthy {
+      if !coreUp {
+        await refresh()
+        notice = "Core is listening again."
+      }
+      return
+    }
+    await refresh()
+    if !coreUp {
+      notice = "Core is unavailable. ContextBridge will keep trying."
+    }
+  }
+
+  func restoreLinkedWebConversations() {
+    for clientId in ["chatgpt", "grok"] {
+      guard let id = linkedConversationId(clientId) else { continue }
+      let raw = clientId == "chatgpt"
+        ? "https://chatgpt.com/c/\(id)"
+        : "https://grok.com/chat/\(id)"
+      guard let url = URL(string: raw), WebPanelStore.allowsNavigation(clientId: clientId, url: url) else { continue }
+      let view = WebPanelRegistry.shared.webView(for: clientId)
+      if view.url?.absoluteString.contains("/\(id)") == true { continue }
+      view.load(URLRequest(url: url))
+    }
+  }
+
   func noteWebURL(clientId: String, href: String) {
+    if observedWebURLs[clientId] == href { return }
     observedWebURLs[clientId] = href
     if let identity = ConversationIdentityParser.parse(clientId: clientId, raw: href) {
       observedConversationIds[clientId] = identity.conversationId
@@ -195,16 +224,27 @@ extension ContextModel {
       guard let text = raw as? String, let data = text.data(using: .utf8) else { return }
       let snapshot = try JSONDecoder().decode(WebPageSnapshot.self, from: data)
       if snapshot.streaming { return }
-      for message in snapshot.messages {
-        _ = try await api.captureMessage(
+      var storedNew = false
+      for message in snapshot.messages where message.role == "user" || message.role == "assistant" {
+        let key = "\(binding.id)|\(message.role)|\(message.text)"
+        if capturedTurnKeys.contains(key) { continue }
+        let saved = try await api.captureMessage(
           sessionId: session.id,
           bindingId: binding.id,
           role: message.role,
           text: message.text,
           complete: true
         )
+        capturedTurnKeys.insert(key)
+        if !knownDraftIds.contains(saved.id) && !knownApprovedIds.contains(saved.id) {
+          storedNew = true
+          knownDraftIds.insert(saved.id)
+        }
       }
-      if let id = selectedProjectId { try await loadProject(id) }
+      if storedNew, let id = selectedProjectId {
+        try await loadProject(id)
+        memoryActivity = "New draft from \(appTitleFor(clientId)). Approve it before it is shared."
+      }
     } catch {
       return
     }

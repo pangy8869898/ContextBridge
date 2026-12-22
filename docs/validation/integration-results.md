@@ -217,6 +217,22 @@ The rebuilt hybrid workspace was opened from the local build. Existing user proj
 - Copy stayed disabled while no session was active.
 - Signed-in ChatGPT or Grok chat, conversation linking, capture, composer insertion, and MCP retrieval from this workspace were not observed.
 
+## 2026-12-21: web panel responsiveness and login navigation
+
+The hybrid workspace was rebuilt and reopened. Existing user projects were not modified. No credentials were entered. Send was not pressed.
+
+- An earlier rebuild spun the window and stopped answering Accessibility. URL observation republished the same page on every SwiftUI update. The observer now ignores an unchanged URL, and the rebuilt window stayed idle while ChatGPT and Grok remained visible.
+- The ChatGPT panel loaded `https://chatgpt.com/`. Log in opened the official login dialog. The dialog was closed without entering an email or choosing a provider.
+- The Grok panel loaded `https://grok.com/`. Sign in opened the official login dialog. Continue with GitHub opened the GitHub sign-in page for Grok. No username or password was entered.
+- After relaunch, both panels returned to the logged-out home pages.
+- Signed-in conversation navigation, model selection, attachments in a signed-in chat, streaming replies, login persistence, capture, and insertion were not observed.
+
+Automatic in this pass: official page load, isolated panel stores, allowed login navigation, Core start, and workspace restore of the last project and panel layout.
+
+Requires the person: sign in inside each panel, open a conversation, link it, authorize memory, enable capture, and approve drafts.
+
+Still unsupported from these panels: ChatGPT or Grok MCP, pressing Send, reading cookies or tokens, and treating a window title as a conversation id.
+
 ## Not yet observed
 
 - Any ChatGPT tool call.
@@ -229,3 +245,4 @@ The rebuilt hybrid workspace was opened from the local build. Existing user proj
 - Live stale-binding refusal in the Chats pane.
 - Authorized Accessibility capture or composer insertion by ContextBridge.
 - Continue copying for Cursor after the later Work change. Claude Desktop Continue copy was observed after the rebuild.
+- Signed-in ChatGPT or Grok chat inside the workspace panels, including conversation linking, capture, and composer insertion.

@@ -118,6 +118,10 @@ final class ContextModel: ObservableObject {
   @Published var showManage = false
   @Published var observedWebURLs: [String: String] = [:]
   @Published var observedConversationIds: [String: String] = [:]
+  @Published var memoryActivity = ""
+  var capturedTurnKeys: Set<String> = []
+  var knownDraftIds: Set<String> = []
+  var knownApprovedIds: Set<String> = []
   private var activeSessionId: String?
   private var ownedCore: Process?
   private var permissionRequested = false
@@ -282,8 +286,11 @@ final class ContextModel: ObservableObject {
     conversations = try await api.conversations(projectId: id)
     bindings = try await api.bindings(projectId: id)
     let approved = Set(messages.map(\.id))
+    knownApprovedIds.formUnion(approved)
+    knownDraftIds.formUnion(drafts.map(\.id))
     selectedMessageIds = selectedMessageIds.intersection(approved)
     if selectedMessageIds.isEmpty { selectedMessageIds = approved }
+    restoreLinkedWebConversations()
     if let active = sessions.first(where: { $0.status == "active" && $0.targetClientId == targetClient }) {
       activeSessionId = active.id
       selectedSessionId = active.id

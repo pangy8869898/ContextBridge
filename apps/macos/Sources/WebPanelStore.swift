@@ -26,32 +26,45 @@ enum WebPanelStore {
   }
 
   static func allowsNavigation(clientId: String, url: URL) -> Bool {
-    guard let host = url.host?.lowercased() else { return url.scheme == "about" }
-    let loginHosts = [
-      "accounts.google.com",
-      "appleid.apple.com",
-      "login.microsoftonline.com",
-      "login.live.com",
-    ]
-    if loginHosts.contains(host) { return true }
+    let scheme = url.scheme?.lowercased() ?? ""
+    if scheme == "about" || scheme == "blob" { return true }
+    guard let host = url.host?.lowercased() else { return false }
+    if sharedLoginHosts.contains(host) || host.hasSuffix(".cloudflare.com") { return true }
     switch clientId {
     case "chatgpt":
       return host == "chatgpt.com"
         || host == "chat.openai.com"
-        || host.hasSuffix(".openai.com")
         || host == "openai.com"
+        || host.hasSuffix(".openai.com")
+        || host == "auth0.com"
+        || host.hasSuffix(".auth0.com")
+        || host == "oaistatic.com"
+        || host.hasSuffix(".oaistatic.com")
     case "grok":
       return host == "grok.com"
         || host.hasSuffix(".grok.com")
         || host == "x.com"
         || host.hasSuffix(".x.com")
         || host == "twitter.com"
+        || host.hasSuffix(".twitter.com")
         || host == "x.ai"
         || host.hasSuffix(".x.ai")
+        || host == "grokusercontent.com"
+        || host.hasSuffix(".grokusercontent.com")
+        || host == "github.com"
+        || host.hasSuffix(".github.com")
     default:
       return false
     }
   }
+
+  private static let sharedLoginHosts = [
+    "accounts.google.com",
+    "appleid.apple.com",
+    "login.microsoftonline.com",
+    "login.live.com",
+    "challenges.cloudflare.com",
+  ]
 }
 
 @MainActor

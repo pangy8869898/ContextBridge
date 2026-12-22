@@ -46,8 +46,11 @@ struct WorkspaceView: View {
     }
     .task {
       await model.refresh()
+      var tick = 0
       while !Task.isCancelled {
         await model.captureAuthorizedWebTurns()
+        tick += 1
+        if tick % 5 == 0 { await model.recoverCoreIfNeeded() }
         try? await Task.sleep(nanoseconds: 2_000_000_000)
       }
     }
@@ -168,6 +171,11 @@ struct WorkspaceView: View {
         .foregroundStyle(.secondary)
       Text("\(model.messages.count) approved")
         .font(.callout.weight(.medium))
+      if !model.memoryActivity.isEmpty {
+        Text(model.memoryActivity)
+          .font(.caption)
+          .foregroundStyle(.secondary)
+      }
       if !model.drafts.isEmpty {
         Text("\(model.drafts.count) draft\(model.drafts.count == 1 ? "" : "s") need review")
           .font(.caption)
@@ -240,7 +248,8 @@ struct ApplicationPanel: View {
         OfficialWebPanel(clientId: app.id) { href in
           model.noteWebURL(clientId: app.id, href: href)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, minHeight: 280, maxHeight: .infinity)
+        .layoutPriority(1)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
       } else {
         nativeBody

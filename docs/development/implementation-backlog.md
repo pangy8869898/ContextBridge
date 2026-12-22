@@ -10,13 +10,13 @@ Each unresolved capability is classified as one of: Ready for implementation, Re
 
 | Field | Record |
 | --- | --- |
-| Classification | Official logged-out web panels Verified complete. Signed-in ChatGPT and Grok interaction Requires user interaction. Capture and insertion after a linked conversation are Implemented, not live-tested. |
-| Current implementation | ChatGPT and Grok load official top-level pages in isolated persistent WKWebView stores. Cursor and Claude Desktop stay native. Bindings accept official ChatGPT and Grok conversation URLs. Capture runs only for an authorized, linked, completed turn and stores a draft. |
+| Classification | Official logged-out web panels and login navigation Verified complete. Signed-in ChatGPT and Grok interaction Requires user interaction. Capture and insertion after a linked conversation are Implemented, not live-tested. |
+| Current implementation | ChatGPT and Grok load official top-level pages in isolated persistent WKWebView stores. Login hosts used by those pages are allowed. URL observation does not republish an unchanged page. Cursor and Claude Desktop stay native. Bindings accept official ChatGPT and Grok conversation URLs. Capture runs only for an authorized, linked, completed turn and stores a draft. Core recovery retries while the port is down. |
 | Required improvements | Sign in inside the panels, open a real conversation, link it, and check capture and insertion without pressing Send. |
 | Dependencies | The existing Core, sessions, and approval path. |
 | Acceptance criteria | Official pages are interactive. Cookies are not read. Send is not pressed. Retrieval is not claimed from availability. |
 | Automated tests | `tests/workspace-hybrid.test.ts` and the extended binding cases in `packages/core/test/memory.test.ts`. |
-| Live integration | 2026-12-21: logged-out ChatGPT and Grok home pages loaded in the workspace. Signed-in behavior was not observed. |
+| Live integration | 2026-12-21: logged-out ChatGPT and Grok home pages loaded. ChatGPT and Grok login dialogs opened. Grok GitHub login reached `github.com` and stopped before credentials. Signed-in chat was not observed. |
 | Remaining blockers | The person must sign in to ChatGPT and Grok inside the panels. |
 
 ## Required manual actions

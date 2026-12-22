@@ -50,7 +50,7 @@ Checked 2026-12-21. Official web embedding, native window orchestration, and sup
 
 | Approach | Result |
 | --- | --- |
-| Official web embedding | **iframe unsupported.** [chatgpt.com](https://chatgpt.com) sends `X-Frame-Options: SAMEORIGIN` and `Content-Security-Policy: frame-ancestors 'self'`. A top-level WKWebView is a different mechanism: on 2026-12-21 the logged-out home page loaded in the workspace. Signed-in chat is not verified. The paid API is not added. See [urlscan headers](https://urlscan.io/result/01a01bb3-3d78-742e-9c19-e60486cc62c0/) and the [OpenAI community reply](https://community.openai.com/t/embedded-chatgpt-to-iframe-or-similar-functionality/1005221/2). |
+| Official web embedding | **iframe unsupported.** [chatgpt.com](https://chatgpt.com) sends `X-Frame-Options: SAMEORIGIN` and `Content-Security-Policy: frame-ancestors 'self'`. A top-level WKWebView is a different mechanism: on 2026-12-21 the logged-out home page and login dialog loaded in the workspace. Signed-in chat is not verified. The paid API is not added. See [urlscan headers](https://urlscan.io/result/01a01bb3-3d78-742e-9c19-e60486cc62c0/) and the [OpenAI community reply](https://community.openai.com/t/embedded-chatgpt-to-iframe-or-similar-functionality/1005221/2). |
 | Native window orchestration | **Supported.** Open `ChatGPT.app` (`com.openai.codex`) or ChatGPT Classic (`com.openai.chat`). Reopen a pasted `codex://threads/<id>` link. Window tiling needs Accessibility. |
 | Supported adapters | Clipboard import and copy work. Local MCP is limited to approved desktop partners and has not been observed. ChatGPT on the web cannot reach `127.0.0.1`. |
 
@@ -70,7 +70,7 @@ A Grok model running inside Cursor is the Cursor client, not client id `grok`.
 
 | Approach | Result |
 | --- | --- |
-| Official web embedding | **iframe unsupported.** [grok.com](https://grok.com) sends `X-Frame-Options: DENY`. `frame-ancestors` allows `https://x.com` and `https://starfleet.teachx.ai`, not a third-party Mac app. A top-level WKWebView loaded the logged-out home page on 2026-12-21. Signed-in chat is not verified. |
+| Official web embedding | **iframe unsupported.** [grok.com](https://grok.com) sends `X-Frame-Options: DENY`. `frame-ancestors` allows `https://x.com` and `https://starfleet.teachx.ai`, not a third-party Mac app. A top-level WKWebView loaded the logged-out home page, login dialog, and GitHub login page on 2026-12-21. Signed-in chat is not verified. |
 | Native window orchestration | **Partial.** xAI's Mac downloads are Grok Bot and Grok Build, not the grok.com chat. This Mac has `Grok Bot.app` (`com.anysphere.sand`). That product is not Grok chat. The workspace uses the official grok.com panel. It does not spawn the `grok` CLI, and it does not treat Grok Bot as Grok chat. |
 | Supported adapters | Clipboard fallback. Client id `grok` has no local MCP path and cannot receive a packet file. grok.com cannot reach `127.0.0.1`. |
 

@@ -20,7 +20,15 @@ describe('hybrid workspace', () => {
     expect(store).toContain('WKWebsiteDataStore(forIdentifier:');
     expect(store).toContain('https://chatgpt.com/');
     expect(store).toContain('https://grok.com/');
+    expect(store).toContain('.openai.com');
+    expect(store).toContain('.x.ai');
+    expect(store).toContain('github.com');
     expect(store).not.toContain('Grok Bot');
+    expect(web).toContain('observe(\\.url');
+    expect(web).toContain('href != lastHref');
+    expect(readFileSync(path.join(root, 'apps/macos/Sources/WorkspaceActions.swift'), 'utf8')).toContain(
+      'if observedWebURLs[clientId] == href { return }',
+    );
 
     const dir = mkdtempSync(path.join(tmpdir(), 'contextbridge-workspace-'));
     const layoutBin = path.join(dir, 'workspace-layout-check');

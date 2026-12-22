@@ -13,6 +13,11 @@ enum ConversationIdentityCheck {
     let chatgptStore = WebPanelStore.dataStore(for: "chatgpt")
     let grokStore = WebPanelStore.dataStore(for: "grok")
     precondition(chatgptStore !== grokStore)
+    precondition(WebPanelStore.allowsNavigation(clientId: "chatgpt", url: URL(string: "https://auth.openai.com/authorize")!))
+    precondition(WebPanelStore.allowsNavigation(clientId: "grok", url: URL(string: "https://accounts.x.ai/login")!))
+    precondition(WebPanelStore.allowsNavigation(clientId: "grok", url: URL(string: "https://github.com/login/oauth/authorize")!))
+    precondition(!WebPanelStore.allowsNavigation(clientId: "chatgpt", url: URL(string: "https://example.com/")!))
+    precondition(!WebPanelStore.allowsNavigation(clientId: "grok", url: URL(string: "https://example.com/")!))
     print("conversation-identity-ok")
   }
 }
