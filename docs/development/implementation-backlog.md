@@ -225,10 +225,10 @@ Priorities: P0 is a core product requirement or blocking failure. P1 is reliabil
 | Dependencies | P0.6 |
 | Implementation approach | Raise the ContextBridge window when Settings opens management tools. Restore native associations when the menu bar switches projects and the main window is closed. Show Save typed text as draft above the capture editor. |
 | Validation requirements | Open management tools does not leave the sheet behind Settings. A closed main window still restores Cursor on a menu-bar switch. A typed draft can be saved without importing the clipboard. |
-| Evidence | 2026-12-22 live check: Save typed text as draft was visible and stored distinct drafts on the two disposable projects. After the focus fix, Open management tools left the Settings window occluded and the management sheet was present on the ContextBridge window. Menu-bar switch with the main window closed was not live-tested. The suite remained 104 tests. |
+| Evidence | 2026-12-22 live check: Save typed text as draft was visible and stored distinct drafts on the two disposable projects. After the focus fix, Open management tools left the Settings window occluded and the management sheet was present on the ContextBridge window. With the main window closed, menu-bar Switch Project restored the Cursor folder for the selected disposable project. The suite remained 104 tests. |
 | Relevant commit | `1ca97c7` |
-| Remaining limitations | Menu-bar switch restore with a closed main window is implemented and not live-tested. |
-| Next action | Live-test menu-bar Switch Project with the main window closed when that check is convenient. |
+| Remaining limitations | ChatGPT named-project selection still needs Accessibility. |
+| Next action | None for this usability fix. |
 
 ## P1.2 — Make Cursor folder association unambiguous
 

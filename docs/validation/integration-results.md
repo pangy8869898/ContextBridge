@@ -337,5 +337,6 @@ Existing user ChatGPT projects and ContextBridge projects were not modified. No 
 - An earlier disposable B project received an accidental clipboard import and was archived. Existing user projects were not rebound.
 - After a later install, the project window showed the parent with the associated Cursor folder. Save typed text as draft stored one distinct draft on each disposable project. Switching showed only that project's draft. The drafts were not approved. That is availability of project memory, not retrieval by ChatGPT or Cursor.
 - After Open management tools, the Settings window was occluded and the management sheet was present on the ContextBridge window.
+- With the main window closed, menu-bar Switch Project restored the Cursor folder for the selected disposable project.
 - Cursor was then asked to reopen the ContextBridge workspace. Send was not pressed.
 - Product acceptance status is in [product acceptance](product-acceptance.md).
