@@ -260,6 +260,18 @@ The rebuilt transfer window was opened. Existing user projects were not modified
 - Continue copying for Cursor after the later Work change. Claude Desktop Continue copy was observed after the rebuild.
 - Signed-in ChatGPT or Grok chat inside the workspace panels, including conversation linking, capture, and composer insertion.
 - ContextBridge composer insertion into ChatGPT or Cursor after an Accessibility grant.
-- Transfer of a real ChatGPT-generated prompt into the Cursor Agent composer.
-- Transfer of a real Cursor execution report back into the original ChatGPT conversation.
+- Inserted delivery of a real ChatGPT-generated prompt into the Cursor Agent composer.
+- Inserted delivery of a real Cursor execution report back into the original ChatGPT conversation.
 - Live MCP retrieval of a pending handoff.
+
+## 2026-12-21: verified insertion path, real texts, and Accessibility refusal
+
+The rebuilt transfer window was opened from `/tmp` after an ad-hoc rebuild. Existing user projects were not modified. The disposable project `Native handoff 2026-12-21` stayed selected. Send was not pressed. Create Chat was not pressed.
+
+- The transfer window, menu bar, and Services now include Send Latest Response and Return Task Result. Settings remain under Manage memory and sessions.
+- The Core migrated the live store to schema 9.
+- ChatGPT generated a development prompt in a new conversation. The open conversation still exposed `app://-/index.html` and no thread id. Computer Use could read the response text. A ContextBridge-style Accessibility walk saw almost none of that text.
+- Send to Cursor stored the exact 1213-character ChatGPT prompt. Accessibility on the rebuilt copy was `permission_required`, so the app copied the prompt and opened Cursor. The Agent composer did not contain the prompt. Status was `copied` via `clipboard`.
+- Send to ChatGPT stored an exact Cursor execution report and copied it. The ChatGPT composer did not contain the report. Status was `copied` via `clipboard`. No ChatGPT thread link was stored, so the original conversation was not bound.
+- System Settings still listed ContextBridge as enabled. Recheck still reported `permission_required`. Copied is not inserted.
+- Send Latest Response was not treated as reliable. Selected-text and clipboard transfer remain available.

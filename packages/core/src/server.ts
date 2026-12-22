@@ -50,6 +50,7 @@ import {
   type RetrievalMode,
 } from './memory.js';
 import {
+  approveHandoffResult,
   createHandoff,
   getHandoff,
   listHandoffReceipts,
@@ -804,6 +805,7 @@ async function route(
         ...(optionalString(body, 'conversationId') === undefined
           ? {}
           : { conversationId: optionalString(body, 'conversationId') }),
+        ...(optionalString(body, 'bindingId') === undefined ? {} : { bindingId: optionalString(body, 'bindingId') }),
       }),
     );
     return 201;
@@ -835,6 +837,11 @@ async function route(
   const handoffReceipts = match(pathname, /^\/api\/v1\/handoffs\/([^/]+)\/receipts$/);
   if (handoffReceipts && method === 'GET') {
     sendJson(res, 200, listHandoffReceipts(store, decodeURIComponent(handoffReceipts[1] ?? '')));
+    return 200;
+  }
+  const handoffApprove = match(pathname, /^\/api\/v1\/handoffs\/([^/]+)\/result\/approve$/);
+  if (handoffApprove && method === 'POST') {
+    sendJson(res, 200, approveHandoffResult(store, decodeURIComponent(handoffApprove[1] ?? '')));
     return 200;
   }
   const sessionPreviewRoute = match(pathname, /^\/api\/v1\/context-sessions\/([^/]+)\/preview$/);

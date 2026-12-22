@@ -343,6 +343,15 @@ export function migrate(db: DatabaseSync): void {
       );
     });
   }
+  if (migrationVersion(db) < 9) {
+    withTransaction(db, () => {
+      applyMigration9(db);
+      db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(
+        9,
+        new Date().toISOString(),
+      );
+    });
+  }
 }
 
 /**
@@ -574,6 +583,17 @@ function applyMigration8(db: DatabaseSync): void {
     );
     CREATE INDEX IF NOT EXISTS idx_handoff_receipts_handoff ON handoff_receipts(handoff_id, created_at);
   `);
+}
+
+function applyMigration9(db: DatabaseSync): void {
+  addColumn(db, 'handoffs', 'task_id', 'ALTER TABLE handoffs ADD COLUMN task_id TEXT');
+  addColumn(db, 'handoffs', 'binding_id', 'ALTER TABLE handoffs ADD COLUMN binding_id TEXT');
+  addColumn(db, 'handoffs', 'result_text', 'ALTER TABLE handoffs ADD COLUMN result_text TEXT');
+  addColumn(db, 'handoffs', 'result_sha256', 'ALTER TABLE handoffs ADD COLUMN result_sha256 TEXT');
+  addColumn(db, 'handoffs', 'result_status', "ALTER TABLE handoffs ADD COLUMN result_status TEXT NOT NULL DEFAULT 'none'");
+  addColumn(db, 'handoffs', 'result_message_id', 'ALTER TABLE handoffs ADD COLUMN result_message_id TEXT');
+  addColumn(db, 'handoffs', 'result_source_client', 'ALTER TABLE handoffs ADD COLUMN result_source_client TEXT');
+  db.exec(`UPDATE handoffs SET task_id = id WHERE task_id IS NULL OR task_id = ''`);
 }
 
 function addColumn(db: DatabaseSync, table: string, column: string, sql: string): void {

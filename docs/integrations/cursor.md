@@ -46,12 +46,14 @@ A remote HTTP entry (`url` plus `headers`) is also documented by Cursor. It need
 
 - **Memory.** Create a context session with target Cursor and activate it. Then ask the agent to call `get_active_session`, followed by `get_project_context` or `search_project_memory`. The project rule `.cursor/rules/contextbridge-continue.mdc` asks Cursor to do that when the person asks to continue a ContextBridge project. The rule does not submit a prompt.
 - **Packets.** Approve a packet for client `cursor`. Then ask the agent to call `get_inbox` and `get_packet`, and to return a reply with `save_reply_draft`. The walkthrough is in [`handoffs/cursor/README.md`](../../handoffs/cursor/README.md).
+- **Tasks.** With an active Cursor session, `list_pending_handoffs` shows authorized tasks without text. `get_handoff` retrieves one task. `save_handoff_result` stores the execution result as a draft. These calls do not start Cursor or inference.
 
 ## Limits
 
 - **No conversation link.** Cursor documents prompt, command, and rule deeplinks. None of them reopens an existing agent chat, and Cursor exposes no conversation id. ContextBridge cannot bind to a Cursor chat.
 - **Prompt deeplink.** On 2026-12-21 `cursor://anysphere.cursor-deeplink/prompt` opened a confirmation dialog that showed the exact prompt. Create Chat was not pressed. That dialog is not insertion into the current Agent composer.
-- **Agent composer.** When Cursor is frontmost, the Agent composer is a settable Accessibility text area. ContextBridge can insert there only after Accessibility is granted. Send is never pressed.
+- **Agent composer.** When Cursor is frontmost, the Agent composer is a settable Accessibility text area with placeholder `Send follow-up`. A window walk often finds no text fields, so insertion uses the focused composer. ContextBridge can insert there only after Accessibility is granted. Send is never pressed.
+- **Latest response.** Cursor splits a reply across short static texts. ContextBridge does not treat that reconstruction as a reliable latest response. Selected-text transfer remains available.
 - **Status display.** MCP state becomes `connected` after the Core records an authenticated request. A handshake is not memory retrieval.
 
 ## Remove

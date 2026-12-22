@@ -67,7 +67,7 @@ flowchart LR
   S --> DB
 ```
 
-One local Node.js process owns the database and serves a loopback HTTP API, a dashboard, and a Streamable HTTP MCP endpoint with twelve tools. A SwiftUI macOS app opens a hybrid workspace: official ChatGPT and Grok web panels, native Cursor and Claude Desktop coordination, and shared project memory through that API. See [system design](docs/architecture/system-design.md).
+One local Node.js process owns the database and serves a loopback HTTP API, a dashboard, and a Streamable HTTP MCP endpoint with sixteen tools. A SwiftUI macOS app sends selected text between the installed ChatGPT and Cursor apps. The original applications stay in their own windows. See [system design](docs/architecture/system-design.md).
 
 The interactive product demo and the architecture visualization are in [`apps/showcase`](apps/showcase/README.md). The demo is a browser simulation with sample data. It does not read `~/.contextbridge` and does not call an AI application.
 

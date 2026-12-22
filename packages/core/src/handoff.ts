@@ -5,22 +5,31 @@ import { MAX_PACKET_BYTES, clientById, type ClientId } from '@contextbridge/prot
 import { digest } from './digest.js';
 import { many, one, text, textOrNull, type SqlRow } from './db.js';
 import { ContextBridgeError } from './errors.js';
-import { captureMessage, getContextSession } from './memory.js';
+import { approveMessage, captureMessage, getContextSession } from './memory.js';
 import { type ContextStore, type McpPrincipal } from './store.js';
 
 export type HandoffStatus = 'saved' | 'copied' | 'inserted' | 'retrieved' | 'submitted';
 export type HandoffMechanism = 'accessibility' | 'deeplink' | 'clipboard' | 'mcp' | 'none';
 
+export type HandoffResultStatus = 'none' | 'draft' | 'approved';
+
 export interface Handoff {
   id: string;
+  taskId: string;
   projectId: string;
   sourceClient: ClientId;
   destinationClient: ClientId;
   conversationId: string | null;
+  bindingId: string | null;
   text: string;
   contentSha256: string;
   status: HandoffStatus;
   deliveryMechanism: HandoffMechanism | null;
+  resultText: string | null;
+  resultSha256: string | null;
+  resultStatus: HandoffResultStatus;
+  resultMessageId: string | null;
+  resultSourceClient: ClientId | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -45,6 +54,7 @@ export function createHandoff(
     destinationClient: string;
     text: string;
     conversationId?: string | undefined;
+    bindingId?: string | undefined;
     confirm: boolean;
   },
 ): Handoff {
@@ -68,16 +78,18 @@ export function createHandoff(
   store.database
     .prepare(
       `INSERT INTO handoffs (
-        id, project_id, source_client, destination_client, conversation_id, text,
-        content_sha256, status, delivery_mechanism, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'saved', NULL, ?, ?)`,
+        id, task_id, project_id, source_client, destination_client, conversation_id, binding_id, text,
+        content_sha256, status, delivery_mechanism, result_status, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'saved', NULL, 'none', ?, ?)`,
     )
     .run(
+      id,
       id,
       input.projectId,
       sourceClient,
       destinationClient,
       input.conversationId ?? null,
+      input.bindingId ?? null,
       input.text,
       digest(input.text),
       now,
@@ -144,7 +156,10 @@ export function listHandoffReceipts(store: ContextStore, handoffId: string): Han
   ).map(receiptFromRow);
 }
 
-export function listPendingHandoffsForClient(store: ContextStore, principal: McpPrincipal): Array<Omit<Handoff, 'text'>> {
+export function listPendingHandoffsForClient(
+  store: ContextStore,
+  principal: McpPrincipal,
+): Array<Omit<Handoff, 'text' | 'resultText'>> {
   const allowed = new Set(principal.projectIds);
   return many(
     store.database
@@ -157,7 +172,7 @@ export function listPendingHandoffsForClient(store: ContextStore, principal: Mcp
   )
     .map(handoffFromRow)
     .filter((handoff) => allowed.has(handoff.projectId))
-    .map(({ text: _text, ...rest }) => rest);
+    .map(({ text: _text, resultText: _resultText, ...rest }) => rest);
 }
 
 export function handoffForClient(
@@ -202,8 +217,39 @@ export function saveHandoffResult(
     captureMethod: 'mcp_draft',
     confirm: false,
   });
+  store.database
+    .prepare(
+      `UPDATE handoffs
+       SET result_text = ?, result_sha256 = ?, result_status = 'draft', result_message_id = ?,
+           result_source_client = ?, updated_at = ?
+       WHERE id = ?`,
+    )
+    .run(input.text, digest(input.text), draft.id, principal.clientId, nowIso(), handoff.id);
   addReceipt(store, handoff.id, principal.clientId, 'handoff_result_saved', 'A task result was stored as a draft.');
   return { id: draft.id, status: 'draft', handoffId: handoff.id };
+}
+
+export function approveHandoffResult(store: ContextStore, handoffId: string): Handoff {
+  const handoff = getHandoff(store, handoffId);
+  if (handoff.resultStatus !== 'draft' || !handoff.resultText) {
+    throw new ContextBridgeError('INVALID_STATE', 'Only a draft task result can be approved.');
+  }
+  if (handoff.resultMessageId) {
+    approveMessage(store, handoff.resultMessageId);
+  }
+  store.database
+    .prepare(`UPDATE handoffs SET result_status = 'approved', updated_at = ? WHERE id = ?`)
+    .run(nowIso(), handoff.id);
+  addReceipt(store, handoff.id, handoff.sourceClient, 'handoff_result_approved', 'The task result was approved for return.');
+  return getHandoff(store, handoff.id);
+}
+
+export function approvedHandoffResult(store: ContextStore, handoffId: string): Handoff {
+  const handoff = getHandoff(store, handoffId);
+  if (handoff.resultStatus !== 'approved' || !handoff.resultText) {
+    throw new ContextBridgeError('NOT_APPROVED', 'The task result is not approved.');
+  }
+  return handoff;
 }
 
 export function recordHandoffReceiptForClient(
@@ -266,18 +312,30 @@ function addReceipt(
 }
 
 function handoffFromRow(row: SqlRow): Handoff {
+  const resultStatus = textOrNull(row, 'result_status') ?? 'none';
+  if (resultStatus !== 'none' && resultStatus !== 'draft' && resultStatus !== 'approved') {
+    throw new ContextBridgeError('SCHEMA_INVALID', 'Unknown task result status.');
+  }
+  const resultSource = textOrNull(row, 'result_source_client');
   return {
     id: text(row, 'id'),
+    taskId: textOrNull(row, 'task_id') ?? text(row, 'id'),
     projectId: text(row, 'project_id'),
     sourceClient: requireClient(text(row, 'source_client')),
     destinationClient: requireClient(text(row, 'destination_client')),
     conversationId: textOrNull(row, 'conversation_id'),
+    bindingId: textOrNull(row, 'binding_id'),
     text: text(row, 'text'),
     contentSha256: text(row, 'content_sha256'),
     status: requireStatus(text(row, 'status')),
     deliveryMechanism: textOrNull(row, 'delivery_mechanism')
       ? requireMechanism(text(row, 'delivery_mechanism'))
       : null,
+    resultText: textOrNull(row, 'result_text'),
+    resultSha256: textOrNull(row, 'result_sha256'),
+    resultStatus,
+    resultMessageId: textOrNull(row, 'result_message_id'),
+    resultSourceClient: resultSource ? requireClient(resultSource) : null,
     createdAt: text(row, 'created_at'),
     updatedAt: text(row, 'updated_at'),
   };

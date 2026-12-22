@@ -186,7 +186,7 @@ describe('local HTTP API', () => {
     });
     expect(confirm.status).toBe(403);
     expect(JSON.parse(confirm.body).error.code).toBe('BINDING_STALE');
-    expect(store.migrationVersion()).toBe(8);
+    expect(store.migrationVersion()).toBe(9);
     await close();
   });
 });

@@ -60,7 +60,15 @@ struct TransferView: View {
           .disabled(model.selectedProjectId == nil)
         Button("Send to ChatGPT") { Task { await model.sendToChatGPT() } }
           .disabled(model.selectedProjectId == nil)
+        Button("Send Latest Response") { Task { await model.sendLatestResponse() } }
+          .disabled(model.selectedProjectId == nil)
+        Button("Return Task Result") { Task { await model.returnTaskResult() } }
+          .disabled(model.selectedProjectId == nil)
+      }
+      HStack(spacing: 10) {
         Button("Save to Project Memory") { Task { await model.saveSelectionToMemory() } }
+          .disabled(model.selectedProjectId == nil)
+        Button("Approve Task Result") { Task { await model.approveLatestTaskResult() } }
           .disabled(model.selectedProjectId == nil)
       }
 
@@ -138,6 +146,8 @@ private func hotKeySpec(from press: KeyPress) -> HotKeySpec? {
   case KeyEquivalent("g"): key = UInt32(kVK_ANSI_G)
   case KeyEquivalent("m"): key = UInt32(kVK_ANSI_M)
   case KeyEquivalent("j"): key = UInt32(kVK_ANSI_J)
+  case KeyEquivalent("l"): key = UInt32(kVK_ANSI_L)
+  case KeyEquivalent("r"): key = UInt32(kVK_ANSI_R)
   default: key = nil
   }
   guard let key else { return nil }

@@ -19,7 +19,14 @@ flowchart LR
   F -. close / revoke / expire .-> H[Access ends]
 ```
 
-The macOS app opens on native transfers between ChatGPT and Cursor. The original applications stay in their own windows. Select a project, select text in ChatGPT or Cursor, then press Send to Cursor or Send to ChatGPT. The menu bar, configurable global shortcuts, and macOS Services offer the same actions. ContextBridge stores the text with the project and source, activates the destination, and inserts into the composer when Accessibility can do that. If insertion is unavailable, it uses the shortest supported fallback: Cursor's prompt deeplink, or the clipboard. The Cursor deeplink opens a confirmation dialog. ContextBridge does not press Create Chat. Send is never pressed. Copied is not inserted, inserted is not submitted, and neither one is retrieval. The clipboard is read only when you run a transfer or save action. ContextBridge does not watch keystrokes or the clipboard. The previous management screens remain under Manage memory and sessions. The paused workspace experiments remain available for reference. The memory-session workflow below is unchanged.
+The macOS app opens on native transfers between ChatGPT and Cursor. The original applications stay in their own windows. Select a project, then use the menu bar, a global shortcut, or the transfer window:
+
+- **Send to Cursor** and **Send to ChatGPT** move the current selection, or the clipboard if Accessibility cannot read a selection.
+- **Send Latest Response** tries to read the latest completed assistant response in the frontmost ChatGPT or Cursor window. If that response cannot be identified reliably, ContextBridge falls back to the current selection or clipboard.
+- **Return Task Result** delivers an approved Cursor result to the original ChatGPT conversation when that conversation is bound and can be verified.
+- **Current Project** shows the selected project.
+
+ContextBridge stores the text with the project, source, destination, and conversation binding when one exists. It activates the destination, checks that the destination is frontmost, identifies the composer, preserves an unsent draft, inserts the complete text, and reads the composer back. If the destination or conversation cannot be verified, it refuses insertion and uses the clipboard. The Cursor prompt deeplink opens a confirmation dialog and is not composer insertion. ContextBridge does not press Create Chat or Send. Copied is not inserted, inserted is not submitted, and neither one is retrieval. MCP can retrieve an authorized task and save a result draft. Listing or retrieving a handoff does not start ChatGPT, Cursor, or inference. The clipboard is read only when you run a transfer or save action. Permissions, diagnostics, and memory management stay in Settings. The paused workspace experiments remain available for reference. The memory-session workflow below is unchanged.
 
 1. **Select a project.** Create, rename, or archive a project in the macOS app sidebar, or through the loopback API.
 2. **Save memory.** Text enters as a memory record in one of three ways:

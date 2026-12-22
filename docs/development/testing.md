@@ -36,6 +36,7 @@ Run these yourself. Record the date and the result in [integration results](../v
 4. **Revocation.** Revoke the session, then ask for retrieval again. Expect `SESSION_INACTIVE`.
 5. **Transfer.** Approve the draft, activate a session for a second application, and retrieve it there.
 6. **Native handoff.** Select harmless text, choose a disposable project, and run Send to Cursor or Send to ChatGPT. Confirm the stored text, destination, and whether the result was copied or inserted. Do not press Send.
+7. **Latest response and return.** Run Send Latest Response. If the latest completed response cannot be identified, confirm that selected-text transfer is still offered. Approve a task result, then run Return Task Result. Confirm that ChatGPT insertion is refused when the original conversation cannot be verified.
 
 ## Formatting and lint
 

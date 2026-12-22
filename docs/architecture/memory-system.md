@@ -1,6 +1,6 @@
 # Memory system
 
-Project memory is the text a person has approved for a project. A context session is a time-limited grant of chosen memory to one application. Both live in the Core's SQLite store (migrations 4 through 7, `packages/core/src/memory.ts`). Native handoffs are migration 8, in `packages/core/src/handoff.ts`.
+Project memory is the text a person has approved for a project. A context session is a time-limited grant of chosen memory to one application. Both live in the Core's SQLite store (migrations 4 through 7, `packages/core/src/memory.ts`). Native handoffs are migration 8. Migration 9 adds the task-result fields, in `packages/core/src/handoff.ts`.
 
 ContextBridge stores the text it was given. It does not summarize, embed, or rewrite it.
 
@@ -27,7 +27,7 @@ A project is a row in `projects`.
 | `context_session_files`    | The exact file ids granted to a session.                                                     |
 | `session_events`           | The audit trail for each context session.                                                    |
 | `conversation_bindings`    | Links between a project and a conversation in an application, as the person declared them.   |
-| `handoffs`                 | Selected text saved for one project and one destination application.                        |
+| `handoffs`                 | Selected text saved for one project and one destination application, plus an optional task result. |
 | `handoff_receipts`         | One check recorded against a handoff.                                                       |
 
 Memory columns on `messages`:

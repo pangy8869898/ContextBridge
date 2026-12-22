@@ -179,7 +179,7 @@ export const MCP_TOOLS = [
   {
     name: 'get_handoff',
     description:
-      'Return one handoff sent to this client inside an active session. Records retrieval. Does not submit a message.',
+      'Return one authorized task sent to this client inside an active session. Records retrieval. Does not start inference or submit a message.',
     inputSchema: {
       type: 'object',
       properties: { sessionId: { type: 'string' }, handoffId: { type: 'string' } },

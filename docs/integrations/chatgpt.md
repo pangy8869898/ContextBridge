@@ -7,7 +7,7 @@ Client id `chatgpt`. There are two Mac apps, and they are separate bundles:
 
 The chatgpt.com website cannot reach `127.0.0.1`, so it cannot use the local Core.
 
-Status: no ChatGPT tool call has been observed. On 2026-12-21, Continue opened ChatGPT and copied the approved records. The text was not inserted, and Send was not pressed. The same day, Send to ChatGPT stored a disposable marker and copied it because Accessibility was `permission_required`. A trusted probe inserted and cleared a marker in a new ChatGPT composer. Send was not pressed. See the [capability matrix](capability-matrix.md).
+Status: no ChatGPT tool call has been observed. On 2026-12-21, Continue opened ChatGPT and copied the approved records. The text was not inserted, and Send was not pressed. Later the same day, ChatGPT generated a development prompt and ContextBridge stored it. Send to ChatGPT stored a Cursor execution report and copied it because Accessibility was `permission_required`. The ChatGPT composer was not changed. A trusted probe had previously inserted and cleared a marker in a ChatGPT composer. Send was not pressed. See the [capability matrix](capability-matrix.md).
 
 ## Clipboard (works today)
 
@@ -38,7 +38,7 @@ Create the credential with `mcp-client create --client chatgpt …`. ContextBrid
 ## Conversations
 
 - **New chat.** ChatGPT.app documents `codex://threads/new`. It has no title parameter. The macOS app opens a new chat only if no link is saved for the project.
-- **Reopen.** `codex://threads/<thread-id>` reopens a chat. Copy the link with `Cmd+Option+L` and paste it into ContextBridge to store a binding. Reopening has not been live-tested.
+- **Reopen.** `codex://threads/<thread-id>` reopens a chat. Copy the link with `Cmd+Option+L` and paste it into ContextBridge to store a binding. Reopening has not been live-tested. On 2026-12-21 an open ChatGPT conversation still exposed `app://-/index.html` and no thread id. A window title is not a conversation id. Return to the original conversation therefore refuses insertion unless the bound thread id can be verified.
 - **Classic.** ChatGPT Classic's `chatgpt://` scheme has no documented thread route.
 
 ## Browser experiment

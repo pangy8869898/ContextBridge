@@ -24,15 +24,23 @@ struct ContextBridgeApp: App {
     MenuBarExtra("ContextBridge", systemImage: "arrow.left.arrow.right") {
       Button("Send to Cursor") { Task { await appDelegate.model.sendToCursor() } }
       Button("Send to ChatGPT") { Task { await appDelegate.model.sendToChatGPT() } }
-      Button("Save to Project Memory") { Task { await appDelegate.model.saveSelectionToMemory() } }
-      Button("Select Current Project") {
+      Button("Send Latest Response") { Task { await appDelegate.model.sendLatestResponse() } }
+      Button("Return Task Result") { Task { await appDelegate.model.returnTaskResult() } }
+      Button("Current Project") {
         NSApp.activate(ignoringOtherApps: true)
         NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
         appDelegate.model.showManage = false
         appDelegate.model.showWorkspaceExperiment = false
-        appDelegate.model.notice = "Select the current project in the transfer window."
+        let name = appDelegate.model.selectedProject?.name ?? "none"
+        appDelegate.model.notice = "Current project: \(name). Select another project in this window if needed."
       }
       Divider()
+      Button("Settings") {
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
+        appDelegate.model.showManage = true
+        appDelegate.model.showWorkspaceExperiment = false
+      }
       Button("Show Transfer Window") {
         NSApp.activate(ignoringOtherApps: true)
         NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
@@ -76,6 +84,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let text = pboard.string(forType: .string)
     Task { @MainActor in
       await model.saveSelectionToMemory(explicit: text)
+    }
+  }
+
+  @objc func sendLatestResponse(_ pboard: NSPasteboard, userData: String, error: NSErrorPointer) {
+    Task { @MainActor in
+      await model.sendLatestResponse()
+    }
+  }
+
+  @objc func returnTaskResult(_ pboard: NSPasteboard, userData: String, error: NSErrorPointer) {
+    Task { @MainActor in
+      await model.returnTaskResult()
     }
   }
 
@@ -1802,7 +1822,8 @@ struct CoreAPI {
     sourceClient: String,
     destinationClient: String,
     text: String,
-    conversationId: String? = nil
+    conversationId: String? = nil,
+    bindingId: String? = nil
   ) async throws -> HandoffRow {
     var body: [String: Any] = [
       "projectId": projectId,
@@ -1814,7 +1835,18 @@ struct CoreAPI {
     if let conversationId, !conversationId.isEmpty {
       body["conversationId"] = conversationId
     }
+    if let bindingId, !bindingId.isEmpty {
+      body["bindingId"] = bindingId
+    }
     return try await send("POST", "/api/v1/handoffs", body)
+  }
+
+  func handoffs(projectId: String) async throws -> [HandoffRow] {
+    try await send("GET", "/api/v1/projects/\(projectId)/handoffs")
+  }
+
+  func approveHandoffResult(handoffId: String) async throws -> HandoffRow {
+    try await send("POST", "/api/v1/handoffs/\(handoffId)/result/approve")
   }
 
   func recordHandoffDelivery(handoffId: String, status: String, mechanism: String) async throws -> HandoffRow {

@@ -26,6 +26,8 @@ struct HotKeySpec: Equatable {
     case kVK_ANSI_G: return "G"
     case kVK_ANSI_M: return "M"
     case kVK_ANSI_J: return "J"
+    case kVK_ANSI_L: return "L"
+    case kVK_ANSI_R: return "R"
     default: return "Key\(key)"
     }
   }
@@ -36,6 +38,8 @@ enum HotKeyAction: UInt32, CaseIterable, Identifiable {
   case sendToChatGPT = 2
   case saveMemory = 3
   case selectProject = 4
+  case sendLatest = 5
+  case returnResult = 6
 
   var id: UInt32 { rawValue }
 
@@ -44,7 +48,9 @@ enum HotKeyAction: UInt32, CaseIterable, Identifiable {
     case .sendToCursor: return "Send to Cursor"
     case .sendToChatGPT: return "Send to ChatGPT"
     case .saveMemory: return "Save to Project Memory"
-    case .selectProject: return "Select Current Project"
+    case .selectProject: return "Current Project"
+    case .sendLatest: return "Send Latest Response"
+    case .returnResult: return "Return Task Result"
     }
   }
 
@@ -57,6 +63,8 @@ enum HotKeyAction: UInt32, CaseIterable, Identifiable {
     case .sendToChatGPT: return HotKeySpec(key: UInt32(kVK_LeftArrow), modifiers: modifiers)
     case .saveMemory: return HotKeySpec(key: UInt32(kVK_ANSI_S), modifiers: modifiers)
     case .selectProject: return HotKeySpec(key: UInt32(kVK_ANSI_P), modifiers: modifiers)
+    case .sendLatest: return HotKeySpec(key: UInt32(kVK_ANSI_L), modifiers: modifiers)
+    case .returnResult: return HotKeySpec(key: UInt32(kVK_ANSI_R), modifiers: modifiers)
     }
   }
 }
@@ -133,7 +141,10 @@ final class HotKeyCenter {
         NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
         model.showManage = false
         model.showWorkspaceExperiment = false
-        model.notice = "Select the current project in the transfer window."
+        let name = model.selectedProject?.name ?? "none"
+        model.notice = "Current project: \(name). Select another project in this window if needed."
+      case .sendLatest: await model.sendLatestResponse()
+      case .returnResult: await model.returnTaskResult()
       case nil:
         break
       }

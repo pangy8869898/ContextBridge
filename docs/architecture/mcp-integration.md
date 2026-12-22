@@ -88,7 +88,7 @@ Every tool runs inside the credential's client id and project list. Text returne
 | `get_recent_activity`    | Metadata for the session's authorized messages, without bodies.                                       |
 | `save_interaction_draft` | A `draft` memory record in the session's project. It is not added to the session and is not approved. |
 | `list_pending_handoffs`  | Handoffs sent to this client. Text is omitted. Listing does not start this application.              |
-| `get_handoff`            | One handoff for this client inside an active session. Records retrieval. Does not submit a message.  |
+| `get_handoff`            | One authorized task for this client inside an active session. Records retrieval. Does not start inference or submit a message. |
 | `save_handoff_result`    | A task result stored as an unapproved draft.                                                         |
 | `record_handoff_receipt` | One delivery check. A receipt is not evidence that a message was submitted.                          |
 

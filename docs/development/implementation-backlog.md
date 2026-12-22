@@ -10,14 +10,14 @@ Each unresolved capability is classified as one of: Ready for implementation, Re
 
 | Field | Record |
 | --- | --- |
-| Classification | Implemented, not live-tested for composer insertion by ContextBridge. Cursor deeplink confirmation and ChatGPT clipboard fallback were observed on 2026-12-21. |
-| Current implementation | The main window sends selected text between the installed ChatGPT and Cursor apps. The Core stores a project-scoped handoff. Menu bar actions, configurable `RegisterEventHotKey` shortcuts, and macOS Services run the same transfers. MCP tools list pending handoffs without text, retrieve one handoff inside an active session, save a result draft, and record a receipt. Send and Create Chat are never pressed. |
-| Required improvements | Grant Accessibility to the current ContextBridge copy, then verify insertion into the ChatGPT composer and the Cursor Agent composer. Transfer a real ChatGPT-generated prompt and a real Cursor execution report after the person selects them. |
-| Dependencies | Accessibility permission, a selected project, and explicit selected or copied text. |
-| Acceptance criteria | Exact content, correct destination, project association, and a delivery status that distinguishes copied, inserted, retrieved, and submitted. Send is not pressed. |
+| Classification | Implemented, not live-tested for composer insertion by ContextBridge. Real ChatGPT and Cursor texts were stored and copied on 2026-12-21. Insertion by the rebuilt app was refused because Accessibility was `permission_required`. |
+| Current implementation | The menu bar, shortcuts, Services, and transfer window offer Send to Cursor, Send to ChatGPT, Send Latest Response, Return Task Result, and Current Project. Insertion activates the destination, checks that it is frontmost, identifies the composer, preserves an unsent draft, inserts the complete text, and reads the composer back. If the destination or a required ChatGPT conversation cannot be verified, insertion is refused and the clipboard is used. Schema 9 stores task id, binding, result text, result status, and result provenance. Cursor can retrieve an authorized task through MCP and save a result draft. Send and Create Chat are never pressed. |
+| Required improvements | Re-grant Accessibility to the current ad-hoc signed copy, then verify insertion of the stored ChatGPT prompt into the Cursor Agent composer and the Cursor report into the original ChatGPT conversation. |
+| Dependencies | Accessibility permission, a selected project, selected or copied text, and a pasted ChatGPT thread link before a return can be verified. |
+| Acceptance criteria | Exact content, correct destination, project association, and a delivery status that distinguishes copied, inserted, retrieved, and submitted. Send is not pressed. Clipboard-only delivery is not insertion. |
 | Automated tests | `packages/core/test/handoff.test.ts` and `tests/native-handoff.test.ts`. |
-| Live integration | 2026-12-21: disposable project `Native handoff 2026-12-21`. Send to Cursor stored the marker and opened Cursor's confirmation dialog with the exact text. Create Chat was not pressed. Status was `copied`. Send to ChatGPT stored the marker, opened ChatGPT, and left the composer unchanged. Status was `copied`. A trusted Accessibility probe inserted and restored markers in both composers. |
-| Remaining blockers | Accessibility is `permission_required` after the ad-hoc rebuild. A real ChatGPT response and a real Cursor report still need the person to select them. |
+| Live integration | 2026-12-21: disposable project `Native handoff 2026-12-21`. ChatGPT generated a development prompt. ContextBridge stored the exact 1213-character prompt and recorded `copied` via clipboard. The Cursor composer did not receive it. A Cursor execution report was stored exactly and recorded `copied` via clipboard. The ChatGPT composer did not receive it. Send and Create Chat were not pressed. |
+| Remaining blockers | Accessibility is `permission_required` after the ad-hoc rebuild, even though System Settings still lists ContextBridge as enabled. ChatGPT Accessibility does not expose a thread id. Send Latest Response is not reliable. |
 
 ## Hybrid workspace
 
@@ -42,8 +42,8 @@ These are the remaining person actions. Other work can continue without them.
 4. Approve a ChatGPT or Codex MCP config edit only if ChatGPT MCP should be attempted.
 5. If Accessibility capture is wanted, grant Accessibility to the current ContextBridge copy, then press Recheck. A rebuild can drop that grant on this ad-hoc signed Mac.
 6. Approve merge, push, or publish only when release review is done.
-7. Grant Accessibility to the current ContextBridge copy if composer insertion should be live-tested. A rebuild can drop that grant.
-8. Select a real ChatGPT response and a real Cursor execution report if the two acceptance transfers should be completed. Do not ask ContextBridge to press Send.
+7. Re-grant Accessibility to the current ContextBridge copy if composer insertion should be live-tested. System Settings can still show ContextBridge as enabled after an ad-hoc rebuild. Remove that entry, add the current copy, then press Recheck.
+8. Paste the ChatGPT `codex://threads/<id>` link for the acceptance conversation if Return Task Result should reopen and verify that conversation. Do not invent an id.
 9. Dismiss the macOS Desktop-folder prompt if a ContextBridge copy launched from the Desktop asks for that access.
 
 ## P0 — Native application reliability

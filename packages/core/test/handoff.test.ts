@@ -10,6 +10,7 @@ import {
   selectSessionClient,
 } from '../src/memory.js';
 import {
+  approveHandoffResult,
   createHandoff,
   getHandoff,
   listHandoffReceipts,
@@ -23,7 +24,7 @@ const ACCEPT = 'application/json, text/event-stream';
 describe('native handoffs', () => {
   it('stores a project-scoped handoff and keeps copied, inserted, and retrieved separate', () => {
     const store = ContextStore.open(tempDir());
-    expect(store.migrationVersion()).toBe(8);
+    expect(store.migrationVersion()).toBe(9);
     const project = store.createProject({ name: 'Handoff demo' });
     const other = store.createProject({ name: 'Other' });
     const handoff = createHandoff(store, {
@@ -33,6 +34,7 @@ describe('native handoffs', () => {
       text: 'Implement the parser.',
       confirm: true,
     });
+    expect(handoff.taskId).toBe(handoff.id);
     expect(handoff.status).toBe('saved');
     expect(handoff.text).toBe('Implement the parser.');
     expect(getHandoff(store, handoff.id).contentSha256).toHaveLength(64);
@@ -105,9 +107,14 @@ describe('native handoffs', () => {
       text: 'Parser landed.',
     }) as { status: string };
     expect(result.status).toBe('draft');
+    expect(getHandoff(store, handoff.id).resultStatus).toBe('draft');
+    expect(getHandoff(store, handoff.id).resultText).toBe('Parser landed.');
     expect(listHandoffReceipts(store, handoff.id).some((item) => item.checkName === 'handoff_result_saved')).toBe(
       true,
     );
+    const approved = approveHandoffResult(store, handoff.id);
+    expect(approved.resultStatus).toBe('approved');
+    expect(approved.resultSourceClient).toBe('cursor');
     store.close();
   });
 });

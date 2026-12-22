@@ -124,14 +124,15 @@ Behavior is described in the [memory system](memory-system.md).
 
 ## Native handoffs
 
-A handoff is selected text saved for one project and one destination. Saving it does not start an application. ContextBridge never records `submitted`.
+A handoff is selected text saved for one project and one destination. Saving it does not start an application. ContextBridge never records `submitted`. Each handoff has a task id, optional conversation and binding ids, and a result status of `none`, `draft`, or `approved`.
 
 | Method | Path                                         | Body                                                                 | Result                                      |
 | ------ | -------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------- |
-| POST   | `/api/v1/handoffs`                           | `{ projectId, sourceClient, destinationClient, text, confirm: true, conversationId? }` | Handoff (`saved`)                           |
+| POST   | `/api/v1/handoffs`                           | `{ projectId, sourceClient, destinationClient, text, confirm: true, conversationId?, bindingId? }` | Handoff (`saved`)                           |
 | GET    | `/api/v1/projects/:id/handoffs`              |                                                                      | Handoffs for that project                   |
 | GET    | `/api/v1/handoffs/:id`                       |                                                                      | Handoff                                     |
 | POST   | `/api/v1/handoffs/:id/delivery`              | `{ status, mechanism }`                                              | Delivery update. `submitted` is refused.    |
+| POST   | `/api/v1/handoffs/:id/result/approve`        |                                                                      | Approves a draft task result.               |
 | GET    | `/api/v1/handoffs/:id/receipts`              |                                                                      | Receipts                                    |
 
 ## Recovery

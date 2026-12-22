@@ -7,7 +7,7 @@ Current status lives in the [capability matrix](../integrations/capability-matri
 - **Packets.** Immutable packets, canonical JSON hashing, the privacy scanner, file transfers, receipts, recovery, and the CLI.
 - **Core server.** The loopback HTTP API, the dashboard, and the clipboard paste box.
 - **MCP.** Streamable HTTP with sixteen tools, per-application credentials, and the stdio proxy with `--token-file`. Listing a handoff does not start an application.
-- **Native transfers.** The macOS app sends selected text between ChatGPT and Cursor. The workspace redesign is paused.
+- **Native transfers.** The macOS app sends selected text between ChatGPT and Cursor, records task results, and offers Return Task Result. Composer insertion by the rebuilt app is not yet live-verified. The workspace redesign is paused.
 - **Memory.** Project memory with keyword search, drafts and approval, context sessions (review, activate, expire, close, revoke), conversation bindings, and the session capture endpoint.
 - **macOS app.** The SwiftUI app over the loopback API.
 - **Live checks.** Cursor and Claude Desktop connected. Bidirectional project-memory transfer was observed, including source and approval status.
@@ -34,7 +34,7 @@ Current status lives in the [capability matrix](../integrations/capability-matri
 ## Later
 
 - **Redaction of attachment bytes.**
-- **Insertion without sending.** Insertion into a composer, only with an explicit per-use confirmation, and never pressing Send.
+- **Insertion without sending.** The insertion path is implemented. Live verification still needs Accessibility re-granted to the current ad-hoc signed copy. Send is never pressed.
 
 ## Future direction (not implemented)
 

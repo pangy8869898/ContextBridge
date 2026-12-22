@@ -20,6 +20,7 @@ export {
 export { migrate, migrationVersion, openDatabase, withTransaction } from './db.js';
 export { ContextStore, defaultStorageRoot } from './store.js';
 export {
+  approveHandoffResult,
   createHandoff,
   getHandoff,
   listHandoffs,
