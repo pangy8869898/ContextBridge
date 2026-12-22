@@ -1,6 +1,6 @@
 # Continuation checkpoint
 
-Last update: 2026-12-22. Branch `cursor/workspace-redesign`. Display version `v0.1.0-alpha.1`. The product is not Alpha-ready.
+Last update: 2026-12-22. Branch `cursor/workspace-redesign`. Latest local commit `1517d3c`. Display version `v0.1.0-alpha.1`. The product is not Alpha-ready.
 
 ## What is true
 
@@ -8,7 +8,8 @@ Last update: 2026-12-22. Branch `cursor/workspace-redesign`. Display version `v0
 - ChatGPT and Cursor were running. The installed ChatGPT sidebar has Projects and Add new project. The Create project dialog asks for a name, source folders, and a project device. The dialog was closed. No ChatGPT project was created. Official commands still have no Project deep link. `codex://space` is a Space page.
 - A ChatGPT project name is not a project id. A conversation window still exposed no thread id. ContextBridge can open the Create project dialog and fill the name. It does not press Create project.
 - Two disposable ContextBridge projects already store distinct ChatGPT names and distinct Cursor folders. Cursor folder restore and distinct drafts were observed. ChatGPT named-project selection and installed-app transfers remain blocked on Accessibility.
-- The automated suite includes the version check. A passing suite is not installed-app transfer proof.
+- The automated suite is 105 tests, including the version check. A passing suite is not installed-app transfer proof.
+- After the notice-fix install, the project window kept one Accessibility banner. Disposable associations and the distinct draft remained.
 
 ## Next independent work
 

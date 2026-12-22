@@ -36,7 +36,7 @@ A ContextBridge project, a ChatGPT project, a ChatGPT conversation, a Cursor wor
 | Correct destination identification | PARTIALLY VERIFIED | Earlier trusted insertion refused an incorrect ChatGPT conversation. Installed-app destination checks are BLOCKED on Accessibility. |
 | Safe composer insertion | PARTIALLY VERIFIED | 2026-12-21 trusted insertion preserved drafts and verified readback. Installed-app insertion is BLOCKED. |
 | Existing draft preservation | PARTIALLY VERIFIED | Same trusted checks. Installed-app path is BLOCKED. |
-| Permission recovery | PARTIALLY VERIFIED | The app reports missing Accessibility and opens System Settings. Become-active recheck is implemented, not live-tested. |
+| Permission recovery | PARTIALLY VERIFIED | 2026-12-22: the installed project window showed one Accessibility banner with Open Settings and Recheck. The ChatGPT and Cursor rows did not repeat that sentence. Become-active recheck after a grant is not live-tested. |
 | Application restart recovery | PARTIALLY VERIFIED | 2026-12-22: associations survived an installed-app and Core restart. Native restore on the first launch was not performed. |
 | Accessibility press stability | PARTIALLY VERIFIED | 2026-12-22: an Accessibility press of the previous installed Settings button crashed the app. After the sidebar style change, the same press left the rebuilt app running. Settings itself was not confirmed open. |
 
