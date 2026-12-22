@@ -6,6 +6,9 @@ All notable changes. Dates are commit dates. Live observations with real applica
 
 ### Added
 
+- **Native task lifecycle.** Schema 10 records ChatGPT–Cursor handoffs as created, delivered, awaiting execution, result captured, result returned, completed, failed, or cancelled. Copied is not delivered. Result drafts stay separate from approved project memory.
+- **Menu-bar transfers.** The menu bar offers Send to Cursor, Return to ChatGPT, Current Project, Recent Tasks, and Settings. Success and failure are posted as notifications.
+- **Conversation checks.** A handoff records `thread_id` only when a supported identifier is observed. Content matching is stored as `content_fallback`.
 - **Hybrid workspace.** The macOS app opens on ChatGPT and Grok official web panels plus Cursor native coordination. Claude Desktop is optional. Isolated persistent WKWebView stores keep a login the person performs in that panel. Cookies are not read. Signed-in chat is not yet verified.
 - **Official conversation URLs.** ChatGPT `https://chatgpt.com/c/<id>` and Grok `https://grok.com/chat/<id>` can be stored as bindings. A window title is still refused.
 

@@ -39,7 +39,7 @@ Errors look like `{ "error": { "code": "…", "message": "…" } }`, with no sta
 
 | Method | Path                           | Body                                                                                   | Result                                          |
 | ------ | ------------------------------ | -------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| GET    | `/api/v1/health`               |                                                                                        | `{ status, protocol, bind }`                    |
+| GET    | `/api/v1/health`               |                                                                                        | `{ status, protocol, bind, migration, runtime }` |
 | GET    | `/api/v1/status`               |                                                                                        | Projects, recent transfers, operations, clients |
 | GET    | `/api/v1/clients`              |                                                                                        | Static client list                              |
 | GET    | `/api/v1/adapters`             |                                                                                        | Declared capability states per application      |
@@ -124,7 +124,7 @@ Behavior is described in the [memory system](memory-system.md).
 
 ## Native handoffs
 
-A handoff is selected text saved for one project and one destination. Saving it does not start an application. ContextBridge never records `submitted`. Each handoff has a task id, optional conversation and binding ids, and a result status of `none`, `draft`, or `approved`.
+A handoff is selected text saved for one project and one destination. Saving it does not start an application. ContextBridge never records `submitted`. Each handoff has a task id, optional conversation and binding ids, a result status of `none`, `draft`, or `approved`, and a lifecycle of `created`, `delivered`, `awaiting_execution`, `result_captured`, `result_returned`, `completed`, `failed`, or `cancelled`. Lifecycle moves only when the corresponding evidence is recorded. Copied is not delivered. A result draft is not approved project memory.
 
 | Method | Path                                         | Body                                                                 | Result                                      |
 | ------ | -------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------- |
@@ -132,6 +132,11 @@ A handoff is selected text saved for one project and one destination. Saving it 
 | GET    | `/api/v1/projects/:id/handoffs`              |                                                                      | Handoffs for that project                   |
 | GET    | `/api/v1/handoffs/:id`                       |                                                                      | Handoff                                     |
 | POST   | `/api/v1/handoffs/:id/delivery`              | `{ status, mechanism }`                                              | Delivery update. `submitted` is refused.    |
+| POST   | `/api/v1/handoffs/:id/conversation`          | `{ conversationCheck, conversationId? }`                             | `thread_id` or `content_fallback`           |
+| POST   | `/api/v1/handoffs/:id/result`                | `{ text, confirm: true }`                                            | Stores a draft execution report             |
+| POST   | `/api/v1/handoffs/:id/result/delivery`       | `{ status, mechanism }`                                              | Result delivery. Inserted completes the task. |
+| POST   | `/api/v1/handoffs/:id/fail`                  | `{ detail }`                                                         | Marks the task failed                       |
+| POST   | `/api/v1/handoffs/:id/cancel`                |                                                                      | Marks the task cancelled                    |
 | POST   | `/api/v1/handoffs/:id/result/approve`        |                                                                      | Approves a draft task result.               |
 | GET    | `/api/v1/handoffs/:id/receipts`              |                                                                      | Receipts                                    |
 

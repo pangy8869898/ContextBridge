@@ -112,7 +112,8 @@ The client ids are `chatgpt`, `claude-code`, `claude-desktop`, `codex`, `cursor`
 
 On launch, the app checks `127.0.0.1:47321/api/v1/health`:
 
-- If a healthy Core answers, the app reuses it.
+- If a healthy Core answers and reports schema migration 10 or newer, the app reuses it.
+- If a healthy Core is older than this app, the app restarts a Core it started, or a leftover Core from this app bundle. It does not use an incompatible Core started from somewhere else.
 - If the port is open, health failed, and `core.pid` names a live process, the app leaves that process alone.
 - If the port is open and health failed with no live recorded process, the app reports a conflict.
 - If the port is closed, the app starts `contextbridge serve`, even when `core.pid` names a live pid. A live pid with a closed port is treated as stale, including pid reuse.

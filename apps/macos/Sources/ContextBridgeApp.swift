@@ -29,19 +29,26 @@ struct ContextBridgeApp: App {
         NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
         appDelegate.model.showManage = false
         appDelegate.model.showWorkspaceExperiment = false
+        appDelegate.model.showRecentTasks = false
         let name = appDelegate.model.selectedProject?.name ?? "none"
         appDelegate.model.notice = "Current project: \(name). Select another project in this window if needed."
+      }
+      Button("Recent Tasks") {
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
+        appDelegate.model.showManage = false
+        appDelegate.model.showWorkspaceExperiment = false
+        appDelegate.model.showRecentTasks = true
+        Task { await appDelegate.model.loadRecentTasks() }
       }
       Divider()
       Button("Settings") {
         NSApp.activate(ignoringOtherApps: true)
         NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
         appDelegate.model.showManage = true
+        appDelegate.model.manageSection = "Settings"
         appDelegate.model.showWorkspaceExperiment = false
-      }
-      Button("Show Transfer Window") {
-        NSApp.activate(ignoringOtherApps: true)
-        NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
+        appDelegate.model.showRecentTasks = false
       }
     }
   }
@@ -58,6 +65,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     NSApp.servicesProvider = self
     NSUpdateDynamicServices()
     HotKeyCenter.shared.install(model: model)
+    TransferFeedback.prepare()
+    model.detectPermissions()
     Task { await model.refresh() }
   }
 
@@ -164,7 +173,10 @@ final class ContextModel: ObservableObject {
   @Published var captureEnabled = false
   @Published var workspace = WorkspaceStore.load()
   @Published var showManage = false
+  @Published var manageSection = "Work"
   @Published var showWorkspaceExperiment = false
+  @Published var showRecentTasks = false
+  @Published var recentTasks: [HandoffRow] = []
   @Published var observedWebURLs: [String: String] = [:]
   @Published var observedConversationIds: [String: String] = [:]
   @Published var memoryActivity = ""
@@ -252,13 +264,45 @@ final class ContextModel: ObservableObject {
     }
   }
 
+  func detectPermissions() {
+    accessibility = AXIsProcessTrusted() ? "trusted" : "permission_required"
+    if accessibility != "trusted" {
+      report("Accessibility is not trusted for this ContextBridge copy. Open System Settings → Privacy & Security → Accessibility, remove any old ContextBridge entry, add this copy from ~/Applications, turn it on, then press Recheck in Settings.")
+    }
+  }
+
+  func loadRecentTasks() async {
+    guard let projectId = selectedProjectId else {
+      recentTasks = []
+      return
+    }
+    recentTasks = (try? await api.handoffs(projectId: projectId)) ?? []
+  }
+
+  func cancelTask(_ id: String) async {
+    await perform {
+      _ = try await self.api.cancelHandoff(handoffId: id)
+      await self.loadRecentTasks()
+      self.report("Cancelled the task. Existing conversation text was left unchanged.")
+    }
+  }
+
   func ensureCore() async -> String {
     let probe = await api.probe()
     if probe == .healthy {
-      if ownedCore?.isRunning == true {
-        return "This app started the Core. Quit the app to stop only that process. The development CLI is unchanged."
+      if await api.compatible() {
+        if ownedCore?.isRunning == true {
+          return "This app started the Core. Quit the app to stop only that process. The development CLI is unchanged."
+        }
+        return "Using the Core already listening on 127.0.0.1. This app did not start it."
       }
-      return "Using the Core already listening on 127.0.0.1. This app did not start it."
+      if ownedCore?.isRunning == true {
+        stopOwnedCore()
+      } else if stopBundledCoreIfRunning() {
+        // The previous copy of this app left its bundled Core running.
+      } else {
+        return "The Core already listening on 127.0.0.1 is older than this app. Stop that process, then press Recheck Core. ContextBridge will not use an incompatible Core."
+      }
     }
     if ownedCore?.isRunning == true {
       if await waitForHealth() {
@@ -282,7 +326,7 @@ final class ContextModel: ObservableObject {
 
   private func waitForHealth() async -> Bool {
     for _ in 0..<20 {
-      if (try? await api.health()) == true { return true }
+      if (try? await api.health()) == true, await api.compatible() { return true }
       try? await Task.sleep(nanoseconds: 150_000_000)
     }
     return false
@@ -869,6 +913,20 @@ final class ContextModel: ObservableObject {
     }
   }
 
+  private nonisolated func stopBundledCoreIfRunning() -> Bool {
+    guard let runtime = Bundle.main.resourceURL?.appending(path: "runtime/packages/core/dist/cli.js").path else {
+      return false
+    }
+    let listing = HostProbe.run(executable: "/bin/ps", arguments: ["-ax", "-o", "pid=,command="], timeout: 2)
+    for line in listing.output.split(whereSeparator: \.isNewline) {
+      let trimmed = line.trimmingCharacters(in: .whitespaces)
+      guard trimmed.contains(runtime), let pid = Int32(trimmed.split(separator: " ").first ?? "") else { continue }
+      kill(pid, SIGTERM)
+      return true
+    }
+    return false
+  }
+
   private func recordedPid() -> Int32? {
     let file = URL(fileURLWithPath: NSHomeDirectory()).appending(path: ".contextbridge/core.pid")
     guard let data = try? Data(contentsOf: file),
@@ -981,7 +1039,6 @@ final class ContextModel: ObservableObject {
 
 struct ManageView: View {
   @EnvironmentObject private var model: ContextModel
-  @State private var section = "Work"
   @State private var projectName = ""
 
   var body: some View {
@@ -1024,13 +1081,13 @@ struct ManageView: View {
       }
     } detail: {
       VStack(alignment: .leading, spacing: 0) {
-        Picker("Section", selection: $section) {
+        Picker("Section", selection: $model.manageSection) {
           ForEach(["Work", "Chats", "Memory", "Capture", "Context", "Session", "Apps", "Settings"], id: \.self, content: Text.init)
         }
         .pickerStyle(.segmented)
         .padding(12)
         Group {
-          switch section {
+          switch model.manageSection {
           case "Work": WorkPane()
           case "Chats": ChatsPane()
           case "Capture": CapturePane()
@@ -1848,6 +1905,42 @@ struct CoreAPI {
       "status": status,
       "mechanism": mechanism,
     ])
+  }
+
+  func recordConversationCheck(handoffId: String, conversationId: String? = nil, conversationCheck: String) async throws -> HandoffRow {
+    var body: [String: Any] = ["conversationCheck": conversationCheck]
+    if let conversationId, !conversationId.isEmpty { body["conversationId"] = conversationId }
+    return try await send("POST", "/api/v1/handoffs/\(handoffId)/conversation", body)
+  }
+
+  func recordResultReturned(handoffId: String, status: String, mechanism: String) async throws -> HandoffRow {
+    try await send("POST", "/api/v1/handoffs/\(handoffId)/result/delivery", [
+      "status": status,
+      "mechanism": mechanism,
+    ])
+  }
+
+  func failHandoff(handoffId: String, detail: String) async throws -> HandoffRow {
+    try await send("POST", "/api/v1/handoffs/\(handoffId)/fail", ["detail": detail])
+  }
+
+  func cancelHandoff(handoffId: String) async throws -> HandoffRow {
+    try await send("POST", "/api/v1/handoffs/\(handoffId)/cancel")
+  }
+
+  func compatible() async -> Bool {
+    var request = URLRequest(url: endpointUnsafe("/api/v1/health"))
+    request.timeoutInterval = 1.5
+    do {
+      let (data, response) = try await URLSession.shared.data(for: request)
+      guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let migration = json["migration"] as? Int
+      else { return false }
+      return migration >= 10
+    } catch {
+      return false
+    }
   }
 
   func setCapture(sessionId: String, enabled: Bool) async throws -> SessionRow {

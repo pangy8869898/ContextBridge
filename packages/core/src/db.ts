@@ -352,6 +352,15 @@ export function migrate(db: DatabaseSync): void {
       );
     });
   }
+  if (migrationVersion(db) < 10) {
+    withTransaction(db, () => {
+      applyMigration10(db);
+      db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(
+        10,
+        new Date().toISOString(),
+      );
+    });
+  }
 }
 
 /**
@@ -594,6 +603,23 @@ function applyMigration9(db: DatabaseSync): void {
   addColumn(db, 'handoffs', 'result_message_id', 'ALTER TABLE handoffs ADD COLUMN result_message_id TEXT');
   addColumn(db, 'handoffs', 'result_source_client', 'ALTER TABLE handoffs ADD COLUMN result_source_client TEXT');
   db.exec(`UPDATE handoffs SET task_id = id WHERE task_id IS NULL OR task_id = ''`);
+}
+
+function applyMigration10(db: DatabaseSync): void {
+  addColumn(db, 'handoffs', 'lifecycle', "ALTER TABLE handoffs ADD COLUMN lifecycle TEXT NOT NULL DEFAULT 'created'");
+  addColumn(db, 'handoffs', 'conversation_check', 'ALTER TABLE handoffs ADD COLUMN conversation_check TEXT');
+  addColumn(db, 'handoffs', 'failure_detail', 'ALTER TABLE handoffs ADD COLUMN failure_detail TEXT');
+  addColumn(db, 'handoffs', 'result_delivery_status', 'ALTER TABLE handoffs ADD COLUMN result_delivery_status TEXT');
+  addColumn(db, 'handoffs', 'result_delivery_mechanism', 'ALTER TABLE handoffs ADD COLUMN result_delivery_mechanism TEXT');
+  db.exec(`
+    UPDATE handoffs SET lifecycle = CASE
+      WHEN result_status IN ('draft', 'approved') AND status = 'inserted' THEN 'result_captured'
+      WHEN status = 'inserted' THEN 'awaiting_execution'
+      WHEN status IN ('copied', 'retrieved') THEN 'created'
+      ELSE 'created'
+    END
+    WHERE lifecycle IS NULL OR lifecycle = 'created'
+  `);
 }
 
 function addColumn(db: DatabaseSync, table: string, column: string, sql: string): void {

@@ -11,10 +11,14 @@ import {
 } from '../src/memory.js';
 import {
   approveHandoffResult,
+  cancelHandoff,
   createHandoff,
   getHandoff,
   listHandoffReceipts,
+  pendingReturnHandoffs,
+  recordConversationCheck,
   recordHandoffDelivery,
+  recordResultReturned,
   saveLocalHandoffResult,
 } from '../src/handoff.js';
 import { ContextBridgeError, ContextStore } from '../src/index.js';
@@ -25,7 +29,7 @@ const ACCEPT = 'application/json, text/event-stream';
 describe('native handoffs', () => {
   it('stores a project-scoped handoff and keeps copied, inserted, and retrieved separate', () => {
     const store = ContextStore.open(tempDir());
-    expect(store.migrationVersion()).toBe(9);
+    expect(store.migrationVersion()).toBe(10);
     const project = store.createProject({ name: 'Handoff demo' });
     const other = store.createProject({ name: 'Other' });
     const handoff = createHandoff(store, {
@@ -37,6 +41,7 @@ describe('native handoffs', () => {
     });
     expect(handoff.taskId).toBe(handoff.id);
     expect(handoff.status).toBe('saved');
+    expect(handoff.lifecycle).toBe('created');
     expect(handoff.text).toBe('Implement the parser.');
     expect(getHandoff(store, handoff.id).contentSha256).toHaveLength(64);
 
@@ -46,12 +51,15 @@ describe('native handoffs', () => {
       mechanism: 'clipboard',
     });
     expect(copied.status).toBe('copied');
+    expect(copied.lifecycle).toBe('created');
+    expect(pendingReturnHandoffs(store, project.id)).toEqual([]);
     const inserted = recordHandoffDelivery(store, {
       handoffId: handoff.id,
       status: 'inserted',
       mechanism: 'deeplink',
     });
     expect(inserted.status).toBe('inserted');
+    expect(inserted.lifecycle).toBe('awaiting_execution');
     expect(() =>
       recordHandoffDelivery(store, {
         handoffId: handoff.id,
@@ -121,12 +129,63 @@ describe('native handoffs', () => {
     expect(associated.resultStatus).toBe('draft');
     expect(associated.resultText).toBe('Parser landed.');
     expect(associated.resultSourceClient).toBe('cursor');
+    expect(associated.lifecycle).toBe('result_captured');
+    expect(associated.resultStatus).toBe('draft');
     expect(() =>
       saveLocalHandoffResult(store, { handoffId: handoff.id, text: 'Parser landed.', confirm: false }),
     ).toThrow(ContextBridgeError);
+    expect(() =>
+      createHandoff(store, {
+        projectId: project.id,
+        sourceClient: 'chatgpt',
+        destinationClient: 'cursor',
+        text: 'Implement the parser.',
+        confirm: true,
+      }),
+    ).toThrow(/already waiting/);
     const approved = approveHandoffResult(store, handoff.id);
     expect(approved.resultStatus).toBe('approved');
     expect(approved.resultSourceClient).toBe('cursor');
+    expect(approved.lifecycle).toBe('result_captured');
+    const returned = recordResultReturned(store, {
+      handoffId: handoff.id,
+      status: 'inserted',
+      mechanism: 'accessibility',
+    });
+    expect(returned.lifecycle).toBe('completed');
+    expect(returned.resultDeliveryStatus).toBe('inserted');
+    expect(returned.status).toBe('retrieved');
+    store.close();
+  });
+
+  it('keeps two pending tasks separate and treats content matching as a fallback', () => {
+    const store = ContextStore.open(tempDir());
+    const project = store.createProject({ name: 'Two tasks' });
+    const first = createHandoff(store, {
+      projectId: project.id,
+      sourceClient: 'chatgpt',
+      destinationClient: 'cursor',
+      text: 'First task.',
+      confirm: true,
+    });
+    recordHandoffDelivery(store, { handoffId: first.id, status: 'inserted', mechanism: 'accessibility' });
+    const second = createHandoff(store, {
+      projectId: project.id,
+      sourceClient: 'chatgpt',
+      destinationClient: 'cursor',
+      text: 'Second task.',
+      confirm: true,
+    });
+    recordHandoffDelivery(store, { handoffId: second.id, status: 'inserted', mechanism: 'accessibility' });
+    expect(pendingReturnHandoffs(store, project.id).map((item) => item.id)).toEqual([second.id, first.id]);
+    const checked = recordConversationCheck(store, {
+      handoffId: first.id,
+      conversationCheck: 'content_fallback',
+    });
+    expect(checked.conversationCheck).toBe('content_fallback');
+    expect(checked.conversationId).toBeNull();
+    cancelHandoff(store, second.id);
+    expect(pendingReturnHandoffs(store, project.id).map((item) => item.id)).toEqual([first.id]);
     store.close();
   });
 });

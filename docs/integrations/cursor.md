@@ -2,7 +2,7 @@
 
 Client id `cursor`, bundle `com.todesktop.230313mzl4w4u92`. Some builds localize the display name as Grok Build. It is the same application. The model Cursor uses, such as a Grok model, is not the client id.
 
-Status: MCP connectivity and authorized memory retrieval were verified on 2026-12-18 and 2026-12-20. On 2026-12-21 the Cursor config was pointed at the installed runtime. Cursor has not started that proxy again, so live connectivity on the installed runtime is not yet observed. See the [capability matrix](capability-matrix.md) and the [2026-12-21 results](../validation/integration-results.md#2026-12-21-installed-runtime-work-and-conversation-reopen).
+Status: MCP connectivity and authorized memory retrieval were verified on 2026-12-18 and 2026-12-20. On 2026-12-21 the Cursor config was pointed at the installed runtime. Cursor has not started that proxy again, so live connectivity on the installed runtime is not yet observed. The same day, a trusted live check inserted a ChatGPT response into the Cursor Agent composer. The installed ContextBridge menu-bar Send to Cursor action later refused because Accessibility was `permission_required`. See the [capability matrix](capability-matrix.md) and the [2026-12-21 results](../validation/integration-results.md#2026-12-21-installed-app-lifecycle-and-menu-bar-permission-check).
 
 ## Setup
 

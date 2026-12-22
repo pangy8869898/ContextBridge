@@ -12,6 +12,16 @@ export type HandoffStatus = 'saved' | 'copied' | 'inserted' | 'retrieved' | 'sub
 export type HandoffMechanism = 'accessibility' | 'deeplink' | 'clipboard' | 'mcp' | 'none';
 
 export type HandoffResultStatus = 'none' | 'draft' | 'approved';
+export type HandoffLifecycle =
+  | 'created'
+  | 'delivered'
+  | 'awaiting_execution'
+  | 'result_captured'
+  | 'result_returned'
+  | 'completed'
+  | 'failed'
+  | 'cancelled';
+export type ConversationCheck = 'thread_id' | 'content_fallback';
 
 export interface Handoff {
   id: string;
@@ -30,6 +40,11 @@ export interface Handoff {
   resultStatus: HandoffResultStatus;
   resultMessageId: string | null;
   resultSourceClient: ClientId | null;
+  lifecycle: HandoffLifecycle;
+  conversationCheck: ConversationCheck | null;
+  failureDetail: string | null;
+  resultDeliveryStatus: HandoffStatus | null;
+  resultDeliveryMechanism: HandoffMechanism | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -45,6 +60,16 @@ export interface HandoffReceipt {
 
 const STATUSES: HandoffStatus[] = ['saved', 'copied', 'inserted', 'retrieved', 'submitted'];
 const MECHANISMS: HandoffMechanism[] = ['accessibility', 'deeplink', 'clipboard', 'mcp', 'none'];
+const LIFECYCLES: HandoffLifecycle[] = [
+  'created',
+  'delivered',
+  'awaiting_execution',
+  'result_captured',
+  'result_returned',
+  'completed',
+  'failed',
+  'cancelled',
+];
 
 export function createHandoff(
   store: ContextStore,
@@ -72,6 +97,17 @@ export function createHandoff(
   }
   if (Buffer.byteLength(input.text, 'utf8') > MAX_PACKET_BYTES) {
     throw new ContextBridgeError('PAYLOAD_TOO_LARGE', 'The handoff exceeds the byte limit.');
+  }
+  if (sourceClient === 'chatgpt' && destinationClient === 'cursor') {
+    const duplicate = pendingReturnHandoffs(store, input.projectId).find(
+      (handoff) => handoff.contentSha256 === digest(input.text),
+    );
+    if (duplicate) {
+      throw new ContextBridgeError(
+        'INVALID_STATE',
+        'That ChatGPT response is already waiting on a pending Cursor task.',
+      );
+    }
   }
   const id = randomUUID();
   const now = nowIso();
@@ -144,7 +180,114 @@ export function recordHandoffDelivery(
     `handoff_${status}`,
     `Delivery recorded as ${status} via ${mechanism}. Copied is not inserted, inserted is not submitted, and retrieved is not submitted.`,
   );
+  if (status === 'inserted') {
+    setLifecycle(store, current.id, 'delivered', 'Composer insertion was independently verified.');
+    if (current.destinationClient === 'cursor') {
+      setLifecycle(store, current.id, 'awaiting_execution', 'The inserted Cursor task is waiting for an execution report.');
+    }
+  }
   return getHandoff(store, current.id);
+}
+
+export function recordConversationCheck(
+  store: ContextStore,
+  input: { handoffId: string; conversationId?: string | undefined; conversationCheck: string },
+): Handoff {
+  const handoff = getHandoff(store, input.handoffId);
+  if (input.conversationCheck !== 'thread_id' && input.conversationCheck !== 'content_fallback') {
+    throw new ContextBridgeError('SCHEMA_INVALID', 'A conversation check is thread_id or content_fallback.');
+  }
+  if (input.conversationCheck === 'thread_id' && !(input.conversationId ?? handoff.conversationId)) {
+    throw new ContextBridgeError('SCHEMA_INVALID', 'A thread-id check needs a conversation id.');
+  }
+  store.database
+    .prepare(
+      `UPDATE handoffs
+       SET conversation_id = COALESCE(?, conversation_id), conversation_check = ?, updated_at = ?
+       WHERE id = ?`,
+    )
+    .run(input.conversationId ?? null, input.conversationCheck, nowIso(), handoff.id);
+  addReceipt(
+    store,
+    handoff.id,
+    handoff.sourceClient,
+    `conversation_${input.conversationCheck}`,
+    input.conversationCheck === 'thread_id'
+      ? 'The conversation was checked with a supported identifier.'
+      : 'The conversation was checked with a content fallback. That is not a conversation identifier.',
+  );
+  return getHandoff(store, handoff.id);
+}
+
+export function recordResultReturned(
+  store: ContextStore,
+  input: { handoffId: string; status: string; mechanism: string },
+): Handoff {
+  const current = getHandoff(store, input.handoffId);
+  if (current.resultStatus === 'none' || !current.resultText) {
+    throw new ContextBridgeError('INVALID_STATE', 'A result must be captured before it can be returned.');
+  }
+  const status = requireStatus(input.status);
+  const mechanism = requireMechanism(input.mechanism);
+  if (status === 'submitted') {
+    throw new ContextBridgeError(
+      'INVALID_STATE',
+      'ContextBridge does not mark a handoff submitted. The person submits in the destination application.',
+    );
+  }
+  store.database
+    .prepare(
+      `UPDATE handoffs
+       SET result_delivery_status = ?, result_delivery_mechanism = ?, updated_at = ?
+       WHERE id = ?`,
+    )
+    .run(status, mechanism, nowIso(), current.id);
+  addReceipt(
+    store,
+    current.id,
+    current.sourceClient,
+    `handoff_result_${status}`,
+    `Result delivery recorded as ${status} via ${mechanism}. Copied is not inserted, and inserted is not submitted.`,
+  );
+  if (status === 'inserted') {
+    setLifecycle(store, current.id, 'result_returned', 'The execution report was inserted into the originating conversation.');
+    setLifecycle(store, current.id, 'completed', 'The task result was returned. Send was not pressed.');
+  }
+  return getHandoff(store, current.id);
+}
+
+export function failHandoff(store: ContextStore, input: { handoffId: string; detail: string }): Handoff {
+  const handoff = getHandoff(store, input.handoffId);
+  if (handoff.lifecycle === 'completed' || handoff.lifecycle === 'cancelled') {
+    throw new ContextBridgeError('INVALID_STATE', 'A completed or cancelled task is not marked failed.');
+  }
+  const detail = input.detail.trim() || 'The task failed.';
+  store.database
+    .prepare(`UPDATE handoffs SET lifecycle = 'failed', failure_detail = ?, updated_at = ? WHERE id = ?`)
+    .run(detail.slice(0, 500), nowIso(), handoff.id);
+  addReceipt(store, handoff.id, handoff.sourceClient, 'handoff_failed', detail.slice(0, 500));
+  return getHandoff(store, handoff.id);
+}
+
+export function cancelHandoff(store: ContextStore, handoffId: string): Handoff {
+  const handoff = getHandoff(store, handoffId);
+  if (handoff.lifecycle === 'completed') {
+    throw new ContextBridgeError('INVALID_STATE', 'A completed task is not cancelled.');
+  }
+  store.database
+    .prepare(`UPDATE handoffs SET lifecycle = 'cancelled', updated_at = ? WHERE id = ?`)
+    .run(nowIso(), handoff.id);
+  addReceipt(store, handoff.id, handoff.sourceClient, 'handoff_cancelled', 'The person cancelled the task.');
+  return getHandoff(store, handoff.id);
+}
+
+export function pendingReturnHandoffs(store: ContextStore, projectId: string): Handoff[] {
+  return listHandoffs(store, projectId).filter(
+    (handoff) =>
+      handoff.sourceClient === 'chatgpt' &&
+      handoff.destinationClient === 'cursor' &&
+      (handoff.lifecycle === 'awaiting_execution' || handoff.lifecycle === 'result_captured'),
+  );
 }
 
 export function listHandoffReceipts(store: ContextStore, handoffId: string): HandoffReceipt[] {
@@ -226,6 +369,7 @@ export function saveHandoffResult(
     )
     .run(input.text, digest(input.text), draft.id, principal.clientId, nowIso(), handoff.id);
   addReceipt(store, handoff.id, principal.clientId, 'handoff_result_saved', 'A task result was stored as a draft.');
+  setLifecycle(store, handoff.id, 'result_captured', 'The Cursor execution report was stored as a draft. Project memory was not approved.');
   return { id: draft.id, status: 'draft', handoffId: handoff.id };
 }
 
@@ -259,6 +403,7 @@ export function saveLocalHandoffResult(
     )
     .run(input.text, digest(input.text), nowIso(), handoff.id);
   addReceipt(store, handoff.id, 'cursor', 'handoff_result_saved', 'A Cursor execution report was associated with the originating ChatGPT handoff.');
+  setLifecycle(store, handoff.id, 'result_captured', 'The Cursor execution report was stored as a draft. Project memory was not approved.');
   return getHandoff(store, handoff.id);
 }
 
@@ -369,9 +514,37 @@ function handoffFromRow(row: SqlRow): Handoff {
     resultStatus,
     resultMessageId: textOrNull(row, 'result_message_id'),
     resultSourceClient: resultSource ? requireClient(resultSource) : null,
+    lifecycle: requireLifecycle(textOrNull(row, 'lifecycle') ?? 'created'),
+    conversationCheck: requireConversationCheck(textOrNull(row, 'conversation_check')),
+    failureDetail: textOrNull(row, 'failure_detail'),
+    resultDeliveryStatus: textOrNull(row, 'result_delivery_status')
+      ? requireStatus(text(row, 'result_delivery_status'))
+      : null,
+    resultDeliveryMechanism: textOrNull(row, 'result_delivery_mechanism')
+      ? requireMechanism(text(row, 'result_delivery_mechanism'))
+      : null,
     createdAt: text(row, 'created_at'),
     updatedAt: text(row, 'updated_at'),
   };
+}
+
+function setLifecycle(store: ContextStore, handoffId: string, lifecycle: HandoffLifecycle, detail: string): void {
+  store.database
+    .prepare(`UPDATE handoffs SET lifecycle = ?, updated_at = ? WHERE id = ?`)
+    .run(lifecycle, nowIso(), handoffId);
+  const handoff = getHandoff(store, handoffId);
+  addReceipt(store, handoffId, handoff.sourceClient, `lifecycle_${lifecycle}`, detail);
+}
+
+function requireLifecycle(value: string): HandoffLifecycle {
+  if ((LIFECYCLES as string[]).includes(value)) return value as HandoffLifecycle;
+  throw new ContextBridgeError('SCHEMA_INVALID', 'Unknown task lifecycle.');
+}
+
+function requireConversationCheck(value: string | null): ConversationCheck | null {
+  if (value === null) return null;
+  if (value === 'thread_id' || value === 'content_fallback') return value;
+  throw new ContextBridgeError('SCHEMA_INVALID', 'Unknown conversation check.');
 }
 
 function receiptFromRow(row: SqlRow): HandoffReceipt {

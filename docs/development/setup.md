@@ -61,13 +61,14 @@ node packages/core/dist/cli.js serve            # 127.0.0.1:47321
 ```bash
 pnpm run build
 apps/macos/build-app.sh
-open .tmp/ContextBridge.app
+apps/macos/install-app.sh
+open "$HOME/Applications/ContextBridge.app"
 ```
 
 - **Output.** The script compiles `apps/macos/Sources/HostProbe.swift` and `apps/macos/Sources/ContextBridgeApp.swift` and writes `.tmp/ContextBridge.app` (gitignored). It copies the built Core, protocol, privacy, dashboard, and `zod` into the bundle so launch does not depend on reading the repository path.
 - **Core updates.** `contextbridge install-runtime` replaces the installed Core that Cursor and Claude Desktop launch. That update does not rebuild the macOS app and does not change its signature. Rebuild the app only when Swift source changes.
 - **Signing.** The script signs in a temporary directory and then copies the bundle. Signing inside a file-provider folder such as Desktop fails on extended attributes. It uses an Apple Development identity if one exists, and ad-hoc signing otherwise.
-- **Accessibility grants.** On 2026-12-21 this Mac still had no code-signing identity, so the build was ad-hoc. An ad-hoc signature has no team identifier, and each rebuild produces a new hash. macOS stores the Accessibility grant against that identity, so the grant disappears after a rebuild. `apps/macos/install-app.sh` copies the current signed bundle to `~/Applications/ContextBridge.app` without signing it again. The grant stays with that copy until the bundle is replaced. After a rebuild, remove the old ContextBridge entry in Accessibility, add the new copy, turn it on, then press Recheck. A stable Apple Development or Developer ID signature is what keeps the grant across rebuilds. Without that identity, ContextBridge cannot keep Accessibility permission across updates. The app does not change the Accessibility setting itself. Runtime updates keep project data, memory, bindings, credentials, and external application configurations, because `install-runtime` replaces only the installed Core copy.
+- **Accessibility grants.** On 2026-12-21 this Mac still had no code-signing identity, so the build was ad-hoc. An ad-hoc signature has no team identifier, and each rebuild produces a new hash. macOS stores the Accessibility grant against that identity, so the grant disappears after a rebuild. `apps/macos/install-app.sh` copies the current signed bundle to `~/Applications/ContextBridge.app` without signing it again. The grant stays with that copy until the bundle is replaced. The app detects a missing grant on launch and when a transfer starts. After a rebuild, remove the old ContextBridge entry in Accessibility, add the new copy, turn it on, then press Recheck. A stable Apple Development or Developer ID signature is what keeps the grant across rebuilds. Without that identity, ContextBridge cannot keep Accessibility permission across updates. The app does not change the Accessibility setting itself. Runtime updates keep project data, memory, bindings, credentials, and external application configurations, because `install-runtime` replaces only the installed Core copy.
 - **Install.** After a build, `apps/macos/install-app.sh` installs that same signed copy.
 - **Tests.** There are no SwiftUI tests. The session and memory behavior the app relies on is tested under `pnpm test`.
 

@@ -2,7 +2,7 @@
 
 This is the persistent development backlog. Status words match the [capability matrix](../integrations/capability-matrix.md). Automated results and live results stay separate.
 
-Last update: 2026-12-21. Branch `cursor/workspace-redesign`. The suite is 99 tests. Live Cursor and Claude Desktop transfers are recorded separately from that suite. Cursor and Claude Desktop MCP configs launch the installed runtime. The multi-panel workspace redesign is paused.
+Last update: 2026-12-21. Branch `cursor/workspace-redesign`. The suite is 102 tests. Live Cursor and Claude Desktop transfers are recorded separately from that suite. Cursor and Claude Desktop MCP configs launch the installed runtime. The multi-panel workspace redesign is paused.
 
 Each unresolved capability is classified as one of: Ready for implementation, Requires user interaction, Requires external permission, Limited by the external platform, Verified complete.
 
@@ -10,14 +10,14 @@ Each unresolved capability is classified as one of: Ready for implementation, Re
 
 | Field | Record |
 | --- | --- |
-| Classification | Implemented and verified for the trusted latest-response capture and insertion path. ContextBridge button delivery still needs Accessibility on the current app copy. |
-| Current implementation | The menu-bar app offers Send to Cursor and Return to ChatGPT. Send to Cursor copies the latest completed ChatGPT response and inserts it into Cursor. Return to ChatGPT copies the latest Cursor Agent report, associates it with the originating ChatGPT handoff as a draft, and inserts it when the bound thread id or the originating response is visible. Returning a report does not approve project memory. Insertion preserves drafts and never presses Send. Accessibility walks use messaging timeouts, deadlines, node caps, and cancellation. |
-| Required improvements | Re-grant Accessibility to the current ad-hoc signed copy, then verify the same Send to Cursor and Return to ChatGPT path through the ContextBridge menu-bar actions. |
-| Dependencies | Accessibility permission and a selected project. A pasted ChatGPT thread link is used when present. Without a visible thread id, return checks that the originating ChatGPT response is still on screen. |
-| Acceptance criteria | Exact content, correct destination, project association, and a delivery status that distinguishes copied, inserted, retrieved, and submitted. Send is not pressed. Clipboard-only delivery is not insertion. |
-| Automated tests | `packages/core/test/handoff.test.ts` and `tests/native-handoff.test.ts`. |
-| Live integration | 2026-12-21: a trusted live check captured the exact 1213-character ChatGPT response, inserted it into Cursor, captured the exact 230-character Cursor report, verified the originating ChatGPT conversation, and inserted the report back. Composers were restored. Send was not pressed. Earlier the same day, ContextBridge buttons recorded `copied` because Accessibility was `permission_required`. |
-| Remaining blockers | Accessibility can become `permission_required` after an ad-hoc rebuild. ChatGPT Accessibility still does not expose a thread id. ContextBridge button delivery has not been rechecked after this menu-bar change. |
+| Classification | Implemented for the everyday menu-bar path. Trusted capture and insertion were verified earlier. Installed-app menu-bar insertion still Requires external permission. |
+| Current implementation | The installed menu-bar app offers Send to Cursor, Return to ChatGPT, Current Project, Recent Tasks, and Settings. Schema 10 records an evidence-based lifecycle. A thread id is stored only when observed. Content matching is a fallback and is not a conversation identifier. If the originating conversation cannot be verified, automatic insertion is refused. Returning a report does not approve project memory. Insertion preserves drafts and never presses Send. |
+| Required improvements | Re-grant Accessibility to the installed ad-hoc signed copy, then verify Send to Cursor and Return to ChatGPT through the installed menu-bar actions. |
+| Dependencies | Accessibility permission and a selected project. ChatGPT still does not expose a thread id through Accessibility. |
+| Acceptance criteria | Exact content, correct destination, project association, lifecycle evidence, and a delivery status that distinguishes copied, inserted, retrieved, and submitted. Send is not pressed. Clipboard-only delivery is not insertion. |
+| Automated tests | `packages/core/test/handoff.test.ts`, `packages/core/test/server.test.ts`, and `tests/native-handoff.test.ts`. |
+| Live integration | 2026-12-21: a trusted live check captured the exact 1213-character ChatGPT response and inserted it into Cursor. Later the same day, the installed app menu-bar Send to Cursor action was triggered. Accessibility was `permission_required`, no new handoff was stored, and the Cursor composer stayed empty. Send was not pressed. |
+| Remaining blockers | Accessibility is `permission_required` on the installed ad-hoc copy. ChatGPT Accessibility still does not expose a thread id. Installed-app insertion and return have not succeeded. |
 
 ## Hybrid workspace
 
@@ -181,10 +181,10 @@ These are the remaining person actions. Other work can continue without them.
 | Field | Record |
 | --- | --- |
 | Classification | Limited by the external platform without a signing identity. Core updates without a native rebuild are Ready for implementation and already separated in `install-runtime`. |
-| Current implementation | The build uses an Apple Development identity when one exists, otherwise ad-hoc signing. `install-app.sh` copies the signed bundle without signing again. `install-runtime` updates the Core that MCP launchers start. |
+| Current implementation | The bundle id is `dev.contextbridge.macos`. The build uses an Apple Development identity when one exists, otherwise ad-hoc signing. `install-app.sh` copies the signed bundle to `~/Applications/ContextBridge.app` without signing again, stops the previous installed copy, and stops a Core started from that bundle. The app detects missing Accessibility on launch and on transfer, and it refuses an incompatible Core. |
 | Required improvements | A stable signing identity would keep the Accessibility grant across rebuilds. |
 | Dependencies | A codesigning identity on the Mac. |
-| Acceptance criteria | Docs state the ad-hoc limit. Core updates do not require a native rebuild. |
-| Automated tests | Runtime install and self-upgrade are tested. |
-| Live integration | 2026-12-21: `security find-identity -p codesigning -v` reported no identities. The running build is ad-hoc. |
-| Remaining blockers | No signing identity. Rebuilding the app can drop an Accessibility grant. |
+| Acceptance criteria | Docs state the ad-hoc limit. Core updates do not require a native rebuild. Missing Accessibility is reported with recovery steps. |
+| Automated tests | Runtime install and self-upgrade are tested. Native source checks assert the bundle id and single-instance flag. |
+| Live integration | 2026-12-21: `security find-identity -p codesigning -v` reported no identities. The installed copy is ad-hoc. Launching it reported Accessibility `permission_required`. |
+| Remaining blockers | No signing identity. Rebuilding or replacing the app can drop an Accessibility grant. |

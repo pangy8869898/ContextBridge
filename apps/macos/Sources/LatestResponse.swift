@@ -46,9 +46,42 @@ enum LatestResponse {
     return copied
   }
 
+  static func observedConversationId(destination: ComposerDestination) -> String? {
+    let bundleIds = ComposerInsertion.bundles(for: destination)
+    ComposerInsertion.activateForCapture(bundleIds: bundleIds)
+    guard AXIsProcessTrusted(), ComposerInsertion.isFrontmost(bundleIds),
+          let app = NSWorkspace.shared.runningApplications.first(where: { bundleIds.contains($0.bundleIdentifier ?? "") })
+    else { return nil }
+    let axApp = AXUIElementCreateApplication(app.processIdentifier)
+    AXSupport.prepare(axApp)
+    ComposerInsertion.wakeConversation(destination: destination)
+    var values: [String] = []
+    let deadline = AXSupport.deadline()
+    var seen = 0
+    let roots = AXSupport.windows(axApp)
+    if roots.isEmpty {
+      collectIdentity(axApp, into: &values, deadline: deadline, depth: 0, seen: &seen)
+    } else {
+      for window in roots {
+        collectIdentity(window, into: &values, deadline: deadline, depth: 0, seen: &seen)
+      }
+    }
+    for value in values {
+      if let parsed = ConversationIdentityParser.parse(clientId: destination == .chatgpt ? "chatgpt" : "cursor", raw: value) {
+        return parsed.conversationId
+      }
+      if let range = value.range(of: "codex://threads/") {
+        let rest = String(value[range.upperBound...])
+        let thread = rest.split(whereSeparator: { !$0.isLetter && !$0.isNumber && $0 != "-" && $0 != "_" }).first.map(String.init) ?? ""
+        if !thread.isEmpty && thread != "new" { return thread }
+      }
+    }
+    return nil
+  }
+
   static func conversationContains(_ text: String, destination: ComposerDestination) -> Bool {
-    let needle = excerpt(text)
-    guard !needle.isEmpty else { return false }
+    let needles = conversationNeedles(text)
+    guard !needles.isEmpty else { return false }
     let bundleIds = ComposerInsertion.bundles(for: destination)
     ComposerInsertion.activateForCapture(bundleIds: bundleIds)
     guard AXIsProcessTrusted() else {
@@ -72,30 +105,26 @@ enum LatestResponse {
     let deadline = AXSupport.deadline(after: 4)
     while !AXSupport.expired(deadline) {
       ComposerInsertion.wakeConversation(destination: destination)
-      if search(axApp, needle: needle) { return true }
+      if search(axApp, needles: needles) { return true }
       RunLoop.current.run(until: Date().addingTimeInterval(0.25))
     }
     lastFailure = "The originating text was not visible in the open conversation."
     return false
   }
 
-  private static func search(_ axApp: AXUIElement, needle: String) -> Bool {
+  private static func search(_ axApp: AXUIElement, needles: [String]) -> Bool {
     let deadline = AXSupport.deadline()
     var seen = 0
     var joined = ""
     let roots = AXSupport.windows(axApp)
     if roots.isEmpty {
-      if contains(axApp, needle: needle, deadline: deadline, depth: 0, seen: &seen, joined: &joined) {
-        return true
-      }
+      collectText(axApp, deadline: deadline, depth: 0, seen: &seen, joined: &joined)
     } else {
       for window in roots {
-        if contains(window, needle: needle, deadline: deadline, depth: 0, seen: &seen, joined: &joined) {
-          return true
-        }
+        collectText(window, deadline: deadline, depth: 0, seen: &seen, joined: &joined)
       }
     }
-    return matchesExcerpt(joined, excerpt: needle)
+    return matchesConversation(joined, needles: needles)
   }
 
   static func excerpt(_ text: String) -> String {
@@ -108,6 +137,29 @@ enum LatestResponse {
 
   static func matchesExcerpt(_ haystack: String, excerpt: String) -> Bool {
     !excerpt.isEmpty && haystack.contains(excerpt)
+  }
+
+  /// Content matching is a fallback. A first-line prefix alone is not enough
+  /// when the originating response has a distinct ending.
+  static func conversationNeedles(_ text: String) -> [String] {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return [] }
+    var needles = [excerpt(trimmed)]
+    let lines = trimmed.split(whereSeparator: \.isNewline).map(String.init).filter {
+      !$0.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+    if let last = lines.last {
+      let compact = last.trimmingCharacters(in: .whitespacesAndNewlines)
+      let ending = compact.count <= 80 ? compact : String(compact.suffix(80))
+      if !ending.isEmpty, ending != needles[0] { needles.append(ending) }
+    }
+    return needles
+  }
+
+  static func matchesConversation(_ haystack: String, needles: [String]) -> Bool {
+    guard !needles.isEmpty else { return false }
+    let compact = haystack.replacingOccurrences(of: "\n", with: " ")
+    return needles.allSatisfy { haystack.contains($0) || compact.contains($0) }
   }
 
   private static func lastCopyButton(
@@ -241,27 +293,41 @@ enum LatestResponse {
     return false
   }
 
-  private static func contains(
+  private static func collectIdentity(
     _ element: AXUIElement,
-    needle: String,
+    into values: inout [String],
+    deadline: Date,
+    depth: Int,
+    seen: inout Int
+  ) {
+    if AXSupport.expired(deadline) || depth > AXSupport.maxDepth || seen > AXSupport.maxNodes { return }
+    seen += 1
+    for attribute in ["AXURL", "AXDocument", "AXIdentifier", "AXDOMIdentifier", kAXValueAttribute as String, kAXTitleAttribute as String, kAXDescriptionAttribute as String] {
+      if let value = AXSupport.copyString(element, attribute), !value.isEmpty {
+        values.append(value)
+      }
+    }
+    for child in AXSupport.documentChildren(element) {
+      collectIdentity(child, into: &values, deadline: deadline, depth: depth + 1, seen: &seen)
+    }
+  }
+
+  private static func collectText(
+    _ element: AXUIElement,
     deadline: Date,
     depth: Int,
     seen: inout Int,
     joined: inout String
-  ) -> Bool {
-    if AXSupport.expired(deadline) || depth > AXSupport.maxDepth || seen > AXSupport.maxNodes { return false }
+  ) {
+    if AXSupport.expired(deadline) || depth > AXSupport.maxDepth || seen > AXSupport.maxNodes { return }
     seen += 1
     for attribute in [kAXValueAttribute as String, kAXTitleAttribute as String, kAXDescriptionAttribute as String] {
-      if let value = AXSupport.copyString(element, attribute), !value.isEmpty {
-        if matchesExcerpt(value, excerpt: needle) || value.contains(needle) { return true }
-        if joined.count < 20_000 { joined += value + "\n" }
+      if let value = AXSupport.copyString(element, attribute), !value.isEmpty, joined.count < 20_000 {
+        joined += value + "\n"
       }
     }
     for child in AXSupport.documentChildren(element) {
-      if contains(child, needle: needle, deadline: deadline, depth: depth + 1, seen: &seen, joined: &joined) {
-        return true
-      }
+      collectText(child, deadline: deadline, depth: depth + 1, seen: &seen, joined: &joined)
     }
-    return false
   }
 }

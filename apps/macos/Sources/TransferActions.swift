@@ -15,6 +15,9 @@ struct HandoffRow: Decodable, Identifiable {
   let deliveryMechanism: String?
   let resultText: String?
   let resultStatus: String?
+  let lifecycle: String?
+  let conversationCheck: String?
+  let contentSha256: String?
 }
 
 extension ContextModel {
@@ -32,8 +35,9 @@ extension ContextModel {
   }
 
   func sendToCursor(explicit: String? = nil) async {
+    guard requireAccessibility() else { return }
     guard let projectId = selectedProjectId else {
-      notice = "Select a project first."
+      report("Select a project first.")
       return
     }
     let captured: (text: String, origin: String)?
@@ -43,20 +47,36 @@ extension ContextModel {
       captured = (latestText, "latest")
     } else {
       let detail = LatestResponse.lastFailure.isEmpty ? "" : " \(LatestResponse.lastFailure)"
-      notice = "The latest completed ChatGPT response could not be identified.\(detail) Wait until the reply finishes, then try Send to Cursor again."
+      report("The latest completed ChatGPT response could not be identified.\(detail) Wait until the reply finishes, then try Send to Cursor again.")
       return
     }
     guard let captured else { return }
     await perform {
+      let observedId = await Task.detached(priority: .userInitiated) {
+        LatestResponse.observedConversationId(destination: .chatgpt)
+      }.value
       let sourceBinding = self.linkedBinding("chatgpt")
+      let conversationId = observedId
       let handoff = try await self.api.createHandoff(
         projectId: projectId,
         sourceClient: "chatgpt",
         destinationClient: "cursor",
         text: captured.text,
-        conversationId: sourceBinding?.externalRef,
+        conversationId: conversationId,
         bindingId: sourceBinding?.id
       )
+      if let conversationId, !conversationId.isEmpty {
+        _ = try await self.api.recordConversationCheck(
+          handoffId: handoff.id,
+          conversationId: conversationId,
+          conversationCheck: "thread_id"
+        )
+      } else {
+        _ = try await self.api.recordConversationCheck(
+          handoffId: handoff.id,
+          conversationCheck: "content_fallback"
+        )
+      }
       let delivery = await self.deliver(
         text: handoff.text,
         destination: "cursor",
@@ -68,7 +88,10 @@ extension ContextModel {
         status: delivery.status,
         mechanism: delivery.mechanism
       )
-      self.notice = delivery.notice
+      if delivery.status != "inserted" {
+        _ = try await self.api.failHandoff(handoffId: handoff.id, detail: delivery.notice)
+      }
+      self.report(delivery.notice)
     }
   }
 
@@ -81,61 +104,93 @@ extension ContextModel {
   }
 
   func returnToChatGPT() async {
+    guard requireAccessibility() else { return }
     guard let projectId = selectedProjectId else {
-      notice = "Select a project first."
+      report("Select a project first.")
       return
     }
     await perform {
       let handoffs = try await self.api.handoffs(projectId: projectId)
-      guard let task = handoffs.first(where: {
-        $0.sourceClient == "chatgpt" && $0.destinationClient == "cursor" && !$0.text.isEmpty
-      }) else {
-        self.notice = "Send a ChatGPT response to Cursor first. Return to ChatGPT uses that originating conversation."
+      let pending = handoffs.filter {
+        $0.sourceClient == "chatgpt" && $0.destinationClient == "cursor" &&
+          ($0.lifecycle == "awaiting_execution" || $0.lifecycle == "result_captured")
+      }
+      let awaiting = pending.filter { $0.lifecycle == "awaiting_execution" }
+      if awaiting.count > 1 {
+        self.report("More than one Cursor task is waiting for a result. Finish or cancel a task in Recent Tasks before returning a report.")
         return
       }
-      guard let report = await self.captureLatest(from: .cursor) else {
+      guard let task = awaiting.first ?? pending.first(where: { $0.lifecycle == "result_captured" }) else {
+        self.report("Send a ChatGPT response to Cursor first. Return to ChatGPT uses that originating conversation.")
+        return
+      }
+      guard let cursorReport = await self.captureLatest(from: .cursor) else {
         let detail = LatestResponse.lastFailure.isEmpty ? "" : " \(LatestResponse.lastFailure)"
-        self.notice = "The latest completed Cursor report could not be identified.\(detail) Wait until the Agent finishes, then try Return to ChatGPT again."
+        self.report("The latest completed Cursor report could not be identified.\(detail) Wait until the Agent finishes, then try Return to ChatGPT again.")
         return
       }
-      _ = try await self.api.saveHandoffResult(handoffId: task.id, text: report)
+      _ = try await self.api.saveHandoffResult(handoffId: task.id, text: cursorReport)
+      let observedId = await Task.detached(priority: .userInitiated) {
+        LatestResponse.observedConversationId(destination: .chatgpt)
+      }.value
       let conversationId = task.conversationId ?? self.linkedBinding("chatgpt")?.externalRef
       if let conversationId, !conversationId.isEmpty {
+        if observedId != conversationId {
+          self.copyToClipboard(cursorReport)
+          NativeBridge.activate(bundleIds: NativeBridge.chatgptBundles)
+          _ = try await self.api.failHandoff(
+            handoffId: task.id,
+            detail: "The originating ChatGPT conversation identifier could not be verified."
+          )
+          self.report("The originating ChatGPT conversation could not be verified. The Cursor report is on the clipboard. Open the original conversation and paste it yourself. Send was not pressed.")
+          return
+        }
         let delivery = await self.deliver(
-          text: report,
+          text: cursorReport,
           destination: "chatgpt",
           conversationId: conversationId,
           requireConversation: true
         )
-        _ = try await self.api.recordHandoffDelivery(
+        _ = try await self.api.recordResultReturned(
           handoffId: task.id,
           status: delivery.status,
           mechanism: delivery.mechanism
         )
-        self.notice = delivery.notice
+        if delivery.status != "inserted" {
+          _ = try await self.api.failHandoff(handoffId: task.id, detail: delivery.notice)
+        }
+        self.report(delivery.notice)
         return
       }
       let visible = await Task.detached(priority: .userInitiated) {
         LatestResponse.conversationContains(task.text, destination: .chatgpt)
       }.value
       guard visible else {
-        self.copyToClipboard(report)
+        self.copyToClipboard(cursorReport)
         NativeBridge.activate(bundleIds: NativeBridge.chatgptBundles)
-        self.notice = "The originating ChatGPT conversation could not be verified. The Cursor report is on the clipboard. Open the original conversation and paste it yourself. Send was not pressed."
+        _ = try await self.api.failHandoff(
+          handoffId: task.id,
+          detail: "The originating ChatGPT conversation could not be verified."
+        )
+        self.report("The originating ChatGPT conversation could not be verified. The Cursor report is on the clipboard. Open the original conversation and paste it yourself. Send was not pressed.")
         return
       }
+      _ = try await self.api.recordConversationCheck(handoffId: task.id, conversationCheck: "content_fallback")
       let delivery = await self.deliver(
-        text: report,
+        text: cursorReport,
         destination: "chatgpt",
         conversationId: nil,
         requireConversation: false
       )
-      _ = try await self.api.recordHandoffDelivery(
+      _ = try await self.api.recordResultReturned(
         handoffId: task.id,
         status: delivery.status,
         mechanism: delivery.mechanism
       )
-      self.notice = delivery.notice + " The Cursor report was associated with the originating ChatGPT handoff. Project memory was not approved."
+      if delivery.status != "inserted" {
+        _ = try await self.api.failHandoff(handoffId: task.id, detail: delivery.notice)
+      }
+      self.report(delivery.notice + " Conversation identity used a content fallback, not a thread id. Project memory was not approved.")
     }
   }
 
@@ -304,5 +359,17 @@ extension ContextModel {
 
   private func AXTrusted() -> Bool {
     AXIsProcessTrusted()
+  }
+
+  private func requireAccessibility() -> Bool {
+    accessibility = AXIsProcessTrusted() ? "trusted" : "permission_required"
+    if accessibility == "trusted" { return true }
+    report("Accessibility is not trusted for this ContextBridge copy. Open System Settings → Privacy & Security → Accessibility, remove any old ContextBridge entry, add this copy from ~/Applications, turn it on, then press Recheck in Settings.")
+    return false
+  }
+
+  func report(_ message: String) {
+    notice = message
+    TransferFeedback.post(message)
   }
 }

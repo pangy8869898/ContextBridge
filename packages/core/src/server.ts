@@ -51,11 +51,15 @@ import {
 } from './memory.js';
 import {
   approveHandoffResult,
+  cancelHandoff,
   createHandoff,
+  failHandoff,
   getHandoff,
   listHandoffReceipts,
   listHandoffs,
+  recordConversationCheck,
   recordHandoffDelivery,
+  recordResultReturned,
   saveLocalHandoffResult,
 } from './handoff.js';
 import { adapterReports } from './adapters.js';
@@ -198,6 +202,8 @@ async function handle(
         status: 'ok',
         protocol: 'contextbridge.packet/1',
         bind: LOOPBACK_HOST,
+        migration: store.migrationVersion(),
+        runtime: '0.1.0',
       });
       return;
     }
@@ -852,6 +858,54 @@ async function route(
         confirm: body.confirm === true,
       }),
     );
+    return 200;
+  }
+  const handoffConversation = match(pathname, /^\/api\/v1\/handoffs\/([^/]+)\/conversation$/);
+  if (handoffConversation && method === 'POST') {
+    const body = await readJson(req);
+    sendJson(
+      res,
+      200,
+      recordConversationCheck(store, {
+        handoffId: decodeURIComponent(handoffConversation[1] ?? ''),
+        conversationCheck: requiredString(body, 'conversationCheck'),
+        ...(optionalString(body, 'conversationId') === undefined
+          ? {}
+          : { conversationId: optionalString(body, 'conversationId') }),
+      }),
+    );
+    return 200;
+  }
+  const handoffReturn = match(pathname, /^\/api\/v1\/handoffs\/([^/]+)\/result\/delivery$/);
+  if (handoffReturn && method === 'POST') {
+    const body = await readJson(req);
+    sendJson(
+      res,
+      200,
+      recordResultReturned(store, {
+        handoffId: decodeURIComponent(handoffReturn[1] ?? ''),
+        status: requiredString(body, 'status'),
+        mechanism: requiredString(body, 'mechanism'),
+      }),
+    );
+    return 200;
+  }
+  const handoffFail = match(pathname, /^\/api\/v1\/handoffs\/([^/]+)\/fail$/);
+  if (handoffFail && method === 'POST') {
+    const body = await readJson(req);
+    sendJson(
+      res,
+      200,
+      failHandoff(store, {
+        handoffId: decodeURIComponent(handoffFail[1] ?? ''),
+        detail: requiredString(body, 'detail'),
+      }),
+    );
+    return 200;
+  }
+  const handoffCancel = match(pathname, /^\/api\/v1\/handoffs\/([^/]+)\/cancel$/);
+  if (handoffCancel && method === 'POST') {
+    sendJson(res, 200, cancelHandoff(store, decodeURIComponent(handoffCancel[1] ?? '')));
     return 200;
   }
   const handoffApprove = match(pathname, /^\/api\/v1\/handoffs\/([^/]+)\/result\/approve$/);

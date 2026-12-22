@@ -21,10 +21,15 @@ export { migrate, migrationVersion, openDatabase, withTransaction } from './db.j
 export { ContextStore, defaultStorageRoot } from './store.js';
 export {
   approveHandoffResult,
+  cancelHandoff,
   createHandoff,
+  failHandoff,
   getHandoff,
   listHandoffs,
+  pendingReturnHandoffs,
+  recordConversationCheck,
   recordHandoffDelivery,
+  recordResultReturned,
   saveLocalHandoffResult,
 } from './handoff.js';
 export type {

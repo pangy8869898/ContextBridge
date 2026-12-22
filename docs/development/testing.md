@@ -4,7 +4,7 @@
 
 ## Current result
 
-The suite is 99 tests. That count passed when last run on 2026-12-21. Bidirectional memory transfer, repeated application switching, stale conversation bindings, a slow Core start, a Core restart during `tools/list`, a Core that stays down, runtime self-upgrade, duplicate Claude bindings, duplicate clipboard capture, the host-probe hang check, and the Alpha store workflow are covered inside existing files.
+The suite is 102 tests. That count passed when last run on 2026-12-21. Bidirectional memory transfer, repeated application switching, stale conversation bindings, a slow Core start, a Core restart during `tools/list`, a Core that stays down, runtime self-upgrade, duplicate Claude bindings, duplicate clipboard capture, the host-probe hang check, and the Alpha store workflow are covered inside existing files.
 
 | Package                               | Files | Tests | Covers                                                                                                                                             |
 | ------------------------------------- | ----- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------- |

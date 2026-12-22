@@ -25,7 +25,10 @@ describe('native ChatGPT and Cursor handoff', () => {
     expect(app).toContain('sendToCursor');
     expect(app).toContain('Return to ChatGPT');
     expect(app).toContain('Current Project');
+    expect(app).toContain('Recent Tasks');
     expect(app).toContain('.accessory');
+    expect(app).toContain('detectPermissions');
+    expect(app).toContain('compatible()');
     expect(view).toContain('Send to Cursor');
     expect(view).toContain('Return to ChatGPT');
     expect(view).toContain('Paused workspace experiments');
@@ -36,6 +39,12 @@ describe('native ChatGPT and Cursor handoff', () => {
     expect(bridge).toContain('ComposerInsertion.insert');
     expect(bridge).toContain('LatestResponse.capture');
     expect(latest).toContain('Copy message');
+    expect(latest).toContain('observedConversationId');
+    expect(latest).toContain('conversationNeedles');
+    expect(latest).toContain('matchesConversation');
+    expect(transfer).toContain('content_fallback');
+    expect(transfer).toContain('task.conversationId ?? self.linkedBinding("chatgpt")?.externalRef');
+    expect(transfer).toContain('recordResultReturned');
     expect(latest).toContain('Chat transcript');
     expect(latest).toContain('ChatGPT said:');
     expect(latest).not.toContain('title == "Send"');
@@ -69,6 +78,8 @@ describe('native ChatGPT and Cursor handoff', () => {
     expect(transfer).toContain('copyToClipboard(text)');
     expect(plist).toContain('Return to ChatGPT');
     expect(plist).toContain('LSUIElement');
+    expect(plist).toContain('LSMultipleInstancesProhibited');
+    expect(plist).toContain('dev.contextbridge.macos');
     expect(app).toContain('Settings');
     expect(bridge).toContain('cursorPromptDialogContains');
     expect(transfer).not.toContain('addGlobalMonitorForEvents');
@@ -95,5 +106,31 @@ describe('native ChatGPT and Cursor handoff', () => {
       { timeout: 60_000 },
     );
     expect(execFileSync(binary, { encoding: 'utf8', timeout: 10_000 }).trim()).toBe('composer-insertion-ok');
+  });
+
+  it('treats content matching as a fallback that needs more than a shared first line', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'contextbridge-conversation-'));
+    const binary = path.join(dir, 'conversation-match-check');
+    execFileSync(
+      'swiftc',
+      [
+        '-O',
+        '-parse-as-library',
+        '-framework',
+        'AppKit',
+        '-framework',
+        'ApplicationServices',
+        '-o',
+        binary,
+        path.join(root, 'apps/macos/Sources/ComposerDraft.swift'),
+        path.join(root, 'apps/macos/Sources/AXSupport.swift'),
+        path.join(root, 'apps/macos/Sources/ComposerInsertion.swift'),
+        path.join(root, 'apps/macos/Sources/ConversationIdentity.swift'),
+        path.join(root, 'apps/macos/Sources/LatestResponse.swift'),
+        path.join(root, 'apps/macos/Tests/ConversationMatchCheck.swift'),
+      ],
+      { timeout: 60_000 },
+    );
+    expect(execFileSync(binary, { encoding: 'utf8', timeout: 10_000 }).trim()).toBe('conversation-match-ok');
   });
 });

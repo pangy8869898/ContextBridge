@@ -289,3 +289,15 @@ A trusted live check used the same latest-response capture and composer-insertio
 - The Cursor report was inserted into the ChatGPT composer and independently read back.
 - Both composers were restored. The previous clipboard was restored after each Copy. Send was not pressed.
 - This check is not ContextBridge menu-bar button delivery. The rebuilt app still needs Accessibility on the current copy.
+
+## 2026-12-21: installed app, lifecycle, and menu-bar permission check
+
+The current signed bundle was installed to `~/Applications/ContextBridge.app` with bundle id `dev.contextbridge.macos`. The Core listening on `127.0.0.1:47321` reported schema migration 10. Existing user projects were not modified. Send was not pressed.
+
+- Older ContextBridge copies from `/tmp` and `.tmp` were still running and showed the previous menu. Those copies were quit so the installed app was the one under test.
+- The installed menu bar listed Send to Cursor, Return to ChatGPT, Current Project, Recent Tasks, and Settings.
+- ChatGPT was open on the conversation whose latest completed response is the 1213-character development prompt. The Cursor Agent composer was empty.
+- Send to Cursor was triggered from the installed app menu bar. The app reported that Accessibility is not trusted for this copy and gave recovery steps. No new handoff was stored. The Cursor composer stayed empty. Copied is not inserted.
+- ChatGPT Accessibility still exposed `app://-/index.html` and no thread id. A window title was not used as a conversation id.
+- Return to ChatGPT through the installed app was not attempted after that refusal, because the same Accessibility grant is required.
+- This Mac still has no codesigning identity. The installed copy is ad-hoc signed. The app does not change the Accessibility setting.

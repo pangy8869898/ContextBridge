@@ -7,6 +7,8 @@ struct TransferRoot: View {
   var body: some View {
     if model.showManage {
       ManageRoot()
+    } else if model.showRecentTasks {
+      RecentTasksView()
     } else if model.showWorkspaceExperiment {
       VStack(spacing: 0) {
         HStack {
@@ -107,6 +109,10 @@ struct TransferView: View {
       Spacer()
 
       HStack {
+        Button("Recent Tasks") {
+          model.showRecentTasks = true
+          Task { await model.loadRecentTasks() }
+        }
         Button("Manage memory and sessions") { model.showManage = true }
         Button("Paused workspace experiments") { model.showWorkspaceExperiment = true }
         Spacer()
@@ -122,6 +128,46 @@ struct TransferView: View {
       guard let id else { return }
       Task { try? await model.loadProject(id) }
     }
+  }
+}
+
+struct RecentTasksView: View {
+  @EnvironmentObject private var model: ContextModel
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      HStack {
+        Button("Back to transfers") { model.showRecentTasks = false }
+        Spacer()
+        Text("Recent Tasks")
+          .foregroundStyle(.secondary)
+      }
+      if model.recentTasks.isEmpty {
+        Text("No tasks for this project yet.")
+          .foregroundStyle(.secondary)
+      } else {
+        List(model.recentTasks) { task in
+          VStack(alignment: .leading, spacing: 4) {
+            Text("\(task.sourceClient) → \(task.destinationClient) · \(task.lifecycle ?? task.status)")
+            Text(task.text)
+              .lineLimit(3)
+              .foregroundStyle(.secondary)
+            if task.conversationCheck == "content_fallback" {
+              Text("Conversation check used a content fallback, not a thread id.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            if task.lifecycle != "completed" && task.lifecycle != "cancelled" {
+              Button("Cancel task") { Task { await model.cancelTask(task.id) } }
+            }
+          }
+          .padding(.vertical, 4)
+        }
+      }
+    }
+    .padding(24)
+    .frame(minWidth: 720, minHeight: 360)
+    .task { await model.loadRecentTasks() }
   }
 }
 
