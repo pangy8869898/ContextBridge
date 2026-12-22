@@ -129,10 +129,9 @@ enum ProviderCatalog {
       displayName: "Cursor",
       accountAuthentication: "Unavailable",
       nativeDetection: detection(installed: installed, running: running),
-      nativeConnection: cursorConnection(
+      nativeConnection: nativeConnection(
         installed: installed,
-        accessibilityTrusted: accessibilityTrusted,
-        handshakeRecorded: handshakeRecorded
+        accessibilityTrusted: accessibilityTrusted
       ),
       capabilities: [
         ProviderCapabilityLine(name: "Account authentication", status: "Unsupported"),
@@ -213,14 +212,5 @@ enum ProviderCatalog {
     if !installed { return "Setup required" }
     if !accessibilityTrusted { return "Permission required" }
     return "Available"
-  }
-
-  private static func cursorConnection(
-    installed: Bool,
-    accessibilityTrusted: Bool,
-    handshakeRecorded: Bool
-  ) -> String {
-    if handshakeRecorded { return "Connected" }
-    return nativeConnection(installed: installed, accessibilityTrusted: accessibilityTrusted)
   }
 }

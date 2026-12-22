@@ -145,7 +145,7 @@ export function listHandoffs(store: ContextStore, projectId: string): Handoff[] 
   requireProject(store, projectId);
   return many(
     store.database
-      .prepare('SELECT * FROM handoffs WHERE project_id = ? ORDER BY created_at DESC, id DESC')
+      .prepare('SELECT * FROM handoffs WHERE project_id = ? ORDER BY created_at DESC, rowid DESC')
       .all(projectId),
   ).map(handoffFromRow);
 }
@@ -309,7 +309,7 @@ export function listPendingHandoffsForClient(
       .prepare(
         `SELECT * FROM handoffs
          WHERE destination_client = ? AND status IN ('saved', 'copied', 'inserted')
-         ORDER BY created_at DESC, id DESC`,
+         ORDER BY created_at DESC, rowid DESC`,
       )
       .all(principal.clientId),
   )

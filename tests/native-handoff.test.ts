@@ -57,11 +57,11 @@ describe('native ChatGPT and Cursor handoff', () => {
     expect(orchestration).toContain('pressExactChatGPTProject');
     expect(product).toContain('Open ChatGPT Create project');
     expect(product).toContain('Choose Cursor folder');
-    expect(version).toContain('v0.1.0-alpha.2');
+    expect(version).toContain('v0.1.0-alpha.3');
     expect(app).toContain('AppVersion.windowTitle');
     expect(settings).toContain('About');
-    expect(plist).toContain('v0.1.0-alpha.2');
-    expect(plist).toContain('<string>2</string>');
+    expect(plist).toContain('v0.1.0-alpha.3');
+    expect(plist).toContain('<string>3</string>');
     expect(plist).toContain('ContextBridgeDisplayVersion');
     expect(orchestration).toContain('folderLabel');
     expect(orchestration).toContain('directoryURL');
@@ -94,7 +94,10 @@ describe('native ChatGPT and Cursor handoff', () => {
     expect(accounts).toContain('Verify Connection');
     expect(accounts).toContain('Manage Permissions');
     expect(accounts).toContain('A running application is not a connected account');
+    expect(accounts).toContain('model.notice');
     expect(accounts).not.toContain('Connect Account');
+    expect(capabilities).toContain('nativeConnection(');
+    expect(capabilities).not.toContain('if handshakeRecorded { return "Connected" }');
     expect(accounts).toContain('Grok');
     expect(onboarding).toContain('Welcome to ContextBridge');
     expect(onboarding).toContain('Connect existing AI accounts or native applications');

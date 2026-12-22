@@ -11,6 +11,12 @@ struct AccountsView: View {
           .font(.largeTitle.weight(.semibold))
         Text("Account authentication and native application connection are separate. A running application is not a connected account.")
           .foregroundStyle(.secondary)
+        if !model.notice.isEmpty {
+          Text(model.notice)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .textSelection(.enabled)
+        }
         ForEach(cards) { card in
           accountCard(card)
         }

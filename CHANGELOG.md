@@ -4,6 +4,17 @@ All notable changes. Dates are commit dates. Live observations with real applica
 
 ## Unreleased
 
+## 0.1.0-alpha.3 — 2026-12-22
+
+This identifier marks the Accounts status correction. It is not a release.
+
+### Changed
+
+- **Cursor native connection.** A recorded MCP handshake no longer reports Cursor native connection as Connected. Native connection follows installation and Accessibility. Local MCP stays a separate capability.
+- **Verify Connection.** The Accounts page shows the verification notice. A running application is still not a connected account.
+- **Pending task order.** Two handoffs created in the same millisecond stay newest first. Return still refuses more than one waiting task.
+- **Version metadata.** The macOS app version is `v0.1.0-alpha.3`. The bundle short version stays `0.1.0`, the build is `3`, and the bundle identifier stays `dev.contextbridge.macos`.
+
 ## 0.1.0-alpha.2 — 2026-12-22
 
 This identifier marks the Accounts and native-connection iteration. It is not a release.
