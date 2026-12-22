@@ -57,10 +57,11 @@ describe('native ChatGPT and Cursor handoff', () => {
     expect(orchestration).toContain('pressExactChatGPTProject');
     expect(product).toContain('Open ChatGPT Create project');
     expect(product).toContain('Choose Cursor folder');
-    expect(version).toContain('v0.1.0-alpha.1');
+    expect(version).toContain('v0.1.0-alpha.2');
     expect(app).toContain('AppVersion.windowTitle');
     expect(settings).toContain('About');
-    expect(plist).toContain('v0.1.0-alpha.1');
+    expect(plist).toContain('v0.1.0-alpha.2');
+    expect(plist).toContain('<string>2</string>');
     expect(plist).toContain('ContextBridgeDisplayVersion');
     expect(orchestration).toContain('folderLabel');
     expect(orchestration).toContain('directoryURL');

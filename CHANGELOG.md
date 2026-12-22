@@ -4,6 +4,10 @@ All notable changes. Dates are commit dates. Live observations with real applica
 
 ## Unreleased
 
+## 0.1.0-alpha.2 — 2026-12-22
+
+This identifier marks the Accounts and native-connection iteration. It is not a release.
+
 ### Added
 
 - **Account integration research.** [Account integration capabilities](docs/research/account-integration-capabilities.md) records what ChatGPT, Cursor, Claude, and Grok officially expose to a third-party application. Authentication is kept separate from authorization.
@@ -13,6 +17,7 @@ All notable changes. Dates are commit dates. Live observations with real applica
 
 ### Changed
 
+- **Version metadata.** The macOS app version is `v0.1.0-alpha.2`. The bundle short version stays `0.1.0`, the build is `2`, and the bundle identifier stays `dev.contextbridge.macos`.
 - **Project statuses.** The project window uses concise statuses. Send to Cursor and Return to ChatGPT stay disabled when Accessibility or a selected project is missing. Development projects named for disposable checks stay in a separate sidebar section.
 
 ## 0.1.0-alpha.1 — 2026-12-22
