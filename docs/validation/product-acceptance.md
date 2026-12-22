@@ -108,9 +108,9 @@ Memory in SQLite, or an available MCP tool, is not retrieval.
 
 | Item | Status | Evidence |
 | --- | --- | --- |
-| Projects, Activity, and Settings | VERIFIED | 2026-12-21 live redesign check. 2026-12-22: Settings → About showed v0.1.0-alpha.5, bundle version 0.1.0, build 5, and bundle identifier `dev.contextbridge.macos`. Advanced diagnostics included the same display version. That version is not a release. |
-| Accounts | VERIFIED | 2026-12-22: the installed window showed Accounts beside Projects, Development, Activity, New Project, and Settings. ChatGPT, Cursor, Claude, and Grok cards were present. ChatGPT Local MCP showed Unsupported. Cursor native connection showed Permission required while Local MCP showed Connected. |
-| Honest account authentication | VERIFIED | 2026-12-22: installed Accounts cards reported account authentication as Unavailable. Connect Account was not shown. A running application was not reported as a connected account. |
+| Projects, Activity, and Settings | VERIFIED | 2026-12-21 live redesign check. 2026-12-22: Settings → About showed v0.1.0-alpha.6, bundle version 0.1.0, build 6, and bundle identifier `dev.contextbridge.macos`. Advanced diagnostics included the same display version. That version is not a release. |
+| Connections | VERIFIED | 2026-12-22: the installed window showed Connections beside Projects, Development, Activity, New Project, and Settings. ChatGPT, Cursor, Claude, and Grok cards reported application, account session, native control, workspace, Local MCP, MCP tool execution, shared memory, and AI functionality separately. |
+| Honest account session | VERIFIED | 2026-12-22: installed cards reported Account session as Verification unavailable while Accessibility was required. Connect Account was not shown. A running application was not reported as Signed in. A trusted live probe classified ChatGPT as Signed in from the application-menu Log Out control. Cursor and Claude stayed Not verified. |
 | Project name, ChatGPT status, Cursor status | VERIFIED | Same live check. |
 | Open ChatGPT and Open Cursor | PARTIALLY VERIFIED | 2026-12-22: the installed project window showed both buttons. Open ChatGPT activated the newer ChatGPT app. Open Cursor activated Cursor. No native association was restored. |
 | Send to Cursor and Return to ChatGPT | PARTIALLY VERIFIED | 2026-12-22: the installed project window showed both buttons disabled while Accessibility was required. Installed-app transfer is BLOCKED on Accessibility. |

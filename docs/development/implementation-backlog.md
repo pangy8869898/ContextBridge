@@ -2,9 +2,9 @@
 
 This is the persistent development backlog. Automated results and live results stay separate. Tokens, credential ids, session ids, hashes, and machine paths are omitted.
 
-Last update: 2026-12-22. Branch `cursor/workspace-redesign`. Read `git log` for the newest commit. The suite is 107 tests. Display version is v0.1.0-alpha.5. That version is not a release. The installed app is `~/Applications/ContextBridge.app`. Accessibility remains required.
+Last update: 2026-12-22. Branch `cursor/workspace-redesign`. Read `git log` for the newest commit. The suite is 108 tests. Display version is v0.1.0-alpha.6. That version is not a release. The installed app is `~/Applications/ContextBridge.app`. Accessibility remains required.
 
-Current task map: P0.1 audit is complete at `9f70609` plus the later working tree. P0.2 Accessibility remains blocked on a user grant; Recheck on the installed copy still reported permission required, and this Mac has no signing identity. P0.3 live transfers stay blocked until that grant changes. P0.4 ChatGPT Project creation is user-assisted: the installed app has Add new project and a Create project dialog, and ContextBridge can open that dialog and fill the name. It does not press Create project. P0.5 binding remains a stored name plus an optional conversation link. P0.6 Cursor folder association is partially verified; Agent conversation association is unsupported. P0.7 restoration is partial. The alpha.5 first launch restored the selected project's stored ChatGPT association by opening ChatGPT; named-project selection still needs Accessibility. P0.8 and P0.9 installed transfers are blocked. P0.10 live retrieval is not demonstrated. P0.11 switching is partial. P0.12 regressions continue. P0.13 version metadata and About are implemented, covered by the version check, and shown on the installed v0.1.0-alpha.5 copy. P0.14 acceptance is not complete. Resume from `docs/development/continuation-checkpoint.md`.
+Current task map: P0.1 audit is complete at `9f70609` plus the later working tree. P0.2 Accessibility remains blocked on a user grant; Recheck on the installed copy still reported permission required, and this Mac has no signing identity. P0.3 live transfers stay blocked until that grant changes. P0.4 ChatGPT Project creation is user-assisted: the installed app has Add new project and a Create project dialog, and ContextBridge can open that dialog and fill the name. It does not press Create project. P0.5 binding remains a stored name plus an optional conversation link. P0.6 Cursor folder association is partially verified; Agent conversation association is unsupported. P0.7 restoration is partial. The alpha.5 first launch restored the selected project's stored ChatGPT association by opening ChatGPT; named-project selection still needs Accessibility. P0.8 and P0.9 installed transfers are blocked. P0.10 live retrieval is not demonstrated. P0.11 switching is partial. P0.12 regressions continue. P0.13 version metadata and About are implemented, covered by the version check, and shown on the installed v0.1.0-alpha.6 copy. P0.14 acceptance is not complete. Resume from `docs/development/continuation-checkpoint.md`.
 
 The older P0.1–P0.12 rows below keep their original evidence. Do not treat those older completions as the new P0.8–P0.14 live tests.
 
@@ -240,15 +240,15 @@ Priorities: P0 is a core product requirement or blocking failure. P1 is reliabil
 | --- | --- |
 | Task ID | P1.4 |
 | Priority | P1 |
-| Product acceptance criterion | Accounts, honest capability disclosure |
-| Current status | Installed as v0.1.0-alpha.5. Live Accounts UI was observed on alpha.4. First-launch restore was observed on alpha.5. |
-| Dependencies | Official provider documentation. Existing native ChatGPT and Cursor adapters. |
-| Implementation approach | Record account capabilities without rewriting the Core store or MCP path. Add Accounts cards that refuse a fake login. Disable transfers when Accessibility or a selected project is missing. Keep first-time onboarding separate from everyday project creation. Show Local MCP separately from native connection. |
-| Validation requirements | No Connect Account button. A running application is not reported as a connected account. A recorded handshake is not reported as a native connection. Automated tests pass. The installed window title, About, and diagnostics show the same version. |
-| Evidence | Official Sign in with ChatGPT, Cursor MCP and deeplink, Claude sign-in, and Grok download and remote MCP pages were read on 2026-12-22. The suite is 107 tests. The installed window title was ContextBridge v0.1.0-alpha.4. About showed version v0.1.0-alpha.4, bundle version 0.1.0, build 4, and bundle identifier `dev.contextbridge.macos`. Advanced diagnostics included the same display version. Accounts showed ChatGPT, Cursor, Claude, and Grok with account authentication Unavailable and no Connect Account. ChatGPT Local MCP showed Unsupported. Cursor native connection showed Permission required while Local MCP showed Connected. Send to Cursor and Return to ChatGPT stayed disabled while Accessibility was required. Existing projects remained. |
-| Relevant commit | `cb32432` |
-| Remaining limitations | No provider account is connected. ChatGPT named-project selection still needs Accessibility. |
-| Next action | After Accessibility is granted, continue live transfers. |
+| Product acceptance criterion | Connections, honest capability disclosure |
+| Current status | Installed as v0.1.0-alpha.6. Live Connections UI was observed on alpha.6. Native account session verification is implemented. |
+| Dependencies | Official provider documentation. Existing native ChatGPT and Cursor adapters. Accessibility for native session inspection. |
+| Implementation approach | Keep third-party OAuth unavailable. Inspect native menus and sign-in controls when Accessibility is trusted. Report application, account session, native control, MCP, and shared memory separately. Refuse Signed in without a reliable native indicator. |
+| Validation requirements | No Connect Account button. A running application is not reported as signed in. A recorded handshake is not account authentication. Automated tests pass. The installed window title, About, and diagnostics show the same version. |
+| Evidence | The suite is 108 tests. The installed window title was ContextBridge v0.1.0-alpha.6. About showed version v0.1.0-alpha.6, bundle version 0.1.0, build 6, and bundle identifier `dev.contextbridge.macos`. Advanced diagnostics included the same display version. Connections showed independent statuses. Installed ChatGPT, Cursor, and Claude account sessions were Verification unavailable because Accessibility was required. A trusted live probe classified ChatGPT as Signed in from the application-menu Log Out control. Cursor and Claude stayed Not verified. |
+| Relevant commit | `42b503b` |
+| Remaining limitations | Installed ContextBridge still needs Accessibility before it can inspect native account sessions. Cursor and Claude still lack a verified native session indicator. ChatGPT named-project selection still needs Accessibility. |
+| Next action | After Accessibility is granted, recheck installed account-session inspection and continue live transfers. |
 
 ## P1.2 — Make Cursor folder association unambiguous
 

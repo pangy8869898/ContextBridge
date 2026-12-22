@@ -405,3 +405,16 @@ Existing user projects were not modified. Send was not pressed. Live transfers w
 - Existing projects remained, including the selected project. Disposable names stayed under Development. The selected project still showed its stored ChatGPT project name. The first launch opened ChatGPT and reported that Accessibility is required to select that associated project. A project name is not a project id. No ChatGPT project was created.
 - The project window showed one Accessibility banner. ChatGPT and Cursor showed Permission required. Send to Cursor and Return to ChatGPT were disabled. Connect applications remained available.
 - Settings → Permissions still reported Accessibility Required after Recheck. The recovery text remains visible.
+
+## 2026-12-22: v0.1.0-alpha.6 install
+
+Existing user projects were not modified. Send was not pressed. Live transfers were not repeated, because Accessibility remained required.
+
+- Before replacement, the previous installed copy still reported Accessibility permission required. There was no grant to preserve. The previous copy was quit, then replaced.
+- After the install, one copy remained at `~/Applications/ContextBridge.app`, bundle `dev.contextbridge.macos`, display version `v0.1.0-alpha.6`, build 6, ad-hoc signed. The running executable belonged to that installed bundle. The bundled Core was listening on loopback.
+- The window title was ContextBridge v0.1.0-alpha.6. Settings → About showed the same display version, bundle version 0.1.0, build 6, and bundle identifier `dev.contextbridge.macos`. Advanced diagnostics included the display version and reported that the Core was listening.
+- Existing projects remained, including the selected project. Disposable names stayed under Development. The selected project showed ChatGPT project as Name stored. A project name is not a project id.
+- The sidebar showed Connections. ChatGPT, Cursor, and Claude reported Application Running. Account session was Verification unavailable because Accessibility was required. ChatGPT native control was Permission required. ChatGPT Local MCP was Unsupported. Cursor Local MCP was Connected, MCP tool execution was Verified, and shared memory was Retrieval verified. AI functionality was Not verified. Connect Account was not shown.
+- Verify Connection on ChatGPT reported Application Running, Account session Verification unavailable, Native control Permission required, Workspace Name stored, and AI functionality Not verified.
+- A trusted live probe outside the installed app found ChatGPT application-menu Log Out and classified ChatGPT as Signed in. Cursor and Claude had no reliable native sign-in or sign-out control in that probe. Apple-menu logout was ignored. No account identity was recorded.
+- Settings → Permissions still reported Accessibility Required after Recheck. The recovery text remains visible.
