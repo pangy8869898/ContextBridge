@@ -351,3 +351,12 @@ Existing user ChatGPT projects were not modified. The Create project dialog was 
 - A project name in that sidebar is still not a project id. A conversation window still exposed `app://-/index.html` and no thread id.
 - After the versioned install, the main window title was ContextBridge v0.1.0-alpha.1. Settings → About showed the same display version, bundle version 0.1.0, build 1, and bundle identifier `dev.contextbridge.macos`. Advanced diagnostics included the display version. The New Project sheet offered an optional Cursor folder and was cancelled without creating a project. Connect applications showed Open ChatGPT Create project and was skipped. Accessibility remained required. The project window still repeated the launch permission notice under the banner.
 - After the later install of the notice fix, the project window kept one Accessibility banner. The repeated launch notice was gone. Disposable project associations and the distinct draft remained. Send was not pressed.
+
+## 2026-12-22: account integration research and installed-app baseline
+
+Existing user projects were not modified. The installed app was not rebuilt. Send was not pressed.
+
+- Official ChatGPT, Cursor, Claude, and Grok documentation was read for account authentication, subscription use, projects, conversations, MCP, and native application control. The findings are in [account integration capabilities](../research/account-integration-capabilities.md).
+- The installed ContextBridge copy remained `v0.1.0-alpha.1` at `~/Applications/ContextBridge.app`. The window still showed Projects, Activity, and Settings. Accessibility permission remained required. ChatGPT and Cursor both showed Permission required. Send to Cursor remained visible on that installed copy.
+- ChatGPT, ChatGPT Classic, Cursor, Claude Desktop, and Grok Bot were running. Grok Bot is not consumer Grok chat. No official consumer Grok chat Mac app was used.
+- The Accounts interface exists in source and was not installed, because Accessibility-dependent live transfer validation is still pending on the current installed copy.

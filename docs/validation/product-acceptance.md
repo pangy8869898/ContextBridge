@@ -109,6 +109,8 @@ Memory in SQLite, or an available MCP tool, is not retrieval.
 | Item | Status | Evidence |
 | --- | --- | --- |
 | Projects, Activity, and Settings | VERIFIED | 2026-12-21 live redesign check. 2026-12-22: Settings also showed About with v0.1.0-alpha.1. That version is not a release. |
+| Accounts | NOT TESTED | Source now includes an Accounts page. The installed app was not rebuilt, so the live window still has the previous navigation. |
+| Honest account authentication | NOT TESTED | Source cards report account authentication as unavailable and do not offer Connect Account. Live Accounts UI is not installed. |
 | Project name, ChatGPT status, Cursor status | VERIFIED | Same live check. |
 | Open ChatGPT and Open Cursor | PARTIALLY VERIFIED | 2026-12-22: the installed project window showed both buttons. Open ChatGPT activated the newer ChatGPT app. Open Cursor activated Cursor. No native association was restored. |
 | Send to Cursor and Return to ChatGPT | PARTIALLY VERIFIED | Buttons exist. Installed-app transfer is BLOCKED on Accessibility. |

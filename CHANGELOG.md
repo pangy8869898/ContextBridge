@@ -4,6 +4,17 @@ All notable changes. Dates are commit dates. Live observations with real applica
 
 ## Unreleased
 
+### Added
+
+- **Account integration research.** [Account integration capabilities](docs/research/account-integration-capabilities.md) records what ChatGPT, Cursor, Claude, and Grok officially expose to a third-party application. Authentication is kept separate from authorization.
+- **Accounts.** The main window now has Projects, Accounts, Activity, and Settings. Provider cards report account authentication as unavailable. They do not show a fake login button, and they do not treat a running application as a connected account.
+- **First-time onboarding.** A new empty install walks through welcome, native application connection, capabilities, permissions, first project, and native associations. Existing ordinary projects skip that setup.
+- **Integration layers.** Account identity, native adapters, project orchestration, and shared context are documented separately. Accessibility remains one native mechanism.
+
+### Changed
+
+- **Project statuses.** The project window uses concise statuses. Send to Cursor and Return to ChatGPT stay disabled when Accessibility or a selected project is missing. Development projects named for disposable checks stay in a separate sidebar section.
+
 ## 0.1.0-alpha.1 — 2026-12-22
 
 This identifier marks the current development baseline. It is not a release, and it does not mean the installed-app transfer workflow is complete.
