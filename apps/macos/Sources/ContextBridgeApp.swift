@@ -330,10 +330,14 @@ final class ContextModel: ObservableObject {
     showManage = false
     showRecentTasks = false
     NSApp.activate(ignoringOtherApps: true)
-    if let window = NSApp.windows.first(where: { $0.title == "ContextBridge" }) {
+    let window = NSApp.windows.first(where: { $0.title == "ContextBridge" })
+      ?? NSApp.windows.first(where: { $0.canBecomeMain && $0.title != "Settings" })
+    if let window {
+      window.orderFrontRegardless()
       window.makeKeyAndOrderFront(nil)
-    } else if let window = NSApp.windows.first(where: { $0.canBecomeMain && $0.title != "Settings" }) {
-      window.makeKeyAndOrderFront(nil)
+      for other in NSApp.windows where other.title == "Settings" {
+        other.orderBack(nil)
+      }
     } else {
       NotificationCenter.default.post(name: .contextBridgeReveal, object: nil)
     }

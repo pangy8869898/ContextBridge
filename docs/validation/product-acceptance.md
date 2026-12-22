@@ -93,12 +93,12 @@ Memory in SQLite, or an available MCP tool, is not retrieval.
 
 | Item | Status | Evidence |
 | --- | --- | --- |
-| Two disposable projects with distinct native environments | PARTIALLY VERIFIED | 2026-12-22: `CB switch A 2026-12-22` and `CB switch B2 2026-12-22` stored distinct ChatGPT project names and distinct Cursor folders. Conversation links were not stored. Memory records were not added. |
+| Two disposable projects with distinct native environments | PARTIALLY VERIFIED | 2026-12-22: `CB switch A 2026-12-22` and `CB switch B2 2026-12-22` stored distinct ChatGPT project names, distinct Cursor folders, and distinct draft memory. Conversation links were not stored. |
 | Correct ChatGPT environment restoration | PARTIALLY VERIFIED | Project switch brought ChatGPT forward. The named project was not selected because Accessibility was required. |
 | Correct Cursor workspace restoration | PARTIALLY VERIFIED | Repeated switches restored the matching Cursor folder title for A and then B2. |
 | Correct conversation associations | NOT TESTED | No ChatGPT conversation link was stored on these disposable projects. |
-| Correct project memory | PARTIALLY VERIFIED | Earlier live project switching kept ContextBridge memory isolated. The 2026-12-22 disposable projects still had empty memory. |
-| No cross-project leakage | PARTIALLY VERIFIED | Switching showed only the selected project's ChatGPT name and Cursor folder. Distinct memory leakage was not retested on these empty projects. |
+| Correct project memory | PARTIALLY VERIFIED | 2026-12-22: each disposable project showed only its own typed draft after switching. Those drafts were not approved and were not retrieved by ChatGPT or Cursor. |
+| No cross-project leakage | PARTIALLY VERIFIED | Switching showed only the selected project's ChatGPT name, Cursor folder, and draft text. |
 | No accidental duplicate native projects | PARTIALLY VERIFIED | ContextBridge did not create a ChatGPT project. Cursor opened the associated folders. |
 | No unrelated conversation modification | PARTIALLY VERIFIED | No transfer ran. Send was not pressed. Existing user ContextBridge projects were not rebound. |
 | Correct task-result association | NOT TESTED | |

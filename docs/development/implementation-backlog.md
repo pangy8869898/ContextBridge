@@ -157,14 +157,14 @@ Priorities: P0 is a core product requirement or blocking failure. P1 is reliabil
 | Task ID | P0.10 |
 | Priority | P0 |
 | Product acceptance criterion | F |
-| Current status | Partially verified. Cursor folder switching and association persistence after restart were observed. Distinct live memory records and ChatGPT conversation restore remain unfinished. |
+| Current status | Partially verified. Cursor folder switching, association persistence, and distinct draft memory were observed. ChatGPT conversation restore remains unfinished. |
 | Dependencies | P0.6, P0.2 |
 | Implementation approach | Create two disposable ContextBridge projects with distinct ChatGPT names, conversations, Cursor folders, and memory. Switch repeatedly. Restart the app and Core. |
 | Validation requirements | Correct restoration, no cross-project leakage, no duplicate native projects, persistence after restart. |
-| Evidence | 2026-12-22 installed-app check: disposable projects `CB switch A 2026-12-22` and `CB switch B2 2026-12-22` stored distinct ChatGPT project names and distinct home-directory Cursor folders. Repeated switches restored the matching Cursor folder title. After an app and Core restart, A's associations were still present, the first launch did not restore native environments, and a later switch restored B2 then A. No ChatGPT project was created. No conversation link was stored. Both projects still had empty memory. An earlier disposable B project received an accidental clipboard import and was archived. |
-| Relevant commit | `30adc0f` |
-| Remaining limitations | ChatGPT named-project selection needs Accessibility. Distinct live memory records were not added. Cursor Agent conversation restore is unsupported. |
-| Next action | After Accessibility is granted, retest ChatGPT project selection. Add distinct disposable memory without importing unrelated clipboard text. |
+| Evidence | 2026-12-22 installed-app check: disposable projects `CB switch A 2026-12-22` and `CB switch B2 2026-12-22` stored distinct ChatGPT project names and distinct home-directory Cursor folders. Repeated switches restored the matching Cursor folder title. After an app and Core restart, associations remained. Distinct typed drafts stayed on their own projects after switching. No ChatGPT project was created. No conversation link was stored. An earlier disposable B project received an accidental clipboard import and was archived. |
+| Relevant commit | `347c7d8` |
+| Remaining limitations | ChatGPT named-project selection needs Accessibility. Cursor Agent conversation restore is unsupported. Draft memory is not approved memory and is not retrieval. |
+| Next action | After Accessibility is granted, retest ChatGPT project selection. |
 
 ## P0.11 — Fix discovered blocking defects and add regression coverage
 
@@ -179,8 +179,8 @@ Priorities: P0 is a core product requirement or blocking failure. P1 is reliabil
 | Validation requirements | The sidebar Accessibility crash does not recur. Association isolation stays covered. |
 | Evidence | 2026-12-22 crash report: Accessibility press of a plain Settings button. Sidebar buttons now use the borderless style. After the rebuild, the same press left the app running. A first Open ChatGPT check activated ChatGPT Classic; destination lookup now prefers the newer ChatGPT app, and the retest activated that app. The folder picker later opened on the home directory. |
 | Relevant commit | `30adc0f` |
-| Remaining limitations | Installed-app transfers remain blocked on Accessibility. Source fixes for Settings focus, menu-bar switch restore, and capture-button placement are not installed yet. |
-| Next action | Batch those source fixes into the next install. Do not rebuild solely for them while Accessibility is already missing. |
+| Remaining limitations | Installed-app transfers remain blocked on Accessibility. |
+| Next action | After the Accessibility grant, live-test Send to Cursor and Return to ChatGPT. |
 
 ## P0.12 — Complete the product acceptance audit
 
@@ -221,14 +221,14 @@ Priorities: P0 is a core product requirement or blocking failure. P1 is reliabil
 | Task ID | P1.3 |
 | Priority | P1 |
 | Product acceptance criterion | F, G |
-| Current status | Implemented in source. Not installed yet. |
+| Current status | Installed. Capture save and distinct drafts were live-tested. Settings focus was improved after a failed first install. |
 | Dependencies | P0.6 |
 | Implementation approach | Raise the ContextBridge window when Settings opens management tools. Restore native associations when the menu bar switches projects and the main window is closed. Show Save typed text as draft above the capture editor. |
 | Validation requirements | Open management tools does not leave the sheet behind Settings. A closed main window still restores Cursor on a menu-bar switch. A typed draft can be saved without importing the clipboard. |
-| Evidence | 2026-12-22 live check: Open management tools opened the sheet on the main window while Settings stayed in front. The installed Capture pane did not expose Save typed text as draft. Source checks cover the new window title lookup, menu-bar switch restore, and capture-button order. The suite remained 104 tests. |
-| Relevant commit | `347c7d8` |
-| Remaining limitations | These source fixes are not in the installed copy yet. |
-| Next action | Install with the next native batch. |
+| Evidence | 2026-12-22 live check: Save typed text as draft was visible and stored distinct drafts on the two disposable projects. After the focus fix, Open management tools left the Settings window occluded and the management sheet was present on the ContextBridge window. Menu-bar switch with the main window closed was not live-tested. The suite remained 104 tests. |
+| Relevant commit | Pending this milestone |
+| Remaining limitations | Menu-bar switch restore with a closed main window is implemented and not live-tested. |
+| Next action | Live-test menu-bar Switch Project with the main window closed when that check is convenient. |
 
 ## P1.2 — Make Cursor folder association unambiguous
 
@@ -237,11 +237,11 @@ Priorities: P0 is a core product requirement or blocking failure. P1 is reliabil
 | Task ID | P1.2 |
 | Priority | P1 |
 | Product acceptance criterion | A, G |
-| Current status | Installed and live-tested for the Connect sheet and picker start. The project-window parent label is in source and not installed yet. |
+| Current status | Installed and live-tested. |
 | Dependencies | P0.5 |
 | Implementation approach | Show the parent folder with the chosen Cursor folder. Start the picker from the current draft, the stored folder, the last picker directory, or the home directory. |
 | Validation requirements | A parent folder such as a semester directory is not shown as only that parent name. The picker does not open on an unrelated default folder when a previous choice exists. |
-| Evidence | 2026-12-22 live check: after the `30adc0f` install, the picker opened on the home directory. The Connect sheet showed the parent with the chosen folder. Automated folder-label and picker-start checks passed. |
-| Relevant commit | `30adc0f` |
-| Remaining limitations | The installed project window still shows only the last path component until the next install. macOS may still ask for Desktop folder access when the chosen folder is on the Desktop. |
-| Next action | Include the project-window label in the next native batch. |
+| Evidence | 2026-12-22 live check: the picker opened on the home directory. The Connect sheet and, after the later install, the project window showed the parent with the chosen folder. Automated folder-label and picker-start checks passed. |
+| Relevant commit | `347c7d8` |
+| Remaining limitations | macOS may still ask for Desktop folder access when the chosen folder is on the Desktop. |
+| Next action | None. |

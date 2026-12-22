@@ -334,6 +334,8 @@ Existing user ChatGPT projects and ContextBridge projects were not modified. No 
 - After the folder-picker install, the picker opened on the home directory. Disposable projects `CB switch A 2026-12-22` and a later `CB switch B2 2026-12-22` stored distinct ChatGPT project names and distinct home-directory Cursor folders. The Connect sheet showed the parent with the chosen folder. No ChatGPT project was created. No conversation link was stored.
 - Open Cursor and repeated project switches restored the matching Cursor folder title. ChatGPT came forward. The named ChatGPT project was not selected because Accessibility was required. A project name is not a project id, and opening a chat is not creating a ChatGPT project.
 - After the installed app and Core were quit and relaunched, A's associations were still present. The first launch did not restore native environments. A later switch restored B2, then A.
-- Both disposable projects still had empty memory. An earlier disposable B project received an accidental clipboard import and was archived. Existing user projects were not rebound.
+- An earlier disposable B project received an accidental clipboard import and was archived. Existing user projects were not rebound.
+- After a later install, the project window showed the parent with the associated Cursor folder. Save typed text as draft stored one distinct draft on each disposable project. Switching showed only that project's draft. The drafts were not approved. That is availability of project memory, not retrieval by ChatGPT or Cursor.
+- After Open management tools, the Settings window was occluded and the management sheet was present on the ContextBridge window.
 - Cursor was then asked to reopen the ContextBridge workspace. Send was not pressed.
 - Product acceptance status is in [product acceptance](product-acceptance.md).

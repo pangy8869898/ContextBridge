@@ -59,6 +59,8 @@ describe('native ChatGPT and Cursor handoff', () => {
     expect(app).toContain('applicationDidBecomeActive');
     expect(app).toContain('func switchProject');
     expect(app).toContain('$0.title == "ContextBridge"');
+    expect(app).toContain('orderFrontRegardless');
+    expect(app).toContain('other.title == "Settings"');
     expect(app).toContain('Save typed text as draft');
     const capture = app.slice(app.indexOf('struct CapturePane'));
     expect(capture.indexOf('Save typed text as draft')).toBeLessThan(capture.indexOf('TextEditor(text: $model.captureText)'));

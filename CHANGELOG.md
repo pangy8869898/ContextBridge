@@ -39,7 +39,7 @@ All notable changes. Dates are commit dates. Live observations with real applica
 ### Fixed
 
 - **Capture actions.** Save typed text as draft is shown above the capture editor, so a draft can be saved without scrolling past a tall text box.
-- **Main window focus.** Settings → Advanced → Open management tools now brings the ContextBridge window forward.
+- **Main window focus.** Settings → Advanced → Open management tools now raises the ContextBridge window and orders Settings behind it.
 
 - **Stale Core pid.** A live recorded pid with a closed port no longer blocks Core startup. The macOS app waits for health after it starts a Core and reports a recovery action if health never arrives. Closing the last window ends the app.
 - **Revoked MCP credential over stdio.** A `401` or `403` from the Core is returned to the stdio client as a JSON-RPC error. Cursor previously timed out after a credential was revoked.
