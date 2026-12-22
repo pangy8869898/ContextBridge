@@ -1,5 +1,7 @@
 # Workspace redesign
 
+On 2026-12-21 this workspace redesign was paused. The main macOS window now sends selected text between the installed ChatGPT and Cursor applications. The workspace experiments remain in the tree for reference. This page describes the paused design.
+
 This page is the architecture and feasibility assessment for the unified workspace. It starts from commit `08aa6da`. The Core, SQLite memory, sessions, and MCP authorization stay the shared-memory infrastructure. The change is the macOS experience around that infrastructure.
 
 On 2026-12-21 this redesign was revised to the hybrid workspace: ChatGPT and Grok use official top-level WKWebView panels. Cursor and Claude Desktop stay native. iframe embedding remains unsupported.

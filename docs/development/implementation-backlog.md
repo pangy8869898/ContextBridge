@@ -2,22 +2,35 @@
 
 This is the persistent development backlog. Status words match the [capability matrix](../integrations/capability-matrix.md). Automated results and live results stay separate.
 
-Last update: 2026-12-21. Branch `cursor/workspace-redesign`. The suite is 96 tests. Live Cursor and Claude Desktop transfers are recorded separately from that suite. Cursor and Claude Desktop MCP configs launch the installed runtime.
+Last update: 2026-12-21. Branch `cursor/workspace-redesign`. The suite is 98 tests. Live Cursor and Claude Desktop transfers are recorded separately from that suite. Cursor and Claude Desktop MCP configs launch the installed runtime. The multi-panel workspace redesign is paused.
 
 Each unresolved capability is classified as one of: Ready for implementation, Requires user interaction, Requires external permission, Limited by the external platform, Verified complete.
+
+## Native ChatGPT and Cursor transfers
+
+| Field | Record |
+| --- | --- |
+| Classification | Implemented, not live-tested for composer insertion by ContextBridge. Cursor deeplink confirmation and ChatGPT clipboard fallback were observed on 2026-12-21. |
+| Current implementation | The main window sends selected text between the installed ChatGPT and Cursor apps. The Core stores a project-scoped handoff. Menu bar actions, configurable `RegisterEventHotKey` shortcuts, and macOS Services run the same transfers. MCP tools list pending handoffs without text, retrieve one handoff inside an active session, save a result draft, and record a receipt. Send and Create Chat are never pressed. |
+| Required improvements | Grant Accessibility to the current ContextBridge copy, then verify insertion into the ChatGPT composer and the Cursor Agent composer. Transfer a real ChatGPT-generated prompt and a real Cursor execution report after the person selects them. |
+| Dependencies | Accessibility permission, a selected project, and explicit selected or copied text. |
+| Acceptance criteria | Exact content, correct destination, project association, and a delivery status that distinguishes copied, inserted, retrieved, and submitted. Send is not pressed. |
+| Automated tests | `packages/core/test/handoff.test.ts` and `tests/native-handoff.test.ts`. |
+| Live integration | 2026-12-21: disposable project `Native handoff 2026-12-21`. Send to Cursor stored the marker and opened Cursor's confirmation dialog with the exact text. Create Chat was not pressed. Status was `copied`. Send to ChatGPT stored the marker, opened ChatGPT, and left the composer unchanged. Status was `copied`. A trusted Accessibility probe inserted and restored markers in both composers. |
+| Remaining blockers | Accessibility is `permission_required` after the ad-hoc rebuild. A real ChatGPT response and a real Cursor report still need the person to select them. |
 
 ## Hybrid workspace
 
 | Field | Record |
 | --- | --- |
-| Classification | Official logged-out web panels and login navigation Verified complete. Signed-in ChatGPT and Grok interaction Requires user interaction. Capture and insertion after a linked conversation are Implemented, not live-tested. |
-| Current implementation | ChatGPT and Grok load official top-level pages in isolated persistent WKWebView stores. Login hosts used by those pages are allowed. URL observation does not republish an unchanged page. Cursor and Claude Desktop stay native. Bindings accept official ChatGPT and Grok conversation URLs. Capture runs only for an authorized, linked, completed turn and stores a draft. Core recovery retries while the port is down. |
-| Required improvements | Sign in inside the panels, open a real conversation, link it, and check capture and insertion without pressing Send. |
+| Classification | Paused. Official logged-out web panels and login navigation were Verified complete before the pause. |
+| Current implementation | The workspace sources remain in the tree. The main window no longer opens them. |
+| Required improvements | None while the native ChatGPT and Cursor path is the primary objective. |
 | Dependencies | The existing Core, sessions, and approval path. |
-| Acceptance criteria | Official pages are interactive. Cookies are not read. Send is not pressed. Retrieval is not claimed from availability. |
+| Acceptance criteria | The paused experiments stay available for reference and are not the default window. |
 | Automated tests | `tests/workspace-hybrid.test.ts` and the extended binding cases in `packages/core/test/memory.test.ts`. |
-| Live integration | 2026-12-21: logged-out ChatGPT and Grok home pages loaded. ChatGPT and Grok login dialogs opened. Grok GitHub login reached `github.com` and stopped before credentials. Signed-in chat was not observed. |
-| Remaining blockers | The person must sign in to ChatGPT and Grok inside the panels. |
+| Live integration | 2026-12-21: logged-out ChatGPT and Grok home pages loaded before the pause. Signed-in chat was not observed. |
+| Remaining blockers | Paused by product direction. |
 
 ## Required manual actions
 
@@ -29,7 +42,9 @@ These are the remaining person actions. Other work can continue without them.
 4. Approve a ChatGPT or Codex MCP config edit only if ChatGPT MCP should be attempted.
 5. If Accessibility capture is wanted, grant Accessibility to the current ContextBridge copy, then press Recheck. A rebuild can drop that grant on this ad-hoc signed Mac.
 6. Approve merge, push, or publish only when release review is done.
-7. Sign in to ChatGPT and Grok inside the ContextBridge web panels if signed-in workspace use should be tested. Do not paste cookies or tokens.
+7. Grant Accessibility to the current ContextBridge copy if composer insertion should be live-tested. A rebuild can drop that grant.
+8. Select a real ChatGPT response and a real Cursor execution report if the two acceptance transfers should be completed. Do not ask ContextBridge to press Send.
+9. Dismiss the macOS Desktop-folder prompt if a ContextBridge copy launched from the Desktop asks for that access.
 
 ## P0 — Native application reliability
 

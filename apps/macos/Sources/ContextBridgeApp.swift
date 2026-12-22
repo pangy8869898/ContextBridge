@@ -9,17 +9,34 @@ struct ContextBridgeApp: App {
 
   var body: some Scene {
     Window("ContextBridge", id: "main") {
-      WorkspaceRoot()
+      TransferRoot()
         .environmentObject(appDelegate.model)
-        .frame(minWidth: 1100, minHeight: 700)
+        .frame(minWidth: 720, minHeight: 360)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
           appDelegate.model.stopOwnedCore()
         }
     }
-    .defaultSize(width: 1280, height: 820)
+    .defaultSize(width: 820, height: 420)
     .windowStyle(.titleBar)
     .commands {
       CommandGroup(replacing: .newItem) {}
+    }
+    MenuBarExtra("ContextBridge", systemImage: "arrow.left.arrow.right") {
+      Button("Send to Cursor") { Task { await appDelegate.model.sendToCursor() } }
+      Button("Send to ChatGPT") { Task { await appDelegate.model.sendToChatGPT() } }
+      Button("Save to Project Memory") { Task { await appDelegate.model.saveSelectionToMemory() } }
+      Button("Select Current Project") {
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
+        appDelegate.model.showManage = false
+        appDelegate.model.showWorkspaceExperiment = false
+        appDelegate.model.notice = "Select the current project in the transfer window."
+      }
+      Divider()
+      Button("Show Transfer Window") {
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
+      }
     }
   }
 }
@@ -32,9 +49,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     NSApp.setActivationPolicy(.regular)
+    NSApp.servicesProvider = self
+    NSUpdateDynamicServices()
+    HotKeyCenter.shared.install(model: model)
     showWindows()
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
       self?.ensureVisibleWindow()
+    }
+  }
+
+  @objc func sendToCursor(_ pboard: NSPasteboard, userData: String, error: NSErrorPointer) {
+    let text = pboard.string(forType: .string)
+    Task { @MainActor in
+      await model.sendToCursor(explicit: text)
+    }
+  }
+
+  @objc func sendToChatGPT(_ pboard: NSPasteboard, userData: String, error: NSErrorPointer) {
+    let text = pboard.string(forType: .string)
+    Task { @MainActor in
+      await model.sendToChatGPT(explicit: text)
+    }
+  }
+
+  @objc func saveToProjectMemory(_ pboard: NSPasteboard, userData: String, error: NSErrorPointer) {
+    let text = pboard.string(forType: .string)
+    Task { @MainActor in
+      await model.saveSelectionToMemory(explicit: text)
     }
   }
 
@@ -43,7 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-    sawWindow
+    false
   }
 
   private func showWindows() {
@@ -67,7 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         defer: false
       )
       window.title = "ContextBridge"
-      window.contentView = NSHostingView(rootView: WorkspaceRoot().environmentObject(model))
+      window.contentView = NSHostingView(rootView: TransferRoot().environmentObject(model))
       window.center()
       fallback = window
     }
@@ -116,6 +157,7 @@ final class ContextModel: ObservableObject {
   @Published var captureEnabled = false
   @Published var workspace = WorkspaceStore.load()
   @Published var showManage = false
+  @Published var showWorkspaceExperiment = false
   @Published var observedWebURLs: [String: String] = [:]
   @Published var observedConversationIds: [String: String] = [:]
   @Published var memoryActivity = ""
@@ -1753,6 +1795,33 @@ struct CoreAPI {
 
   func markBindingStale(_ id: String) async throws -> BindingRow {
     try await send("POST", "/api/v1/bindings/\(id)/stale")
+  }
+
+  func createHandoff(
+    projectId: String,
+    sourceClient: String,
+    destinationClient: String,
+    text: String,
+    conversationId: String? = nil
+  ) async throws -> HandoffRow {
+    var body: [String: Any] = [
+      "projectId": projectId,
+      "sourceClient": sourceClient,
+      "destinationClient": destinationClient,
+      "text": text,
+      "confirm": true,
+    ]
+    if let conversationId, !conversationId.isEmpty {
+      body["conversationId"] = conversationId
+    }
+    return try await send("POST", "/api/v1/handoffs", body)
+  }
+
+  func recordHandoffDelivery(handoffId: String, status: String, mechanism: String) async throws -> HandoffRow {
+    try await send("POST", "/api/v1/handoffs/\(handoffId)/delivery", [
+      "status": status,
+      "mechanism": mechanism,
+    ])
   }
 
   func setCapture(sessionId: String, enabled: Bool) async throws -> SessionRow {

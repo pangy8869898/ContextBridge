@@ -7,7 +7,7 @@ Client id `chatgpt`. There are two Mac apps, and they are separate bundles:
 
 The chatgpt.com website cannot reach `127.0.0.1`, so it cannot use the local Core.
 
-Status: no ChatGPT tool call has been observed. On 2026-12-21, Continue opened ChatGPT and copied the approved records. The text was not inserted, and Send was not pressed. See the [capability matrix](capability-matrix.md).
+Status: no ChatGPT tool call has been observed. On 2026-12-21, Continue opened ChatGPT and copied the approved records. The text was not inserted, and Send was not pressed. The same day, Send to ChatGPT stored a disposable marker and copied it because Accessibility was `permission_required`. A trusted probe inserted and cleared a marker in a new ChatGPT composer. Send was not pressed. See the [capability matrix](capability-matrix.md).
 
 ## Clipboard (works today)
 

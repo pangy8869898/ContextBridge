@@ -49,6 +49,13 @@ import {
   type MemoryRole,
   type RetrievalMode,
 } from './memory.js';
+import {
+  createHandoff,
+  getHandoff,
+  listHandoffReceipts,
+  listHandoffs,
+  recordHandoffDelivery,
+} from './handoff.js';
 import { adapterReports } from './adapters.js';
 import { ContextStore, type NewMessageInput } from './store.js';
 
@@ -781,6 +788,53 @@ async function route(
   const sessionRevoke = match(pathname, /^\/api\/v1\/context-sessions\/([^/]+)\/revoke$/);
   if (sessionRevoke && method === 'POST') {
     sendJson(res, 200, revokeContextSession(store, decodeURIComponent(sessionRevoke[1] ?? '')));
+    return 200;
+  }
+  if (method === 'POST' && pathname === '/api/v1/handoffs') {
+    const body = await readJson(req);
+    sendJson(
+      res,
+      201,
+      createHandoff(store, {
+        projectId: requiredString(body, 'projectId'),
+        sourceClient: requiredString(body, 'sourceClient'),
+        destinationClient: requiredString(body, 'destinationClient'),
+        text: requiredString(body, 'text'),
+        confirm: body.confirm === true,
+        ...(optionalString(body, 'conversationId') === undefined
+          ? {}
+          : { conversationId: optionalString(body, 'conversationId') }),
+      }),
+    );
+    return 201;
+  }
+  const projectHandoffs = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/handoffs$/);
+  if (projectHandoffs && method === 'GET') {
+    sendJson(res, 200, listHandoffs(store, decodeURIComponent(projectHandoffs[1] ?? '')));
+    return 200;
+  }
+  const handoffRoute = match(pathname, /^\/api\/v1\/handoffs\/([^/]+)$/);
+  if (handoffRoute && method === 'GET') {
+    sendJson(res, 200, getHandoff(store, decodeURIComponent(handoffRoute[1] ?? '')));
+    return 200;
+  }
+  const handoffDelivery = match(pathname, /^\/api\/v1\/handoffs\/([^/]+)\/delivery$/);
+  if (handoffDelivery && method === 'POST') {
+    const body = await readJson(req);
+    sendJson(
+      res,
+      200,
+      recordHandoffDelivery(store, {
+        handoffId: decodeURIComponent(handoffDelivery[1] ?? ''),
+        status: requiredString(body, 'status'),
+        mechanism: requiredString(body, 'mechanism'),
+      }),
+    );
+    return 200;
+  }
+  const handoffReceipts = match(pathname, /^\/api\/v1\/handoffs\/([^/]+)\/receipts$/);
+  if (handoffReceipts && method === 'GET') {
+    sendJson(res, 200, listHandoffReceipts(store, decodeURIComponent(handoffReceipts[1] ?? '')));
     return 200;
   }
   const sessionPreviewRoute = match(pathname, /^\/api\/v1\/context-sessions\/([^/]+)\/preview$/);

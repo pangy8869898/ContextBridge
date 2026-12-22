@@ -2,7 +2,7 @@
 
 The Core serves a Model Context Protocol endpoint at `POST /mcp` on `127.0.0.1`, backed by the same SQLite database as the CLI and the macOS app. There is no second service.
 
-The endpoint does not call a model, start an application, or submit a message. Initialize returns instructions that tell a client to call `get_active_session` and then `get_project_context`. Those instructions also say that a session for another application is not available. They do not activate a session. Cursor can also use the project rule `.cursor/rules/contextbridge-continue.mdc`. Per-application setup is in [integrations](../integrations/capability-matrix.md).
+The endpoint does not call a model, start an application, or submit a message. Initialize returns instructions that tell a client to call `get_active_session` and then `get_project_context`. Those instructions also say that a session for another application is not available, that listing a handoff does not start an application, and that a tool result is not evidence that a message was submitted. They do not activate a session. Cursor can also use the project rule `.cursor/rules/contextbridge-continue.mdc`. Per-application setup is in [integrations](../integrations/capability-matrix.md).
 
 > **A handshake is not interoperability.** An application listing ContextBridge's tools proves only that the connection works. Retrieval, drafts, and transfer are recorded as separate rows in the [capability matrix](../integrations/capability-matrix.md).
 
@@ -87,10 +87,16 @@ Every tool runs inside the credential's client id and project list. Text returne
 | `get_message`            | One message from the session's authorized set.                                                        |
 | `get_recent_activity`    | Metadata for the session's authorized messages, without bodies.                                       |
 | `save_interaction_draft` | A `draft` memory record in the session's project. It is not added to the session and is not approved. |
+| `list_pending_handoffs`  | Handoffs sent to this client. Text is omitted. Listing does not start this application.              |
+| `get_handoff`            | One handoff for this client inside an active session. Records retrieval. Does not submit a message.  |
+| `save_handoff_result`    | A task result stored as an unapproved draft.                                                         |
+| `record_handoff_receipt` | One delivery check. A receipt is not evidence that a message was submitted.                          |
 
 The first six tools serve the packet workflow. A packet is visible only when its project is in scope and a person approved it for this client, through a confirmed read grant or a confirmed file export. A prepared transfer is not approval.
 
-The last six serve context sessions. They work only while the session is active and unexpired, and only when the credential's client id matches the session's target. See the [memory system](memory-system.md).
+The next six serve context sessions. They work only while the session is active and unexpired, and only when the credential's client id matches the session's target. See the [memory system](memory-system.md).
+
+The last four serve native handoffs. Creating or listing a handoff does not start ChatGPT or Cursor.
 
 No tool can create a project, approve a draft, activate a session, or widen a session.
 

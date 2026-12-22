@@ -22,7 +22,7 @@ Every AI application keeps its own history. A decision made in one chat does not
 - **Keeps project memory in one place.** Approved notes and decisions live in a local SQLite store, organized by project.
 - **Lets each application read only what you authorize.** A context session grants one application a fixed set of approved records for a limited time. You can close or revoke it at any time.
 - **Brings work back as drafts.** An application can save its output to ContextBridge. Nothing becomes shared memory until you approve it.
-- **Works with what you already pay for.** Applications connect over MCP where they support it. Everywhere else, the clipboard works. ContextBridge never chooses or calls a model, never presses Send, and never reads another product's private API.
+- **Works with what you already pay for.** ChatGPT and Cursor stay in their own windows. ContextBridge sends selected text between them. Applications connect over MCP where they support it. Everywhere else, the clipboard works. ContextBridge never chooses or calls a model, never presses Send, and never reads another product's private API.
 
 ## Workflow
 

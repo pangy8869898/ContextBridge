@@ -334,6 +334,15 @@ export function migrate(db: DatabaseSync): void {
       );
     });
   }
+  if (migrationVersion(db) < 8) {
+    withTransaction(db, () => {
+      applyMigration8(db);
+      db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(
+        8,
+        new Date().toISOString(),
+      );
+    });
+  }
 }
 
 /**
@@ -529,6 +538,42 @@ function applyMigration6(db: DatabaseSync): void {
 /** A stored conversation link can be marked stale without deleting the binding. */
 function applyMigration7(db: DatabaseSync): void {
   addColumn(db, 'conversation_bindings', 'stale_at', 'ALTER TABLE conversation_bindings ADD COLUMN stale_at TEXT');
+}
+
+/**
+ * Project-scoped native handoffs. Copied, inserted, retrieved, and submitted stay separate.
+ * Creating a handoff does not start an application or submit a message.
+ */
+function applyMigration8(db: DatabaseSync): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS handoffs (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL REFERENCES projects(id),
+      source_client TEXT NOT NULL REFERENCES clients(id),
+      destination_client TEXT NOT NULL REFERENCES clients(id),
+      conversation_id TEXT,
+      text TEXT NOT NULL,
+      content_sha256 TEXT NOT NULL,
+      status TEXT NOT NULL,
+      delivery_mechanism TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      CHECK (status IN ('saved', 'copied', 'inserted', 'retrieved', 'submitted')),
+      CHECK (source_client != destination_client)
+    );
+    CREATE INDEX IF NOT EXISTS idx_handoffs_project ON handoffs(project_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_handoffs_destination ON handoffs(destination_client, status, created_at);
+
+    CREATE TABLE IF NOT EXISTS handoff_receipts (
+      id TEXT PRIMARY KEY,
+      handoff_id TEXT NOT NULL REFERENCES handoffs(id),
+      client_id TEXT NOT NULL REFERENCES clients(id),
+      check_name TEXT NOT NULL,
+      detail TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_handoff_receipts_handoff ON handoff_receipts(handoff_id, created_at);
+  `);
 }
 
 function addColumn(db: DatabaseSync, table: string, column: string, sql: string): void {

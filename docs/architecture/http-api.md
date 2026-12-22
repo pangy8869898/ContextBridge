@@ -122,6 +122,18 @@ Errors look like `{ "error": { "code": "…", "message": "…" } }`, with no sta
 
 Behavior is described in the [memory system](memory-system.md).
 
+## Native handoffs
+
+A handoff is selected text saved for one project and one destination. Saving it does not start an application. ContextBridge never records `submitted`.
+
+| Method | Path                                         | Body                                                                 | Result                                      |
+| ------ | -------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------- |
+| POST   | `/api/v1/handoffs`                           | `{ projectId, sourceClient, destinationClient, text, confirm: true, conversationId? }` | Handoff (`saved`)                           |
+| GET    | `/api/v1/projects/:id/handoffs`              |                                                                      | Handoffs for that project                   |
+| GET    | `/api/v1/handoffs/:id`                       |                                                                      | Handoff                                     |
+| POST   | `/api/v1/handoffs/:id/delivery`              | `{ status, mechanism }`                                              | Delivery update. `submitted` is refused.    |
+| GET    | `/api/v1/handoffs/:id/receipts`              |                                                                      | Receipts                                    |
+
 ## Recovery
 
 `POST /api/v1/recovery` and `contextbridge recover` walk the `operations` table.

@@ -37,7 +37,7 @@ const ACCEPT = 'application/json, text/event-stream';
 describe('project memory and context sessions', () => {
   it('keeps an existing packet and records clipboard messages with provenance', () => {
     const store = open();
-    expect(store.migrationVersion()).toBe(7);
+    expect(store.migrationVersion()).toBe(8);
     const project = store.createProject({ name: 'Project A' });
     const packet = store.createPacket({
       projectId: project.id,

@@ -96,6 +96,10 @@ describe('MCP and clipboard', () => {
       'get_message',
       'get_recent_activity',
       'save_interaction_draft',
+      'list_pending_handoffs',
+      'get_handoff',
+      'save_handoff_result',
+      'record_handoff_receipt',
     ]);
     for (const tool of listed.tools) {
       expect(tool.inputSchema).toMatchObject({ type: 'object' });
@@ -242,7 +246,7 @@ describe('MCP and clipboard', () => {
     expect(legacy.client.getProtocolEra()).toBe('legacy');
     expect(legacy.client.getNegotiatedProtocolVersion()).toBe('2025-11-25');
     const legacyTools = await legacy.client.listTools();
-    expect(legacyTools.tools).toHaveLength(12);
+    expect(legacyTools.tools).toHaveLength(16);
 
     const forwarded = await forwardMcpLine({
       url: `http://127.0.0.1:${running.port}/mcp`,
@@ -353,7 +357,7 @@ describe('MCP and clipboard', () => {
       token: delayedToken,
       line: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/list', params: {} }),
     });
-    expect(JSON.parse(listed ?? '').result.tools).toHaveLength(12);
+    expect(JSON.parse(listed ?? '').result.tools).toHaveLength(16);
     await restarted.close();
     const duringRestart = forwardMcpLine({
       url: `http://127.0.0.1:${delayedPort}/mcp`,
@@ -363,7 +367,7 @@ describe('MCP and clipboard', () => {
     await new Promise((resolve) => setTimeout(resolve, 80));
     const again = await startServer(delayedStore, { port: delayedPort, log: () => undefined });
     const resumed = await duringRestart;
-    expect(JSON.parse(resumed ?? '').result.tools).toHaveLength(12);
+    expect(JSON.parse(resumed ?? '').result.tools).toHaveLength(16);
     await again.close();
     delayedStore.close();
     const dashboard = readFileSync(

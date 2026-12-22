@@ -19,7 +19,7 @@ flowchart LR
   F -. close / revoke / expire .-> H[Access ends]
 ```
 
-The macOS app opens on the hybrid workspace: select a project, then use the enabled AI panels. ChatGPT and Grok are official web panels. Cursor and Claude Desktop stay in their own windows. The previous Work pane remains under Settings → Manage. No session is activated before Continue. Continue authorizes the selected approved memory if that application has no matching active session. For Cursor and Claude Desktop it copies that text and opens the native application. For ChatGPT and Grok it tries to insert into the official composer only when the open conversation matches a linked URL; otherwise it copies. Send is never pressed. Switching applications keeps the project selected and shows that application's own authorization. It does not give the new application another application's session. Returning to an application reuses that application's still-active session only when the authorized records still match the current selection. Copied is not inserted, inserted is not submitted, and neither one is retrieval. After a session is revoked, Copy stays disabled until a new session is active. The Work pane shows the project, the application, the conversation, the selected memory, authorization, other applications' remaining sessions, and whether retrieval has been recorded. Authorization is not retrieval. The app remembers the last project and application across relaunch. The steps below are the same workflow.
+The macOS app opens on native transfers between ChatGPT and Cursor. The original applications stay in their own windows. Select a project, select text in ChatGPT or Cursor, then press Send to Cursor or Send to ChatGPT. The menu bar, configurable global shortcuts, and macOS Services offer the same actions. ContextBridge stores the text with the project and source, activates the destination, and inserts into the composer when Accessibility can do that. If insertion is unavailable, it uses the shortest supported fallback: Cursor's prompt deeplink, or the clipboard. The Cursor deeplink opens a confirmation dialog. ContextBridge does not press Create Chat. Send is never pressed. Copied is not inserted, inserted is not submitted, and neither one is retrieval. The clipboard is read only when you run a transfer or save action. ContextBridge does not watch keystrokes or the clipboard. The previous management screens remain under Manage memory and sessions. The paused workspace experiments remain available for reference. The memory-session workflow below is unchanged.
 
 1. **Select a project.** Create, rename, or archive a project in the macOS app sidebar, or through the loopback API.
 2. **Save memory.** Text enters as a memory record in one of three ways:
@@ -39,8 +39,9 @@ The macOS app opens on the hybrid workspace: select a project, then use the enab
 ## What the workflow does not do
 
 - It does not create, rename, or synchronize conversations in the applications. A conversation binding is a link the person pastes.
-- It does not insert text into a composer or press Send.
+- It does not press Send, Create Chat, or otherwise submit a message.
 - It does not capture chat history automatically.
+- A saved handoff, a copied fallback, an inserted composer, an MCP retrieval, and a person pressing Send are different states.
 
 ## Packet file handoff (coding agents)
 

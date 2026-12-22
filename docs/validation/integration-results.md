@@ -233,6 +233,19 @@ Requires the person: sign in inside each panel, open a conversation, link it, au
 
 Still unsupported from these panels: ChatGPT or Grok MCP, pressing Send, reading cookies or tokens, and treating a window title as a conversation id.
 
+## 2026-12-21: native ChatGPT and Cursor transfers
+
+The rebuilt transfer window was opened. Existing user projects were not modified. A disposable project was created for the checks. Send was not pressed. Create Chat was not pressed.
+
+- The main window offered Send to Cursor, Send to ChatGPT, and Save to Project Memory. The paused workspace experiments remained reachable and were not the default.
+- ChatGPT and Cursor publish no Apple Events dictionary and no Services of their own. ContextBridge provides the Services.
+- When ChatGPT was frontmost, the new-chat composer was a settable Accessibility text area. A trusted probe inserted a marker, verified it, and cleared it.
+- When Cursor was frontmost, the Agent composer was a settable Accessibility text area with placeholder `Send follow-up`. A trusted probe inserted a marker, verified it, and restored the composer.
+- Send to Cursor saved the exact marker on the disposable project. Accessibility on the rebuilt ContextBridge copy was `permission_required`, so the app used the Cursor prompt deeplink. Cursor opened a confirmation dialog that showed the exact marker. The recorded status was `copied` via `deeplink`. The Agent composer was not changed.
+- Send to ChatGPT saved the exact marker, opened ChatGPT, and left the new-chat composer unchanged. The marker was on the clipboard. The recorded status was `copied` via `clipboard`.
+- A real ChatGPT-generated development prompt and a real Cursor execution report were not transferred. Those checks need the person to select the response or report.
+- Copied, inserted, retrieved, and submitted stayed distinct. No MCP retrieval of these handoffs was observed.
+
 ## Not yet observed
 
 - Any ChatGPT tool call.
@@ -246,3 +259,7 @@ Still unsupported from these panels: ChatGPT or Grok MCP, pressing Send, reading
 - Authorized Accessibility capture or composer insertion by ContextBridge.
 - Continue copying for Cursor after the later Work change. Claude Desktop Continue copy was observed after the rebuild.
 - Signed-in ChatGPT or Grok chat inside the workspace panels, including conversation linking, capture, and composer insertion.
+- ContextBridge composer insertion into ChatGPT or Cursor after an Accessibility grant.
+- Transfer of a real ChatGPT-generated prompt into the Cursor Agent composer.
+- Transfer of a real Cursor execution report back into the original ChatGPT conversation.
+- Live MCP retrieval of a pending handoff.

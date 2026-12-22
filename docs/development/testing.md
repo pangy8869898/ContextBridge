@@ -4,17 +4,18 @@
 
 ## Current result
 
-The suite is 96 tests. That count passed when last run on 2026-12-21. Bidirectional memory transfer, repeated application switching, stale conversation bindings, a slow Core start, a Core restart during `tools/list`, a Core that stays down, runtime self-upgrade, duplicate Claude bindings, duplicate clipboard capture, the host-probe hang check, and the Alpha store workflow are covered inside existing files.
+The suite is 98 tests. That count passed when last run on 2026-12-21. Bidirectional memory transfer, repeated application switching, stale conversation bindings, a slow Core start, a Core restart during `tools/list`, a Core that stays down, runtime self-upgrade, duplicate Claude bindings, duplicate clipboard capture, the host-probe hang check, and the Alpha store workflow are covered inside existing files.
 
 | Package                               | Files | Tests | Covers                                                                                                                                             |
 | ------------------------------------- | ----- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/privacy`                    | 1     | 15    | Secret and personal-data detection, redaction into a child packet.                                                                                 |
 | `packages/protocol`                   | 4     | 18    | Canonical JSON and the known hash vector, schemas, selection scopes, composer checks.                                                              |
 | `experiments/browser-compatibility`   | 2     | 15    | Fixture page extraction and composer state. No live site.                                                                                          |
-| `packages/core`                       | 10    | 44    | Store, path confinement, recovery, HTTP auth and origin rules, MCP protocol and authorization, memory, sessions, bindings, stale links, capture, bidirectional transfer, Alpha acceptance workflow, project restore, handshake recording, runtime install, app lifecycle. |
+| `packages/core`                       | 11    | 45    | Store, path confinement, recovery, HTTP auth and origin rules, MCP protocol and authorization, memory, sessions, bindings, stale links, capture, bidirectional transfer, Alpha acceptance workflow, project restore, handshake recording, runtime install, app lifecycle, native handoffs. |
 | Root `tests/no-model-runtime.test.ts` | 1     | 2     | No model, embedding, or provider SDK dependency. No provider call, vendor CLI spawn, or private ChatGPT API.                                       |
 | Root `tests/host-probe.test.ts`       | 1     | 1     | Host process listing stays off the UI thread, a large listing finishes, and a stuck command times out. Copy after revoke stays disabled in source. |
 | Root `tests/workspace-hybrid.test.ts` | 1     | 1     | Official ChatGPT and Grok web panels, isolated persistent data stores, and native Cursor orchestration stay distinct. |
+| Root `tests/native-handoff.test.ts`   | 1     | 1     | Native ChatGPT and Cursor transfers stay user-triggered and never press Send. |
 
 The MCP tests connect a real `@modelcontextprotocol/client` to the Core over loopback. They negotiate `2025-11-25` through `initialize` and `2026-07-28` through `server/discover`. They also cover tool schemas, credential authentication and revocation, project scope, cross-client refusal, packet approval, reply drafts, session expiry, and the session target check.
 
@@ -34,6 +35,7 @@ Run these yourself. Record the date and the result in [integration results](../v
 3. **Draft.** Ask the application to call `save_interaction_draft`. Confirm the new record is `draft` and attributed to that client.
 4. **Revocation.** Revoke the session, then ask for retrieval again. Expect `SESSION_INACTIVE`.
 5. **Transfer.** Approve the draft, activate a session for a second application, and retrieve it there.
+6. **Native handoff.** Select harmless text, choose a disposable project, and run Send to Cursor or Send to ChatGPT. Confirm the stored text, destination, and whether the result was copied or inserted. Do not press Send.
 
 ## Formatting and lint
 

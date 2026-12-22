@@ -6,7 +6,8 @@ Current status lives in the [capability matrix](../integrations/capability-matri
 
 - **Packets.** Immutable packets, canonical JSON hashing, the privacy scanner, file transfers, receipts, recovery, and the CLI.
 - **Core server.** The loopback HTTP API, the dashboard, and the clipboard paste box.
-- **MCP.** Streamable HTTP with twelve tools, per-application credentials, and the stdio proxy with `--token-file`.
+- **MCP.** Streamable HTTP with sixteen tools, per-application credentials, and the stdio proxy with `--token-file`. Listing a handoff does not start an application.
+- **Native transfers.** The macOS app sends selected text between ChatGPT and Cursor. The workspace redesign is paused.
 - **Memory.** Project memory with keyword search, drafts and approval, context sessions (review, activate, expire, close, revoke), conversation bindings, and the session capture endpoint.
 - **macOS app.** The SwiftUI app over the loopback API.
 - **Live checks.** Cursor and Claude Desktop connected. Bidirectional project-memory transfer was observed, including source and approval status.

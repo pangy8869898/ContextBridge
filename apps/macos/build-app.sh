@@ -7,7 +7,7 @@ app="$stage/ContextBridge.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$root/apps/macos/Info.plist" "$app/Contents/Info.plist"
 swiftc -parse-as-library -O -sdk "$sdk" -target arm64-apple-macos14.0 \
-  -framework SwiftUI -framework AppKit -framework ApplicationServices -framework WebKit \
+  -framework SwiftUI -framework AppKit -framework ApplicationServices -framework WebKit -framework Carbon \
   -o "$app/Contents/MacOS/ContextBridge" \
   "$root/apps/macos/Sources/HostProbe.swift" \
   "$root/apps/macos/Sources/WorkspaceLayout.swift" \
@@ -15,6 +15,10 @@ swiftc -parse-as-library -O -sdk "$sdk" -target arm64-apple-macos14.0 \
   "$root/apps/macos/Sources/ConversationIdentity.swift" \
   "$root/apps/macos/Sources/WebPanelStore.swift" \
   "$root/apps/macos/Sources/OfficialWebPanel.swift" \
+  "$root/apps/macos/Sources/NativeBridge.swift" \
+  "$root/apps/macos/Sources/HotKeyCenter.swift" \
+  "$root/apps/macos/Sources/TransferActions.swift" \
+  "$root/apps/macos/Sources/TransferView.swift" \
   "$root/apps/macos/Sources/WorkspaceActions.swift" \
   "$root/apps/macos/Sources/WorkspaceView.swift" \
   "$root/apps/macos/Sources/ContextBridgeApp.swift"
