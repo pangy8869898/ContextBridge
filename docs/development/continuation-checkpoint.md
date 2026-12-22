@@ -1,10 +1,11 @@
 # Continuation checkpoint
 
-Last update: 2026-12-22. Branch `cursor/workspace-redesign`. Read `git log` for the newest commit. Display version `v0.1.0-alpha.6`. The product is not Alpha-ready.
+Last update: 2026-12-22. Branch `cursor/workspace-redesign`. Read `git log` for the newest commit. Display version `v0.1.0-alpha.7`. The product is not Alpha-ready.
 
 ## What is true
 
-- The installed app is `~/Applications/ContextBridge.app`, bundle `dev.contextbridge.macos`, display version `v0.1.0-alpha.6`, build 6, ad-hoc signed. There is one installed copy. The running executable belongs to that installed bundle. The window title, Settings → About, and Advanced diagnostics showed that version. Recheck still reported Accessibility permission required. This Mac has no codesigning identity.
+- The source version is `v0.1.0-alpha.7`. The installed copy is replaced only after the build and install steps. Accessibility remains required until a grant is observed on the current copy. This Mac has no codesigning identity.
+- SQLite remains the authoritative memory store. The Core now has `SqliteFtsProvider`, layered context construction, and confirmed memory deletion. MemPalace stays in `experiments/mempalace-integration/` as a derived index. On the synthetic set, MiniLM retrieval beat FTS5 on semantic and cross-language queries. Unscoped MemPalace search leaked another project's records.
 - ChatGPT and Cursor were running. The installed ChatGPT sidebar has Projects and Add new project. The Create project dialog asks for a name, source folders, and a project device. The dialog was closed. No ChatGPT project was created. Official commands still have no Project deep link. `codex://space` is a Space page.
 - A ChatGPT project name is not a project id. A conversation window still exposed no thread id. ContextBridge can open the Create project dialog and fill the name. It does not press Create project.
 - Existing user projects remained. Disposable projects stayed in the Development section. ChatGPT named-project selection and installed-app transfers remain blocked on Accessibility.

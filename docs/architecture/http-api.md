@@ -90,6 +90,8 @@ Errors look like `{ "error": { "code": "…", "message": "…" } }`, with no sta
 | POST   | `/api/v1/memory/messages`             | `{ projectId, clientId, role, text, captureMethod: clipboard or manual, confirm, sourceModel?, conversationId? }` | Memory record              |
 | POST   | `/api/v1/memory/messages/:id/approve` | `{}`                                                                                                              | Approved record            |
 | POST   | `/api/v1/memory/messages/:id/pin`     | `{ pinned }`                                                                                                      | Record                     |
+| POST   | `/api/v1/memory/messages/:id/delete`  | `{ confirm: true }`                                                                                               | Deleted record             |
+| POST   | `/api/v1/projects/:id/context-preview` | `{ query?, evidenceIds? }`                                                                                       | Layered context preview    |
 | POST   | `/api/v1/memory/files`                | `{ projectId, name, text, confirm, conversationId? }`                                                             | Project file               |
 | GET    | `/api/v1/projects/:id/conversations`  |                                                                                                                   | Conversations              |
 | POST   | `/api/v1/conversations`               | `{ projectId, clientId, title, externalRef?, workspaceId? }`                                                      | Conversation               |

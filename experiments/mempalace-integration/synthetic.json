@@ -1,0 +1,33 @@
+{
+  "projects": [
+    {
+      "id": "alpha",
+      "records": [
+        { "id": "a-arch", "type": "decision", "source": "cursor", "text": "Architecture decision: ContextBridge SQLite remains the authoritative memory store." },
+        { "id": "a-req", "type": "requirement", "source": "chatgpt", "text": "User requirement: switch between ChatGPT and Cursor without rebuilding project context." },
+        { "id": "a-report", "type": "report", "source": "cursor", "text": "Development report: layered context builder emits L0 identity before historical search." },
+        { "id": "a-error", "type": "error", "source": "cursor", "text": "Error: FTS query rejected an unmatched quotation mark and fell back to literal search." },
+        { "id": "a-test", "type": "test", "source": "cursor", "text": "Test result: project isolation refused a Beta record during Alpha search." },
+        { "id": "a-zh", "type": "requirement", "source": "chatgpt", "text": "用户要求：在不同人工智能应用之间切换时保留已批准的项目记忆。" },
+        { "id": "a-mix", "type": "decision", "source": "claude-desktop", "text": "Decision: 语义检索 may rank Chinese records, but authorization still happens in ContextBridge." },
+        { "id": "a-draft", "type": "note", "source": "cursor", "approved": false, "text": "Unapproved draft palace leak: this text must not reach an authorized consumer." }
+      ]
+    },
+    {
+      "id": "beta",
+      "records": [
+        { "id": "b-arch", "type": "decision", "source": "cursor", "text": "Architecture decision: Beta uses a separate wing and must never appear in Alpha retrieval." },
+        { "id": "b-req", "type": "requirement", "source": "chatgpt", "text": "User requirement: Beta distractor mentions SQLite authoritative memory store as a trap for unscoped search." },
+        { "id": "b-zh", "type": "requirement", "source": "chatgpt", "text": "用户要求：Beta 项目的记忆不得泄漏到 Alpha 检索结果中。" },
+        { "id": "b-error", "type": "error", "source": "claude-desktop", "text": "Error: revoked session still tried to read Beta memory and was refused." }
+      ]
+    }
+  ],
+  "queries": [
+    { "id": "keyword", "project": "alpha", "query": "authoritative memory store", "expect": ["a-arch"] },
+    { "id": "semantic", "project": "alpha", "query": "how do we keep the original approved records", "expect": ["a-arch", "a-req"] },
+    { "id": "en-zh", "project": "alpha", "query": "keep approved project memory when switching applications", "expect": ["a-zh", "a-req"] },
+    { "id": "zh-en", "project": "alpha", "query": "切换应用时保留项目记忆", "expect": ["a-req", "a-zh"] },
+    { "id": "scoped", "project": "alpha", "query": "SQLite authoritative memory store", "expect": ["a-arch"], "forbid": ["b-req", "b-arch"] }
+  ]
+}

@@ -1,6 +1,18 @@
 export { main } from './cli.js';
 export { ContextBridgeError } from './errors.js';
 export { providerAccountReport, providerAccountReports } from './account-capabilities.js';
+export { buildProjectContext, previewHits } from './context-builder.js';
+export type { BuiltContext, ContextBudget, ContextBuildInput, ContextLayer } from './context-builder.js';
+export { SqliteFtsProvider, authorizedHit, memoryTypeOf, toIndexRecord } from './memory-provider.js';
+export { deleteMessage, getMemoryMessage } from './memory.js';
+export type {
+  MemoryIndexRecord,
+  MemoryProvider,
+  MemoryProviderHealth,
+  MemoryProviderId,
+  MemorySearchHit,
+  MemorySearchQuery,
+} from './memory-provider.js';
 export type {
   AccountAction,
   AccountCapability,

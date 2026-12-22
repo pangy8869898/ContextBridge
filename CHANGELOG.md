@@ -4,6 +4,21 @@ All notable changes. Dates are commit dates. Live observations with real applica
 
 ## Unreleased
 
+## 0.1.0-alpha.7 — 2026-12-22
+
+This identifier marks the memory-provider and layered-context milestone. It is not a release. Semantic retrieval is still experimental and is not the installed default.
+
+### Added
+
+- **Memory provider.** The Core exposes `SqliteFtsProvider` for index, update, remove, search, get, rebuild, and health. Search stays inside approved project records.
+- **Layered context.** `buildProjectContext` builds L0 identity, L1 current working context, L2 query-relevant history, and L3 original evidence when requested. It does not inject the full history.
+- **Delete.** An approved or draft memory record can be deleted with confirmation. Packet messages are refused. FTS rows and session grants are removed with the record.
+- **MemPalace experiment.** `experiments/mempalace-integration/` indexes synthetic records only. On that tiny set, MiniLM retrieval beat SQLite FTS5 on semantic and cross-language queries. Unscoped search leaked another project's records. Authorization still happens in ContextBridge.
+
+### Changed
+
+- **Version metadata.** The macOS app version is `v0.1.0-alpha.7`. The bundle short version stays `0.1.0`, the build is `7`, and the bundle identifier stays `dev.contextbridge.macos`.
+
 ## 0.1.0-alpha.6 — 2026-12-22
 
 This identifier marks native account session verification. It is not a release.

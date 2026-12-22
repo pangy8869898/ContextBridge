@@ -366,6 +366,23 @@ export function captureFile(
   return loadFile(store, id);
 }
 
+export function getMemoryMessage(store: ContextStore, messageId: string): MemoryMessage {
+  return loadMessage(store, messageId);
+}
+
+export function deleteMessage(store: ContextStore, messageId: string): { id: string; deleted: true } {
+  const message = loadMessage(store, messageId);
+  if (message.authorizationStatus === 'packet') {
+    throw new ContextBridgeError('INVALID_STATE', 'A packet message cannot be deleted from project memory.');
+  }
+  withTransaction(store.database, () => {
+    store.database.prepare('DELETE FROM context_session_messages WHERE message_id = ?').run(messageId);
+    store.database.prepare('DELETE FROM memory_fts WHERE message_id = ?').run(messageId);
+    store.database.prepare('DELETE FROM messages WHERE id = ?').run(messageId);
+  });
+  return { id: messageId, deleted: true };
+}
+
 export function setPinned(store: ContextStore, messageId: string, pinned: boolean): MemoryMessage {
   const message = loadMessage(store, messageId);
   if (message.authorizationStatus !== 'approved') {

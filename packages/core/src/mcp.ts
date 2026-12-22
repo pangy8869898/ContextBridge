@@ -1,5 +1,6 @@
 import { canonicalize } from '@contextbridge/protocol';
 
+import { buildProjectContext } from './context-builder.js';
 import { ContextBridgeError } from './errors.js';
 import {
   activeSessionsForClient,
@@ -11,6 +12,7 @@ import {
   saveInteractionDraft,
   searchForClient,
 } from './memory.js';
+import { SqliteFtsProvider } from './memory-provider.js';
 import {
   handoffForClient,
   listPendingHandoffsForClient,
@@ -454,7 +456,16 @@ function runTool(
     };
   }
   if (name === 'get_project_context') {
-    return projectContextForClient(store, principal, requiredArg(args, 'sessionId'));
+    const context = projectContextForClient(store, principal, requiredArg(args, 'sessionId'));
+    if (context.mode === 'on_demand') return context;
+    return {
+      ...context,
+      layered: buildProjectContext(store, {
+        projectId: context.projectId,
+        allowedIds: context.messageIds,
+        provider: new SqliteFtsProvider(store),
+      }),
+    };
   }
   if (name === 'search_project_memory') {
     const limit = args.limit;

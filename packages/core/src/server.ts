@@ -15,6 +15,7 @@ import { ensureAuthToken, tokenEquals } from './token.js';
 import {
   activateContextSession,
   approveMessage,
+  deleteMessage,
   archiveProject,
   attachSessionBinding,
   captureFile,
@@ -65,6 +66,8 @@ import {
   saveLocalHandoffResult,
 } from './handoff.js';
 import { adapterReports } from './adapters.js';
+import { buildProjectContext } from './context-builder.js';
+import { SqliteFtsProvider } from './memory-provider.js';
 import { ContextStore, type NewMessageInput } from './store.js';
 
 /** Envelope limit plus a small JSON wrapper for project id and flags. */
@@ -610,6 +613,33 @@ async function route(
   if (pin && method === 'POST') {
     const body = await readJson(req);
     sendJson(res, 200, setPinned(store, decodeURIComponent(pin[1] ?? ''), body.pinned === true));
+    return 200;
+  }
+  const deleteMemory = match(pathname, /^\/api\/v1\/memory\/messages\/([^/]+)\/delete$/);
+  if (deleteMemory && method === 'POST') {
+    const body = await readJson(req);
+    if (body.confirm !== true) {
+      throw new ContextBridgeError('CONFIRMATION_REQUIRED', 'Deleting a memory record requires confirm true.');
+    }
+    sendJson(res, 200, deleteMessage(store, decodeURIComponent(deleteMemory[1] ?? '')));
+    return 200;
+  }
+  const contextPreview = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/context-preview$/);
+  if (contextPreview && method === 'POST') {
+    const body = await readJson(req);
+    const evidenceIds = Array.isArray(body.evidenceIds)
+      ? body.evidenceIds.filter((id): id is string => typeof id === 'string')
+      : undefined;
+    sendJson(
+      res,
+      200,
+      buildProjectContext(store, {
+        projectId: decodeURIComponent(contextPreview[1] ?? ''),
+        provider: new SqliteFtsProvider(store),
+        ...(typeof body.query === 'string' ? { query: body.query } : {}),
+        ...(evidenceIds === undefined ? {} : { evidenceIds }),
+      }),
+    );
     return 200;
   }
   if (method === 'POST' && pathname === '/api/v1/bindings') {
