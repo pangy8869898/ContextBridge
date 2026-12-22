@@ -418,3 +418,13 @@ Existing user projects were not modified. Send was not pressed. Live transfers w
 - Verify Connection on ChatGPT reported Application Running, Account session Verification unavailable, Native control Permission required, Workspace Name stored, and AI functionality Not verified.
 - A trusted live probe outside the installed app found ChatGPT application-menu Log Out and classified ChatGPT as Signed in. Cursor and Claude had no reliable native sign-in or sign-out control in that probe. Apple-menu logout was ignored. No account identity was recorded.
 - Settings → Permissions still reported Accessibility Required after Recheck. The recovery text remains visible.
+
+## 2026-12-22: v0.1.0-alpha.7 install
+
+Existing user projects were not modified. Send was not pressed. Live transfers were not repeated, because Accessibility remained required. Cursor hooks were not installed. Application MCP configuration was not changed.
+
+- Before replacement, the previous installed copy still reported Accessibility permission required. There was no grant to preserve. The previous copy was quit, then replaced.
+- After the install, one copy remained at `~/Applications/ContextBridge.app`, bundle `dev.contextbridge.macos`, display version `v0.1.0-alpha.7`, build 7, ad-hoc signed. The running executable belonged to that installed bundle. The bundled Core was listening on loopback.
+- The window title was ContextBridge v0.1.0-alpha.7. Existing projects remained, including the selected project. Disposable names stayed under Development.
+- Recheck still reported Accessibility permission required. ChatGPT and Cursor showed Permission required. Send to Cursor and Return to ChatGPT were disabled.
+- The isolated MemPalace experiment used synthetic records only. It is not live cross-AI retrieval proof.
