@@ -2,7 +2,7 @@
 
 This page is the single source of truth for what works with each application. Other pages link here instead of restating status. Evidence for every "verified" cell is in [integration results](../validation/integration-results.md).
 
-Last reviewed: 2026-12-22.
+Last reviewed: 2026-12-22. Account-level authentication and authorization are recorded separately in [account integration capabilities](../research/account-integration-capabilities.md). A running application is not a connected account.
 
 Claude Desktop connectivity, retrieval, and conversation reopen were observed again on 2026-12-21. This branch registers client id `claude-desktop`, so a checkout can create that credential.
 
