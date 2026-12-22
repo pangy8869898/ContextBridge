@@ -12,6 +12,7 @@ This identifier marks the Accounts Local MCP row. It is not a release.
 
 - **Local MCP.** Accounts cards show Local MCP separately from native connection. A recorded handshake can report Local MCP as Connected while native connection still reports Permission required.
 - **Version metadata.** The macOS app version is `v0.1.0-alpha.4`. The bundle short version stays `0.1.0`, the build is `4`, and the bundle identifier stays `dev.contextbridge.macos`.
+- **Installed copy.** The installed macOS app at the existing `~/Applications` location reports `v0.1.0-alpha.4` in the window title, Settings → About, and diagnostics. Existing project data is kept.
 
 ## 0.1.0-alpha.3 — 2026-12-22
 
