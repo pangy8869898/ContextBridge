@@ -340,3 +340,12 @@ Existing user ChatGPT projects and ContextBridge projects were not modified. No 
 - With the main window closed, menu-bar Switch Project restored the Cursor folder for the selected disposable project.
 - Cursor was then asked to reopen the ContextBridge workspace. Send was not pressed.
 - Product acceptance status is in [product acceptance](product-acceptance.md).
+
+## 2026-12-22: ChatGPT Create project inspection and version baseline
+
+Existing user ChatGPT projects were not modified. The Create project dialog was closed without pressing Create project. Send was not pressed.
+
+- The installed ContextBridge copy still reported Accessibility permission required after Recheck. This Mac still had no codesigning identity. The installed copy remained ad-hoc signed, so it was not replaced during this inspection.
+- Official ChatGPT commands still list conversation and local-workspace links and the project picker shortcut. They do not list a Project deep link. The installed ChatGPT bundle also contains `codex://space`, which opens a Space page.
+- The live ChatGPT sidebar showed a Projects section and an Add new project control. Pressing that control opened a Create project dialog with a project name field, source folders, a project device menu, and a disabled Create project button. The project device menu offered This computer and remote devices. The dialog was closed. No project was created.
+- A project name in that sidebar is still not a project id. A conversation window still exposed `app://-/index.html` and no thread id.

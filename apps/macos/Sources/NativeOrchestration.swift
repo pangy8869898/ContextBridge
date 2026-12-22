@@ -61,7 +61,112 @@ enum NativeOrchestration {
     if pressExactChatGPTProject(name) {
       return "Asked ChatGPT to open the associated project named \(name). A press is not proof that the project opened. A ChatGPT project is not a conversation."
     }
-    return "ChatGPT is open. The associated project named \(name) was not found in the visible window. Open that project yourself. ContextBridge does not create a ChatGPT project."
+    return "ChatGPT is open. The associated project named \(name) was not found in the visible window. Open that project yourself. A project name is not a project id."
+  }
+
+  static func chatgptProjectVisible(_ name: String) -> Bool {
+    guard AXIsProcessTrusted() else { return false }
+    let deadline = AXSupport.deadline()
+    for bundleId in NativeBridge.preferredBundles(NativeBridge.chatgptBundles) {
+      guard let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == bundleId })
+      else { continue }
+      let axApp = AXUIElementCreateApplication(app.processIdentifier)
+      AXSupport.prepare(axApp)
+      var matches: [AXUIElement] = []
+      var nodes = 0
+      for window in AXSupport.windows(axApp) {
+        collectExactMatches(window, name: name, depth: 0, nodes: &nodes, deadline: deadline, into: &matches)
+        if AXSupport.expired(deadline) || nodes >= AXSupport.maxNodes { break }
+      }
+      if matches.contains(where: { element in
+        let role = AXSupport.copyString(element, kAXRoleAttribute as String) ?? ""
+        return role == (kAXButtonRole as String) || role == (kAXRowRole as String) || role == "AXLink"
+      }) {
+        return true
+      }
+    }
+    return false
+  }
+
+  static func beginChatGPTProjectCreate(named name: String) -> String {
+    let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    NativeBridge.activate(bundleIds: NativeBridge.chatgptBundles)
+    guard !trimmed.isEmpty else {
+      return "A ChatGPT project needs a name. ContextBridge does not invent a project id."
+    }
+    guard AXIsProcessTrusted() else {
+      return "ChatGPT is open. Accessibility is required to open the ChatGPT Create project dialog. In ChatGPT, choose Add new project, enter the name, then press Create project yourself. A project name is not a project id, and opening a chat is not creating a ChatGPT project."
+    }
+    if chatgptProjectVisible(trimmed) {
+      _ = pressExactChatGPTProject(trimmed)
+      return "ChatGPT already shows a project named \(trimmed). That name is not a project id. Confirm the association after the project is selected. ContextBridge did not create another project."
+    }
+    guard pressNamedChatGPTControl("Add new project") else {
+      return "ChatGPT is open. The Add new project control was not found. Create the project in ChatGPT yourself, then type its exact name. ContextBridge does not press Create project."
+    }
+    let filled = fillChatGPTProjectName(trimmed)
+    if filled {
+      return "Opened the ChatGPT Create project dialog and filled the name \(trimmed). Press Create project in ChatGPT yourself. ContextBridge does not press Create project. After the project appears, save the association. A project name is not a project id."
+    }
+    return "Opened the ChatGPT Create project dialog. Enter the name \(trimmed) and press Create project yourself. ContextBridge does not press Create project."
+  }
+
+  static func pressNamedChatGPTControl(_ name: String) -> Bool {
+    pressExactChatGPTProject(name)
+  }
+
+  static func fillChatGPTProjectName(_ name: String) -> Bool {
+    let deadline = AXSupport.deadline(after: 4)
+    while !AXSupport.expired(deadline) {
+      if setChatGPTProjectNameField(name) { return true }
+      RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+    }
+    return false
+  }
+
+  private static func setChatGPTProjectNameField(_ name: String) -> Bool {
+    let deadline = AXSupport.deadline(after: 1)
+    for bundleId in NativeBridge.preferredBundles(NativeBridge.chatgptBundles) {
+      guard let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == bundleId })
+      else { continue }
+      let axApp = AXUIElementCreateApplication(app.processIdentifier)
+      AXSupport.prepare(axApp)
+      var nodes = 0
+      for window in AXSupport.windows(axApp) {
+        if let field = findNamedTextField(window, name: "Project name", depth: 0, nodes: &nodes, deadline: deadline) {
+          let set = AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, name as CFTypeRef)
+          let readback = AXSupport.copyString(field, kAXValueAttribute as String) ?? ""
+          return set == .success && readback == name
+        }
+        if AXSupport.expired(deadline) || nodes >= AXSupport.maxNodes { break }
+      }
+    }
+    return false
+  }
+
+  private static func findNamedTextField(
+    _ element: AXUIElement,
+    name: String,
+    depth: Int,
+    nodes: inout Int,
+    deadline: Date
+  ) -> AXUIElement? {
+    if AXSupport.expired(deadline) || depth > AXSupport.maxDepth || nodes >= AXSupport.maxNodes { return nil }
+    nodes += 1
+    let role = AXSupport.copyString(element, kAXRoleAttribute as String) ?? ""
+    let labels = [
+      AXSupport.copyString(element, kAXTitleAttribute as String),
+      AXSupport.copyString(element, kAXDescriptionAttribute as String),
+    ]
+    if role == (kAXTextFieldRole as String), labels.contains(where: { $0 == name }) {
+      return element
+    }
+    for child in AXSupport.documentChildren(element) {
+      if let found = findNamedTextField(child, name: name, depth: depth + 1, nodes: &nodes, deadline: deadline) {
+        return found
+      }
+    }
+    return nil
   }
 
   static func pressExactChatGPTProject(_ name: String) -> Bool {

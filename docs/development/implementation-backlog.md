@@ -2,7 +2,11 @@
 
 This is the persistent development backlog. Automated results and live results stay separate. Tokens, credential ids, session ids, hashes, and machine paths are omitted.
 
-Last update: 2026-12-22. Branch `cursor/workspace-redesign`. The suite is 104 tests.
+Last update: 2026-12-22. Branch `cursor/workspace-redesign`. The suite is 105 tests. Display version is v0.1.0-alpha.1. That version is not a release.
+
+Current task map: P0.1 audit is complete at `9f70609` plus the later working tree. P0.2 Accessibility remains blocked on a user grant; Recheck on the installed copy still reported permission required, and this Mac has no signing identity. P0.3 live transfers stay blocked until that grant changes. P0.4 ChatGPT Project creation is user-assisted: the installed app has Add new project and a Create project dialog, and ContextBridge can open that dialog and fill the name. It does not press Create project. P0.5 binding remains a stored name plus an optional conversation link. P0.6 Cursor folder association is partially verified; Agent conversation association is unsupported. P0.7 restoration is partial. P0.8 and P0.9 installed transfers are blocked. P0.10 live retrieval is not demonstrated. P0.11 switching is partial. P0.12 regressions continue. P0.13 version metadata and About are implemented and covered by the version check. P0.14 acceptance is not complete. Resume from `docs/development/continuation-checkpoint.md`.
+
+The older P0.1–P0.12 rows below keep their original evidence. Do not treat those older completions as the new P0.8–P0.14 live tests.
 
 Priorities: P0 is a core product requirement or blocking failure. P1 is reliability, recovery, usability, or integration. P2 is not required for the initial product.
 

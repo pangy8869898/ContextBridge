@@ -8,7 +8,7 @@ struct ContextBridgeApp: App {
   @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
   var body: some Scene {
-    Window("ContextBridge", id: "main") {
+    Window(AppVersion.windowTitle, id: "main") {
       TransferRoot()
         .environmentObject(appDelegate.model)
         .frame(minWidth: 780, minHeight: 520)
@@ -38,7 +38,7 @@ struct ContextBridgeApp: App {
     Window("Settings", id: "settings") {
       ProductSettings()
         .environmentObject(appDelegate.model)
-        .frame(minWidth: 620, minHeight: 440)
+        .frame(minWidth: 760, minHeight: 440)
     }
     .defaultSize(width: 640, height: 460)
     MenuBarExtra("ContextBridge", systemImage: "arrow.left.arrow.right") {
@@ -65,7 +65,7 @@ struct MenuBarCommands: View {
         }
       }
     }
-    Button("Recent Activity") {
+    Button("Recent Tasks") {
       model.openMainWindow(area: "activity")
       Task { await model.loadRecentTasks() }
     }
@@ -330,7 +330,7 @@ final class ContextModel: ObservableObject {
     showManage = false
     showRecentTasks = false
     NSApp.activate(ignoringOtherApps: true)
-    let window = NSApp.windows.first(where: { $0.title == "ContextBridge" })
+    let window = NSApp.windows.first(where: { AppVersion.isMainWindowTitle($0.title) })
       ?? NSApp.windows.first(where: { $0.canBecomeMain && $0.title != "Settings" })
     if let window {
       window.orderFrontRegardless()
@@ -346,7 +346,7 @@ final class ContextModel: ObservableObject {
   func switchProject(_ id: String) {
     selectedProjectId = id
     productArea = "project"
-    let mainVisible = NSApp.windows.contains { $0.title == "ContextBridge" && $0.isVisible }
+    let mainVisible = NSApp.windows.contains { AppVersion.isMainWindowTitle($0.title) && $0.isVisible }
     Task {
       try? await loadProject(id)
       await loadRecentTasks()
@@ -363,7 +363,9 @@ final class ContextModel: ObservableObject {
     coreDetail = await ensureCore()
     do {
       coreUp = try await api.health()
-      diagnostics = coreUp ? "Core is listening on 127.0.0.1." : "Core did not answer."
+      diagnostics = coreUp
+        ? "\(AppVersion.display). Core is listening on 127.0.0.1."
+        : "\(AppVersion.display). Core did not answer."
       accessibility = AXIsProcessTrusted() ? "trusted" : "permission_required"
       if coreUp {
         projects = try await api.projects()
@@ -384,7 +386,7 @@ final class ContextModel: ObservableObject {
       await refreshIntegrationStatus()
     } catch {
       coreUp = false
-      diagnostics = "Core is unavailable. \(error.localizedDescription)"
+      diagnostics = "\(AppVersion.display). Core is unavailable. \(error.localizedDescription)"
     }
   }
 
@@ -519,14 +521,30 @@ final class ContextModel: ObservableObject {
     }
   }
 
-  func createProject(name: String) async {
+  func createProject(name: String, cursorFolder: String? = nil) async {
     await perform {
       let project = try await self.api.createProject(name: name)
       self.selectedProjectId = project.id
+      if let folder = cursorFolder?.trimmingCharacters(in: .whitespacesAndNewlines), !folder.isEmpty {
+        guard NativeOrchestration.existingDirectory(folder) else {
+          self.notice = "Created \(project.name). Choose an existing Cursor folder. A ContextBridge project is not a Cursor workspace."
+          try await self.loadProject(project.id)
+          self.projects = try await self.api.projects()
+          self.prepareConnectSheet()
+          return
+        }
+        _ = try await self.api.replaceWorkspace(
+          projectId: project.id,
+          clientId: "cursor",
+          externalRef: folder,
+          title: NativeOrchestration.folderTitle(folder)
+        )
+      }
       try await self.loadProject(project.id)
       self.projects = try await self.api.projects()
-      self.notice = "Created \(project.name). Associate a ChatGPT project, a ChatGPT conversation, and a Cursor folder. Creating this ContextBridge project did not create a ChatGPT project."
       self.prepareConnectSheet()
+      self.chatgptProjectDraft = project.name
+      self.notice = NativeOrchestration.beginChatGPTProjectCreate(named: project.name)
     }
   }
 
@@ -1104,7 +1122,7 @@ final class ContextModel: ObservableObject {
     }
     integrationStatus = values
     if snapshot.processListTimedOut {
-      diagnostics = "Core is listening on 127.0.0.1. Process listing timed out, so MCP process status may be stale."
+      diagnostics = "\(AppVersion.display). Core is listening on 127.0.0.1. Process listing timed out, so MCP process status may be stale."
     }
   }
 

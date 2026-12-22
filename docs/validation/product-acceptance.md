@@ -13,7 +13,7 @@ Detected, activated, authorized, conversation identified, captured, copied, inse
 | Item | Status | Evidence |
 | --- | --- | --- |
 | ContextBridge project creation | VERIFIED | Automated project tests and earlier live disposable projects. Creating a ContextBridge project writes a local record. |
-| ChatGPT Project creation | UNSUPPORTED | Official ChatGPT commands document conversation and local-workspace links. No ChatGPT Project deep link is documented. ContextBridge does not create a ChatGPT project. |
+| ChatGPT Project creation | USER-ASSISTED | 2026-12-22: the installed ChatGPT app exposed Add new project and a Create project dialog. Official commands still document no Project deep link. ContextBridge can open that dialog and fill a name. It does not press Create project. No ChatGPT project was created during the inspection. |
 | ChatGPT Project association | USER-ASSISTED | The person creates or opens the ChatGPT project, then types its exact name. The stored value is a name, not a project id. 2026-12-22: two disposable ContextBridge projects stored distinct ChatGPT project names. No ChatGPT project was created. |
 | ChatGPT conversation association | USER-ASSISTED | A conversation is stored only from a pasted `codex://threads/<id>` link. ChatGPT Accessibility has not exposed a thread id. The disposable switch projects have no conversation link. Live reopen is NOT TESTED. |
 | Open the correct ChatGPT project or conversation | PARTIALLY VERIFIED | 2026-12-22: installed-app Open ChatGPT and project switch brought the newer ChatGPT app forward. Accessibility was required, so the associated project name was not selected. A successful activation is not conversation identification. |
@@ -120,7 +120,7 @@ Memory in SQLite, or an available MCP tool, is not retrieval.
 
 1. Grant Accessibility to the current `~/Applications/ContextBridge.app` copy, then press Recheck. A rebuild can drop that grant on this ad-hoc signed Mac.
 2. This Mac has no codesigning identity.
-3. ChatGPT Project creation and ChatGPT conversation identification remain user-assisted.
+3. ChatGPT Project creation is user-assisted. ContextBridge can open the native Create project dialog and fill a name. It does not press Create project, and a project name is not a project id. Conversation identification remains user-assisted.
 4. Cursor Agent conversation association is unsupported.
 5. Cursor MCP on the installed runtime still needs a person to toggle the server before live retrieval.
 6. A macOS Desktop-folder access prompt appeared while choosing a Cursor folder under the Desktop. ContextBridge does not grant that access itself. The prompt was left unanswered.

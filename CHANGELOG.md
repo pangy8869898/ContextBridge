@@ -4,7 +4,23 @@ All notable changes. Dates are commit dates. Live observations with real applica
 
 ## Unreleased
 
+## 0.1.0-alpha.1 — 2026-12-22
+
+This identifier marks the current development baseline. It is not a release, and it does not mean the installed-app transfer workflow is complete.
+
 ### Added
+
+- **Version metadata.** The macOS app version is `v0.1.0-alpha.1`. The bundle short version is `0.1.0`, the build is `1`, and the bundle identifier stays `dev.contextbridge.macos`. The window title, Settings → About, and diagnostics use that display version. The menu-bar label stays ContextBridge.
+- **Guided ChatGPT project creation.** Creating a ContextBridge project can open ChatGPT's Add new project dialog and fill the project name. ContextBridge does not press Create project. A visible project name is not a project id.
+- **Optional Cursor folder.** New Project can associate an existing Cursor folder. A folder is not an Agent conversation.
+- **Settings → About.** Settings now includes General, Permissions, Keyboard Shortcuts, Privacy, About, and Advanced.
+- **Recent Tasks.** The menu bar opens Activity as Recent Tasks.
+
+### Changed
+
+- **Permission notice.** A missing Accessibility grant is explained once on the project window. The ChatGPT and Cursor rows no longer repeat the same sentence.
+
+### Earlier work included in this baseline
 
 - **Native associations.** A ContextBridge project can store a ChatGPT project name, a ChatGPT conversation link, and a Cursor folder. Those records stay distinct. Open ChatGPT and Open Cursor restore the stored association. ChatGPT Project creation and Cursor Agent conversation binding remain unsupported or user-assisted.
 - **Cursor folder picker.** The Connect sheet shows the parent folder with the chosen Cursor folder. The picker starts from the current choice, the stored folder, the last picker directory, or the home directory.

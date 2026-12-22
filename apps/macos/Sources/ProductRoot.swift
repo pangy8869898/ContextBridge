@@ -20,17 +20,20 @@ struct ProductRoot: View {
       .background(Color(nsColor: .windowBackgroundColor))
     }
     .sheet(isPresented: $model.showCreateProject) {
-      ProjectNameSheet(
-        title: "New Project",
-        actionTitle: "Create",
-        name: $model.projectDraftName
+      NewProjectSheet(
+        name: $model.projectDraftName,
+        folder: $model.cursorFolderDraft,
+        chooseFolder: { model.chooseCursorFolder() }
       ) {
         let name = model.projectDraftName
+        let folder = model.cursorFolderDraft
         model.projectDraftName = ""
+        model.cursorFolderDraft = ""
         model.showCreateProject = false
-        Task { await model.createProject(name: name) }
+        Task { await model.createProject(name: name, cursorFolder: folder) }
       } cancel: {
         model.projectDraftName = ""
+        model.cursorFolderDraft = ""
         model.showCreateProject = false
       }
     }
@@ -143,6 +146,7 @@ struct ProductSidebar: View {
 
         Button {
           model.projectDraftName = ""
+          model.cursorFolderDraft = ""
           model.showCreateProject = true
         } label: {
           Label("New Project", systemImage: "plus")
@@ -220,7 +224,7 @@ struct ProjectDetailView: View {
         } else {
           Text("Select a project")
             .font(.largeTitle.weight(.semibold))
-          Text("Create a project to start transferring between ChatGPT and Cursor.")
+          Text("Create a project to start transferring between ChatGPT and Cursor. Grant Accessibility if asked, then connect the native applications.")
             .foregroundStyle(.secondary)
         }
 
@@ -312,9 +316,11 @@ struct ProjectDetailView: View {
           Text(status.state)
             .foregroundStyle(.secondary)
         }
-        Text(status.detail)
-          .font(.caption)
-          .foregroundStyle(.secondary)
+        if !status.detail.isEmpty {
+          Text(status.detail)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
       }
       Spacer()
       Button(openTitle, action: open)
@@ -596,10 +602,14 @@ struct ConnectApplicationsSheet: View {
     VStack(alignment: .leading, spacing: 16) {
       Text("Connect applications")
         .font(.title2.weight(.semibold))
-      Text("A ContextBridge project is not a ChatGPT project, a ChatGPT conversation, a Cursor workspace, or a Cursor Agent conversation. Create the ChatGPT project in ChatGPT yourself, then type its exact name. ContextBridge does not create ChatGPT projects.")
+      Text("A ContextBridge project is not a ChatGPT project, a ChatGPT conversation, a Cursor workspace, or a Cursor Agent conversation. Open the ChatGPT Create project dialog, press Create project in ChatGPT yourself, then save the exact name. ContextBridge does not press Create project. A project name is not a project id.")
         .foregroundStyle(.secondary)
       TextField("ChatGPT project name", text: $model.chatgptProjectDraft)
         .textFieldStyle(.roundedBorder)
+      Button("Open ChatGPT Create project") {
+        let name = model.chatgptProjectDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        model.notice = NativeOrchestration.beginChatGPTProjectCreate(named: name.isEmpty ? (model.selectedProject?.name ?? "") : name)
+      }
       TextField("ChatGPT conversation link", text: $model.chatgptLinkDraft)
         .textFieldStyle(.roundedBorder)
       HStack {
@@ -621,6 +631,41 @@ struct ConnectApplicationsSheet: View {
     }
     .padding(24)
     .frame(width: 460)
+  }
+}
+
+struct NewProjectSheet: View {
+  @Binding var name: String
+  @Binding var folder: String
+  let chooseFolder: () -> Void
+  let confirm: () -> Void
+  let cancel: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 16) {
+      Text("New Project").font(.title2.weight(.semibold))
+      TextField("Project name", text: $name)
+        .textFieldStyle(.roundedBorder)
+      HStack {
+        Text(folder.isEmpty ? "No Cursor folder chosen" : NativeOrchestration.folderLabel(folder))
+          .foregroundStyle(.secondary)
+          .lineLimit(2)
+        Spacer()
+        Button("Choose Cursor folder", action: chooseFolder)
+      }
+      Text("A Cursor folder is optional. Associating a folder does not bind an Agent conversation.")
+        .font(.caption)
+        .foregroundStyle(.secondary)
+      HStack {
+        Spacer()
+        Button("Cancel", action: cancel)
+        Button("Create", action: confirm)
+          .keyboardShortcut(.defaultAction)
+          .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+      }
+    }
+    .padding(24)
+    .frame(width: 420)
   }
 }
 

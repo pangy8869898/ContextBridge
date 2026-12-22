@@ -12,6 +12,7 @@ struct ProductSettings: View {
         Text("Keyboard Shortcuts").tag("Keyboard Shortcuts")
         Text("Permissions").tag("Permissions")
         Text("Privacy").tag("Privacy")
+        Text("About").tag("About")
         Text("Advanced").tag("Advanced")
       }
       .pickerStyle(.segmented)
@@ -21,6 +22,7 @@ struct ProductSettings: View {
         case "Keyboard Shortcuts": ShortcutSettings()
         case "Permissions": PermissionSettings()
         case "Privacy": PrivacySettings()
+        case "About": AboutSettings()
         case "Advanced": AdvancedSettings()
         default: GeneralSettings()
         }
@@ -28,7 +30,7 @@ struct ProductSettings: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
     .environmentObject(model)
-    .frame(minWidth: 620, minHeight: 440)
+    .frame(minWidth: 760, minHeight: 440)
   }
 }
 
@@ -124,6 +126,26 @@ struct PrivacySettings: View {
       Text("The clipboard is read only when you start a transfer or save action.")
       Text("ContextBridge does not read provider cookies, account credentials, or private provider APIs.")
       Text("Copied is not inserted. Inserted is not submitted. Send is never pressed.")
+    }
+    .formStyle(.grouped)
+    .padding(16)
+  }
+}
+
+struct AboutSettings: View {
+  var body: some View {
+    Form {
+      LabeledContent("Product") { Text(AppVersion.productName) }
+      LabeledContent("Version") { Text(AppVersion.display) }
+      LabeledContent("Bundle version") { Text(AppVersion.short) }
+      LabeledContent("Build") { Text(AppVersion.build) }
+      LabeledContent("Bundle identifier") { Text(AppVersion.bundleIdentifier) }
+      Text(AppVersion.aboutLine)
+        .font(.caption)
+        .foregroundStyle(.secondary)
+      Text("ContextBridge connects native ChatGPT and Cursor. It does not replace those applications, and it never presses Send.")
+        .font(.caption)
+        .foregroundStyle(.secondary)
     }
     .formStyle(.grouped)
     .padding(16)

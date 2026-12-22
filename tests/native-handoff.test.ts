@@ -24,13 +24,14 @@ describe('native ChatGPT and Cursor handoff', () => {
     const settings = readFileSync(path.join(root, 'apps/macos/Sources/ProductSettings.swift'), 'utf8');
     const status = readFileSync(path.join(root, 'apps/macos/Sources/ProductStatus.swift'), 'utf8');
     const plist = readFileSync(path.join(root, 'apps/macos/Info.plist'), 'utf8');
+    const version = readFileSync(path.join(root, 'apps/macos/Sources/AppVersion.swift'), 'utf8');
     expect(app).toContain('TransferRoot()');
     const hotkeys = readFileSync(path.join(root, 'apps/macos/Sources/HotKeyCenter.swift'), 'utf8');
     expect(app).toContain('MenuBarExtra');
     expect(app).toContain('sendToCursor');
     expect(app).toContain('Return to ChatGPT');
     expect(app).toContain('Current Project');
-    expect(app).toContain('Recent Activity');
+    expect(app).toContain('Recent Tasks');
     expect(app).toContain('Switch Project');
     expect(app).toContain('Open ContextBridge');
     expect(app).toContain('Quit');
@@ -47,8 +48,17 @@ describe('native ChatGPT and Cursor handoff', () => {
     expect(product).toContain('buttonStyle(.borderless)');
     expect(orchestration).toContain('name:');
     expect(orchestration).toContain('Cursor publishes no Agent conversation id');
-    expect(orchestration).toContain('does not create a ChatGPT project');
+    expect(orchestration).toContain('does not press Create project');
+    expect(orchestration).toContain('Add new project');
+    expect(orchestration).toContain('beginChatGPTProjectCreate');
     expect(orchestration).toContain('pressExactChatGPTProject');
+    expect(product).toContain('Open ChatGPT Create project');
+    expect(product).toContain('Choose Cursor folder');
+    expect(version).toContain('v0.1.0-alpha.1');
+    expect(app).toContain('AppVersion.windowTitle');
+    expect(settings).toContain('About');
+    expect(plist).toContain('v0.1.0-alpha.1');
+    expect(plist).toContain('ContextBridgeDisplayVersion');
     expect(orchestration).toContain('folderLabel');
     expect(orchestration).toContain('directoryURL');
     expect(folders).toContain('pickerStart');
@@ -58,7 +68,7 @@ describe('native ChatGPT and Cursor handoff', () => {
     expect(app).toContain('refreshAccessibilityTrust');
     expect(app).toContain('applicationDidBecomeActive');
     expect(app).toContain('func switchProject');
-    expect(app).toContain('$0.title == "ContextBridge"');
+    expect(app).toContain('AppVersion.isMainWindowTitle');
     expect(app).toContain('orderFrontRegardless');
     expect(app).toContain('other.title == "Settings"');
     expect(app).toContain('Save typed text as draft');
@@ -70,6 +80,7 @@ describe('native ChatGPT and Cursor handoff', () => {
     expect(settings).toContain('Keyboard Shortcuts');
     expect(settings).toContain('Permissions');
     expect(settings).toContain('Privacy');
+    expect(settings).toContain('About');
     expect(settings).toContain('Advanced');
     expect(settings).toContain('Paused workspace experiments');
     expect(status).toContain('Ready for transfer');
@@ -195,5 +206,23 @@ describe('native ChatGPT and Cursor handoff', () => {
       { timeout: 60_000 },
     );
     expect(execFileSync(binary, { encoding: 'utf8', timeout: 10_000 }).trim()).toBe('folder-association-ok');
+  });
+
+  it('keeps one application version for the window title, About, and bundle metadata', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'contextbridge-version-'));
+    const binary = path.join(dir, 'app-version-check');
+    execFileSync(
+      'swiftc',
+      [
+        '-O',
+        '-parse-as-library',
+        '-o',
+        binary,
+        path.join(root, 'apps/macos/Sources/AppVersion.swift'),
+        path.join(root, 'apps/macos/Tests/AppVersionCheck.swift'),
+      ],
+      { timeout: 60_000 },
+    );
+    expect(execFileSync(binary, { encoding: 'utf8', timeout: 10_000 }).trim()).toBe('app-version-ok');
   });
 });

@@ -22,7 +22,7 @@ enum NativePresence {
       return NativeAppStatus(
         name: name,
         state: "Permission required",
-        detail: "Accessibility is required before a transfer can be verified."
+        detail: ""
       )
     }
     if !isRunning(kind) {
