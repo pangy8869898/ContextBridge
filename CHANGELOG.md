@@ -19,6 +19,7 @@ This identifier marks the Accounts and native-connection iteration. It is not a 
 
 - **Version metadata.** The macOS app version is `v0.1.0-alpha.2`. The bundle short version stays `0.1.0`, the build is `2`, and the bundle identifier stays `dev.contextbridge.macos`.
 - **Project statuses.** The project window uses concise statuses. Send to Cursor and Return to ChatGPT stay disabled when Accessibility or a selected project is missing. Development projects named for disposable checks stay in a separate sidebar section.
+- **Installed copy.** The installed macOS app at the existing `~/Applications` location reports `v0.1.0-alpha.2` in the window title, Settings → About, and diagnostics. Existing project data is kept.
 
 ## 0.1.0-alpha.1 — 2026-12-22
 

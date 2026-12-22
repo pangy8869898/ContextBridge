@@ -108,12 +108,12 @@ Memory in SQLite, or an available MCP tool, is not retrieval.
 
 | Item | Status | Evidence |
 | --- | --- | --- |
-| Projects, Activity, and Settings | VERIFIED | 2026-12-21 live redesign check. 2026-12-22: Settings also showed About with v0.1.0-alpha.1. That version is not a release. |
-| Accounts | NOT TESTED | Source now includes an Accounts page. The installed app was not rebuilt, so the live window still has the previous navigation. |
-| Honest account authentication | NOT TESTED | Source cards report account authentication as unavailable and do not offer Connect Account. Live Accounts UI is not installed. |
+| Projects, Activity, and Settings | VERIFIED | 2026-12-21 live redesign check. 2026-12-22: Settings → About showed v0.1.0-alpha.2, bundle version 0.1.0, build 2, and bundle identifier `dev.contextbridge.macos`. Advanced diagnostics included the same display version. That version is not a release. |
+| Accounts | PARTIALLY VERIFIED | 2026-12-22: the installed window showed Accounts beside Projects, Development, Activity, New Project, and Settings. ChatGPT, Cursor, Claude, and Grok cards were present. Cursor native connection still mixed a recorded MCP handshake with native connection status. Verify Connection did not show its notice on the Accounts page. |
+| Honest account authentication | VERIFIED | 2026-12-22: installed Accounts cards reported account authentication as Unavailable. Connect Account was not shown. A running application was not reported as a connected account. |
 | Project name, ChatGPT status, Cursor status | VERIFIED | Same live check. |
 | Open ChatGPT and Open Cursor | PARTIALLY VERIFIED | 2026-12-22: the installed project window showed both buttons. Open ChatGPT activated the newer ChatGPT app. Open Cursor activated Cursor. No native association was restored. |
-| Send to Cursor and Return to ChatGPT | PARTIALLY VERIFIED | Buttons exist. Installed-app transfer is BLOCKED on Accessibility. |
+| Send to Cursor and Return to ChatGPT | PARTIALLY VERIFIED | 2026-12-22: the installed project window showed both buttons disabled while Accessibility was required. Installed-app transfer is BLOCKED on Accessibility. |
 | Recent activity and shared memory summary | VERIFIED | 2026-12-21 live check. |
 | Menu bar as everyday path | VERIFIED | 2026-12-21 live check. |
 | Technical details under Advanced | VERIFIED | 2026-12-21 live check. |

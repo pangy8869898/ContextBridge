@@ -354,9 +354,21 @@ Existing user ChatGPT projects were not modified. The Create project dialog was 
 
 ## 2026-12-22: account integration research and installed-app baseline
 
-Existing user projects were not modified. The installed app was not rebuilt. Send was not pressed.
+Existing user projects were not modified. The installed app was not rebuilt during the research pass. Send was not pressed.
 
 - Official ChatGPT, Cursor, Claude, and Grok documentation was read for account authentication, subscription use, projects, conversations, MCP, and native application control. The findings are in [account integration capabilities](../research/account-integration-capabilities.md).
-- The installed ContextBridge copy remained `v0.1.0-alpha.1` at `~/Applications/ContextBridge.app`. The window still showed Projects, Activity, and Settings. Accessibility permission remained required. ChatGPT and Cursor both showed Permission required. Send to Cursor remained visible on that installed copy.
+- At that time the installed ContextBridge copy remained `v0.1.0-alpha.1` at `~/Applications/ContextBridge.app`. The window still showed Projects, Activity, and Settings. Accessibility permission remained required. ChatGPT and Cursor both showed Permission required. Send to Cursor remained visible on that installed copy.
 - ChatGPT, ChatGPT Classic, Cursor, Claude Desktop, and Grok Bot were running. Grok Bot is not consumer Grok chat. No official consumer Grok chat Mac app was used.
-- The Accounts interface exists in source and was not installed, because Accessibility-dependent live transfer validation is still pending on the current installed copy.
+
+## 2026-12-22: v0.1.0-alpha.2 install
+
+Existing user projects were not modified. Send was not pressed. Live transfers were not repeated, because Accessibility remained required.
+
+- Before replacement, the previous installed copy still reported Accessibility permission required. There was no grant to preserve.
+- After the install, one copy remained at `~/Applications/ContextBridge.app`, bundle `dev.contextbridge.macos`, display version `v0.1.0-alpha.2`, build 2, ad-hoc signed. The running executable belonged to that installed bundle. The bundled Core was listening on loopback.
+- The window title was ContextBridge v0.1.0-alpha.2. Settings → About showed the same display version, bundle version 0.1.0, build 2, and bundle identifier `dev.contextbridge.macos`. Advanced diagnostics included the display version and reported that the Core was listening.
+- The sidebar showed Projects, Development, Accounts, Activity, New Project, and Settings. Existing projects remained, including the selected project. Disposable names stayed under Development.
+- Accounts showed ChatGPT, Cursor, Claude, and Grok. Account authentication was Unavailable on every card. Connect Account was not shown. ChatGPT native connection was Permission required. Cursor native connection showed Connected from a recorded MCP handshake while Permissions still showed Permission required. Claude native connection was Native application available. Grok native connection was Unsupported, and Open Native Application was not shown.
+- Verify Connection was pressed. The Accounts page did not display the resulting notice.
+- The project window showed one Accessibility banner. ChatGPT and Cursor showed Permission required. Send to Cursor and Return to ChatGPT were disabled. Connect applications remained available.
+- Settings → Permissions still reported Accessibility Required after Recheck. The recovery text tells the person to remove an old ContextBridge entry, add this copy, turn it on, then recheck.
