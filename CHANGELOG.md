@@ -14,6 +14,7 @@ This identifier marks the Accounts status correction. It is not a release.
 - **Verify Connection.** The Accounts page shows the verification notice. A running application is still not a connected account.
 - **Pending task order.** Two handoffs created in the same millisecond stay newest first. Return still refuses more than one waiting task.
 - **Version metadata.** The macOS app version is `v0.1.0-alpha.3`. The bundle short version stays `0.1.0`, the build is `3`, and the bundle identifier stays `dev.contextbridge.macos`.
+- **Installed copy.** The installed macOS app at the existing `~/Applications` location reports `v0.1.0-alpha.3` in the window title, Settings → About, and diagnostics. Existing project data is kept.
 
 ## 0.1.0-alpha.2 — 2026-12-22
 

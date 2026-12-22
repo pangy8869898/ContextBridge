@@ -372,3 +372,14 @@ Existing user projects were not modified. Send was not pressed. Live transfers w
 - Verify Connection was pressed. The Accounts page did not display the resulting notice.
 - The project window showed one Accessibility banner. ChatGPT and Cursor showed Permission required. Send to Cursor and Return to ChatGPT were disabled. Connect applications remained available.
 - Settings → Permissions still reported Accessibility Required after Recheck. The recovery text tells the person to remove an old ContextBridge entry, add this copy, turn it on, then recheck.
+
+## 2026-12-22: v0.1.0-alpha.3 install
+
+Existing user projects were not modified. Send was not pressed. Live transfers were not repeated, because Accessibility remained required.
+
+- Before replacement, the previous installed copy still reported Accessibility permission required. There was no grant to preserve.
+- After the install, one copy remained at `~/Applications/ContextBridge.app`, bundle `dev.contextbridge.macos`, display version `v0.1.0-alpha.3`, build 3, ad-hoc signed. The running executable belonged to that installed bundle. The bundled Core was listening on loopback.
+- The window title was ContextBridge v0.1.0-alpha.3. Settings → About showed the same display version, bundle version 0.1.0, build 3, and bundle identifier `dev.contextbridge.macos`. Advanced diagnostics included the display version and reported that the Core was listening.
+- Existing projects remained, including the selected project. Disposable names stayed under Development. The project window showed one Accessibility banner. Send to Cursor and Return to ChatGPT were disabled.
+- Accounts showed ChatGPT and Cursor native connection as Permission required. Cursor shared memory remained Available from a recorded MCP handshake. Verify Connection showed: ChatGPT account authentication is unavailable. Native detection: Installed. Native connection: Permission required. A running application is not a connected account.
+- Settings → Permissions still reported Accessibility Required after Recheck. The recovery text remains visible.
