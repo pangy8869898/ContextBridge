@@ -4,7 +4,7 @@ Last update: 2026-12-22. Branch `cursor/workspace-redesign`. Display version `v0
 
 ## What is true
 
-- The installed app is `~/Applications/ContextBridge.app`, bundle `dev.contextbridge.macos`, ad-hoc signed. Recheck still reported Accessibility permission required. This Mac has no codesigning identity. Do not rebuild that copy only to change the displayed version while a live transfer is pending.
+- The installed app is `~/Applications/ContextBridge.app`, bundle `dev.contextbridge.macos`, display version `v0.1.0-alpha.1`, ad-hoc signed. The window title and Settings → About showed that version. Recheck still reported Accessibility permission required. This Mac has no codesigning identity. Do not rebuild that copy only to change the displayed version while a live transfer is pending.
 - ChatGPT and Cursor were running. The installed ChatGPT sidebar has Projects and Add new project. The Create project dialog asks for a name, source folders, and a project device. The dialog was closed. No ChatGPT project was created. Official commands still have no Project deep link. `codex://space` is a Space page.
 - A ChatGPT project name is not a project id. A conversation window still exposed no thread id. ContextBridge can open the Create project dialog and fill the name. It does not press Create project.
 - Two disposable ContextBridge projects already store distinct ChatGPT names and distinct Cursor folders. Cursor folder restore and distinct drafts were observed. ChatGPT named-project selection and installed-app transfers remain blocked on Accessibility.

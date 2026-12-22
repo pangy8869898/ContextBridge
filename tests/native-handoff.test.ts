@@ -76,6 +76,8 @@ describe('native ChatGPT and Cursor handoff', () => {
     expect(capture.indexOf('Save typed text as draft')).toBeLessThan(capture.indexOf('TextEditor(text: $model.captureText)'));
     expect(product).toContain('Activity');
     expect(product).toContain('Conversation not verified');
+    expect(product).toContain('Delivery was not verified');
+    expect(app).not.toContain('Accessibility is not trusted for this ContextBridge copy');
     expect(product).not.toContain('Grok');
     expect(settings).toContain('Keyboard Shortcuts');
     expect(settings).toContain('Permissions');

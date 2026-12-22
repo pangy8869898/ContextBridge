@@ -392,9 +392,6 @@ final class ContextModel: ObservableObject {
 
   func detectPermissions() {
     accessibility = AXIsProcessTrusted() ? "trusted" : "permission_required"
-    if accessibility != "trusted" {
-      report("Accessibility is not trusted for this ContextBridge copy. Open System Settings → Privacy & Security → Accessibility, remove any old ContextBridge entry, add this copy from ~/Applications, turn it on, then press Recheck in Settings.")
-    }
   }
 
   func loadRecentTasks() async {

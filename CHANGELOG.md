@@ -18,7 +18,8 @@ This identifier marks the current development baseline. It is not a release, and
 
 ### Changed
 
-- **Permission notice.** A missing Accessibility grant is explained once on the project window. The ChatGPT and Cursor rows no longer repeat the same sentence.
+- **Permission notice.** A missing Accessibility grant is explained once on the project window. The ChatGPT and Cursor rows no longer repeat the same sentence. Launch no longer repeats the same recovery paragraph under the banner.
+- **Interrupted tasks.** Activity tells the person when a started task has no verified delivery. Cancel remains available. Insertion is not execution.
 
 ### Earlier work included in this baseline
 

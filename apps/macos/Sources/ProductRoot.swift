@@ -516,6 +516,11 @@ struct ActivityView: View {
         Text("Approval: \(task.resultStatus == "approved" ? "approved" : task.resultStatus == "draft" ? "draft, not shared" : "no result yet")")
           .font(.caption)
           .foregroundStyle(.secondary)
+        if task.lifecycle == "created" || task.lifecycle == "delivered" {
+          Text("Delivery was not verified. Cancel this task or run the transfer again. Insertion is not execution.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
         if task.resultStatus == "draft" {
           Button("Approve result") { Task { await model.approveLatestTaskResult() } }
         }
