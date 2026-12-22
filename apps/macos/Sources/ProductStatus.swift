@@ -25,21 +25,10 @@ enum NativePresence {
         detail: ""
       )
     }
-    if !isRunning(kind) {
-      return NativeAppStatus(name: name, state: "Installed", detail: "\(name) is installed and not running.")
+    if !projectSelected {
+      return NativeAppStatus(name: name, state: "Setup required", detail: "")
     }
-    if projectSelected {
-      return NativeAppStatus(
-        name: name,
-        state: "Ready for transfer",
-        detail: "\(name) is running. A running application is not a connection."
-      )
-    }
-    return NativeAppStatus(
-      name: name,
-      state: "Running",
-      detail: "\(name) is running. Select a project before transferring. A running application is not a connection."
-    )
+    return NativeAppStatus(name: name, state: "Available", detail: "")
   }
 
   static func isInstalled(_ kind: NativeAppKind) -> Bool {

@@ -12,6 +12,8 @@ struct ProductRoot: View {
       Group {
         if model.productArea == "activity" {
           ActivityView()
+        } else if model.productArea == "accounts" {
+          AccountsView()
         } else {
           ProjectDetailView()
         }
@@ -55,6 +57,10 @@ struct ProductRoot: View {
         model.projectDraftName = ""
         model.showRenameProject = false
       }
+    }
+    .sheet(isPresented: $model.showOnboarding) {
+      OnboardingView()
+        .environmentObject(model)
     }
     .sheet(item: $model.recovery) { item in
       RecoverySheet(message: item.message) {
@@ -121,6 +127,16 @@ struct ProductSidebar: View {
               .contextMenu { projectMenu(project) }
           }
         }
+        if !developmentProjects.isEmpty {
+          Section("Development") {
+            ForEach(developmentProjects) { project in
+              Text(project.name)
+                .foregroundStyle(.secondary)
+                .tag(Optional(project.id))
+                .contextMenu { projectMenu(project) }
+            }
+          }
+        }
         if model.showArchivedProjects {
           Section("Archived") {
             ForEach(archivedProjects) { project in
@@ -135,6 +151,14 @@ struct ProductSidebar: View {
       .listStyle(.sidebar)
 
       VStack(alignment: .leading, spacing: 8) {
+        Button {
+          model.productArea = "accounts"
+        } label: {
+          Label("Accounts", systemImage: "person.crop.circle")
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(model.productArea == "accounts" ? Color.accentColor : Color.primary)
+
         Button {
           model.productArea = "activity"
           Task { await model.loadRecentTasks() }
@@ -174,7 +198,11 @@ struct ProductSidebar: View {
   }
 
   private var activeProjects: [ProjectRow] {
-    model.projects.filter { $0.archivedAt == nil }
+    model.projects.filter { $0.archivedAt == nil && !ProviderCatalog.isDevelopmentProject($0.name) }
+  }
+
+  private var developmentProjects: [ProjectRow] {
+    model.projects.filter { $0.archivedAt == nil && ProviderCatalog.isDevelopmentProject($0.name) }
   }
 
   private var archivedProjects: [ProjectRow] {
@@ -224,7 +252,7 @@ struct ProjectDetailView: View {
         } else {
           Text("Select a project")
             .font(.largeTitle.weight(.semibold))
-          Text("Create a project to start transferring between ChatGPT and Cursor. Grant Accessibility if asked, then connect the native applications.")
+          Text("Create a project to begin.")
             .foregroundStyle(.secondary)
         }
 
@@ -256,13 +284,13 @@ struct ProjectDetailView: View {
           Button("Send to Cursor") { Task { await model.sendToCursor() } }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .disabled(!canTransfer)
+            .disabled(!model.canTransfer)
           Button("Return to ChatGPT") { Task { await model.returnToChatGPT() } }
             .buttonStyle(.bordered)
             .controlSize(.large)
-            .disabled(!canTransfer)
+            .disabled(!model.canTransfer)
           Button("Connect applications") { model.prepareConnectSheet() }
-            .disabled(!canTransfer)
+            .disabled(!canAssociate)
         }
 
         if !model.notice.isEmpty {
@@ -283,7 +311,7 @@ struct ProjectDetailView: View {
     }
   }
 
-  private var canTransfer: Bool {
+  private var canAssociate: Bool {
     model.selectedProjectId != nil && model.selectedProject?.archivedAt == nil
   }
 
@@ -324,43 +352,48 @@ struct ProjectDetailView: View {
       }
       Spacer()
       Button(openTitle, action: open)
-        .disabled(!canTransfer)
+        .disabled(!canAssociate)
     }
   }
 
   private var associationSummary: some View {
-    VStack(alignment: .leading, spacing: 4) {
-      Text("Native associations")
-        .font(.headline)
-      Text(chatgptAssociationLine)
-        .font(.callout)
-        .foregroundStyle(.secondary)
-      Text(cursorAssociationLine)
-        .font(.callout)
-        .foregroundStyle(.secondary)
+    VStack(alignment: .leading, spacing: 6) {
+      labeledStatus("ChatGPT project", model.chatgptProjectName() == nil ? "Project not linked" : "Project linked")
+      labeledStatus("ChatGPT conversation", model.linkedBinding("chatgpt") == nil ? "Conversation not linked" : "Conversation linked")
+      labeledStatus("Cursor workspace", model.cursorFolderPath() == nil ? "Project not linked" : "Project linked")
+      labeledStatus("Cursor conversation", "Unsupported")
+      DisclosureGroup("Association details") {
+        if let name = model.chatgptProjectName() {
+          Text("ChatGPT project name: \(name)")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        if let path = model.cursorFolderPath() {
+          Text("Cursor folder: \(NativeOrchestration.folderLabel(path))")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        Text("A ChatGPT project name is not a project id. A Cursor folder is not an Agent conversation.")
+          .font(.caption)
+          .foregroundStyle(.secondary)
+      }
     }
   }
 
-  private var chatgptAssociationLine: String {
-    let project = model.chatgptProjectName().map { "ChatGPT project: \($0)" } ?? "ChatGPT project: not associated"
-    let conversation = model.linkedBinding("chatgpt") == nil
-      ? "ChatGPT conversation: not linked"
-      : "ChatGPT conversation: linked"
-    return "\(project). \(conversation)."
-  }
-
-  private var cursorAssociationLine: String {
-    if let path = model.cursorFolderPath() {
-      return "Cursor workspace: \(NativeOrchestration.folderLabel(path)). Cursor Agent conversation: unsupported."
+  private func labeledStatus(_ title: String, _ value: String) -> some View {
+    HStack {
+      Text(title)
+      Spacer()
+      Text(value)
+        .foregroundStyle(.secondary)
     }
-    return "Cursor workspace: not associated. Cursor Agent conversation: unsupported."
+    .font(.callout)
   }
 
   private func statusColor(_ state: String) -> Color {
     switch state {
-    case "Ready for transfer": return .green
-    case "Permission required": return .orange
-    case "Running": return .secondary
+    case "Available", "Connected", "Project linked": return .green
+    case "Permission required", "Setup required": return .orange
     default: return Color.secondary.opacity(0.45)
     }
   }

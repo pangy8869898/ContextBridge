@@ -1,5 +1,12 @@
 export { main } from './cli.js';
 export { ContextBridgeError } from './errors.js';
+export { providerAccountReport, providerAccountReports } from './account-capabilities.js';
+export type {
+  AccountAction,
+  AccountCapability,
+  AccountCapabilityStatus,
+  ProviderAccountReport,
+} from './account-capabilities.js';
 export { DIGEST_CHUNK, digest, fileDigest } from './digest.js';
 export { LOOPBACK_HOST, evaluateLoopbackRequest } from './http-policy.js';
 export { MAX_HTTP_BODY, startServer } from './server.js';

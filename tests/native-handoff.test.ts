@@ -23,6 +23,9 @@ describe('native ChatGPT and Cursor handoff', () => {
     const folders = readFileSync(path.join(root, 'apps/macos/Sources/FolderAssociation.swift'), 'utf8');
     const settings = readFileSync(path.join(root, 'apps/macos/Sources/ProductSettings.swift'), 'utf8');
     const status = readFileSync(path.join(root, 'apps/macos/Sources/ProductStatus.swift'), 'utf8');
+    const accounts = readFileSync(path.join(root, 'apps/macos/Sources/AccountsView.swift'), 'utf8');
+    const onboarding = readFileSync(path.join(root, 'apps/macos/Sources/OnboardingView.swift'), 'utf8');
+    const capabilities = readFileSync(path.join(root, 'apps/macos/Sources/ProviderCapability.swift'), 'utf8');
     const plist = readFileSync(path.join(root, 'apps/macos/Info.plist'), 'utf8');
     const version = readFileSync(path.join(root, 'apps/macos/Sources/AppVersion.swift'), 'utf8');
     expect(app).toContain('TransferRoot()');
@@ -75,19 +78,38 @@ describe('native ChatGPT and Cursor handoff', () => {
     const capture = app.slice(app.indexOf('struct CapturePane'));
     expect(capture.indexOf('Save typed text as draft')).toBeLessThan(capture.indexOf('TextEditor(text: $model.captureText)'));
     expect(product).toContain('Activity');
+    expect(product).toContain('Accounts');
+    expect(product).toContain('Development');
     expect(product).toContain('Conversation not verified');
     expect(product).toContain('Delivery was not verified');
+    expect(product).toContain('Project linked');
+    expect(product).toContain('Project not linked');
+    expect(product).toContain('.disabled(!model.canTransfer)');
+    expect(app).toContain('var canTransfer');
+    expect(app).toContain('Accounts');
     expect(app).not.toContain('Accessibility is not trusted for this ContextBridge copy');
     expect(product).not.toContain('Grok');
+    expect(accounts).toContain('Open Native Application');
+    expect(accounts).toContain('Verify Connection');
+    expect(accounts).toContain('Manage Permissions');
+    expect(accounts).toContain('A running application is not a connected account');
+    expect(accounts).not.toContain('Connect Account');
+    expect(accounts).toContain('Grok');
+    expect(onboarding).toContain('Welcome to ContextBridge');
+    expect(onboarding).toContain('Connect existing AI accounts or native applications');
+    expect(onboarding).toContain('Create the first project');
+    expect(capabilities).toContain('accountAuthentication: "Unavailable"');
+    expect(capabilities).not.toContain('Connect Account');
     expect(settings).toContain('Keyboard Shortcuts');
     expect(settings).toContain('Permissions');
     expect(settings).toContain('Privacy');
     expect(settings).toContain('About');
     expect(settings).toContain('Advanced');
     expect(settings).toContain('Paused workspace experiments');
-    expect(status).toContain('Ready for transfer');
+    expect(status).toContain('Available');
     expect(status).toContain('Permission required');
-    expect(status).toContain('A running application is not a connection');
+    expect(status).toContain('Setup required');
+    expect(accounts).toContain('A running application is not a connected account');
     expect(bridge).toContain('preferredBundles');
     expect(bridge).toContain('com.openai.codex');
     expect(bridge).toContain('for bundleId in bundleIds');
@@ -226,5 +248,25 @@ describe('native ChatGPT and Cursor handoff', () => {
       { timeout: 60_000 },
     );
     expect(execFileSync(binary, { encoding: 'utf8', timeout: 10_000 }).trim()).toBe('app-version-ok');
+  });
+
+  it('keeps account authentication separate from native application detection', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'contextbridge-provider-'));
+    const binary = path.join(dir, 'provider-capability-check');
+    execFileSync(
+      'swiftc',
+      [
+        '-O',
+        '-parse-as-library',
+        '-framework',
+        'AppKit',
+        '-o',
+        binary,
+        path.join(root, 'apps/macos/Sources/ProviderCapability.swift'),
+        path.join(root, 'apps/macos/Tests/ProviderCapabilityCheck.swift'),
+      ],
+      { timeout: 60_000 },
+    );
+    expect(execFileSync(binary, { encoding: 'utf8', timeout: 10_000 }).trim()).toBe('provider-capability-ok');
   });
 });

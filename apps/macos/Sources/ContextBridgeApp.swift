@@ -55,9 +55,11 @@ struct MenuBarCommands: View {
     Button("Send to Cursor  \(HotKeyCenter.shared.spec(for: .sendToCursor).label)") {
       Task { await model.sendToCursor() }
     }
+    .disabled(!model.canTransfer)
     Button("Return to ChatGPT  \(HotKeyCenter.shared.spec(for: .returnToChatGPT).label)") {
       Task { await model.returnToChatGPT() }
     }
+    .disabled(!model.canTransfer)
     Menu("Switch Project") {
       ForEach(model.projects.filter { $0.archivedAt == nil }) { project in
         Button(project.name) {
@@ -68,6 +70,9 @@ struct MenuBarCommands: View {
     Button("Recent Tasks") {
       model.openMainWindow(area: "activity")
       Task { await model.loadRecentTasks() }
+    }
+    Button("Accounts") {
+      model.openMainWindow(area: "accounts")
     }
     Divider()
     Button("Open ContextBridge") {
@@ -258,6 +263,7 @@ final class ContextModel: ObservableObject {
   @Published var showWorkspaceExperiment = false
   @Published var showRecentTasks = false
   @Published var productArea = "project"
+  @Published var showOnboarding = false
   @Published var showCreateProject = false
   @Published var showRenameProject = false
   @Published var showAdvancedManage = false
@@ -277,6 +283,34 @@ final class ContextModel: ObservableObject {
   let api = CoreAPI()
   private let lastProjectKey = "contextbridge.lastProjectId"
   private let lastTargetKey = "contextbridge.lastTargetClient"
+  private let onboardingKey = "contextbridge.onboardingCompleted"
+
+  var canTransfer: Bool {
+    selectedProjectId != nil
+      && selectedProject?.archivedAt == nil
+      && accessibility == "trusted"
+      && NativePresence.isInstalled(.chatgpt)
+      && NativePresence.isInstalled(.cursor)
+  }
+
+  func completeOnboarding() {
+    UserDefaults.standard.set(true, forKey: onboardingKey)
+    showOnboarding = false
+  }
+
+  func prepareOnboarding() {
+    if UserDefaults.standard.bool(forKey: onboardingKey) {
+      showOnboarding = false
+      return
+    }
+    let ordinary = projects.contains { $0.archivedAt == nil && !ProviderCatalog.isDevelopmentProject($0.name) }
+    if ordinary {
+      UserDefaults.standard.set(true, forKey: onboardingKey)
+      showOnboarding = false
+      return
+    }
+    showOnboarding = projects.filter { $0.archivedAt == nil }.isEmpty
+  }
 
   init() {
     if let saved = UserDefaults.standard.string(forKey: lastTargetKey),
@@ -382,6 +416,7 @@ final class ContextModel: ObservableObject {
         clientStatus = Dictionary(uniqueKeysWithValues: report.clients.map { ($0.clientId, $0) })
         if let id = selectedProjectId { try await loadProject(id) }
         allowNativeRestore = true
+        prepareOnboarding()
       }
       await refreshIntegrationStatus()
     } catch {
