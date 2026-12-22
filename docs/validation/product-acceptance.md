@@ -19,7 +19,7 @@ Detected, activated, authorized, conversation identified, captured, copied, inse
 | Open the correct ChatGPT project or conversation | PARTIALLY VERIFIED | 2026-12-22: installed-app Open ChatGPT and project switch brought the newer ChatGPT app forward. Accessibility was required, so the associated project name was not selected. A successful activation is not conversation identification. |
 | Cursor workspace association | PARTIALLY VERIFIED | 2026-12-22: two disposable projects stored distinct home-directory folders. Open Cursor and later project switches restored the matching Cursor folder title. A folder title is not an Agent conversation id. |
 | Cursor Agent conversation association | UNSUPPORTED | Cursor publishes no conversation id or Agent reopen link. |
-| Persist associations after restart | PARTIALLY VERIFIED | 2026-12-22: after quitting and relaunching the installed app, the selected disposable project still showed its ChatGPT project name and Cursor folder. The first launch did not restore native environments. A later switch restored the other project's Cursor folder. |
+| Persist associations after restart | PARTIALLY VERIFIED | 2026-12-22: after quitting and relaunching the installed app, the selected disposable project still showed its ChatGPT project name and Cursor folder. After the alpha.5 install, the first launch kept the selected ordinary project and opened ChatGPT for its stored project name. Accessibility was required, so the named ChatGPT project was not selected. |
 
 A ContextBridge project, a ChatGPT project, a ChatGPT conversation, a Cursor workspace, and a Cursor Agent conversation are stored and described separately.
 
@@ -37,7 +37,7 @@ A ContextBridge project, a ChatGPT project, a ChatGPT conversation, a Cursor wor
 | Safe composer insertion | PARTIALLY VERIFIED | 2026-12-21 trusted insertion preserved drafts and verified readback. Installed-app insertion is BLOCKED. |
 | Existing draft preservation | PARTIALLY VERIFIED | Same trusted checks. Installed-app path is BLOCKED. |
 | Permission recovery | PARTIALLY VERIFIED | 2026-12-22: the installed project window showed one Accessibility banner with Open Settings and Recheck. The ChatGPT and Cursor rows did not repeat that sentence. Become-active recheck after a grant is not live-tested. |
-| Application restart recovery | PARTIALLY VERIFIED | 2026-12-22: associations survived an installed-app and Core restart. Native restore on the first launch was not performed. |
+| Application restart recovery | PARTIALLY VERIFIED | 2026-12-22: associations survived an installed-app and Core restart. After the alpha.5 install, the first launch opened ChatGPT for the selected project's stored name. Named-project selection still needs Accessibility. |
 | Accessibility press stability | PARTIALLY VERIFIED | 2026-12-22: an Accessibility press of the previous installed Settings button crashed the app. After the sidebar style change, the same press left the rebuilt app running. Settings itself was not confirmed open. |
 
 No embedded website or replacement chat interface is used for this path.
@@ -102,13 +102,13 @@ Memory in SQLite, or an available MCP tool, is not retrieval.
 | No accidental duplicate native projects | PARTIALLY VERIFIED | ContextBridge did not create a ChatGPT project. Cursor opened the associated folders. |
 | No unrelated conversation modification | PARTIALLY VERIFIED | No transfer ran. Send was not pressed. Existing user ContextBridge projects were not rebound. |
 | Correct task-result association | NOT TESTED | |
-| Persistence after application and Core restarts | PARTIALLY VERIFIED | Associations for the disposable projects survived an installed-app and Core restart. |
+| Persistence after application and Core restarts | PARTIALLY VERIFIED | Associations for the disposable projects survived an installed-app and Core restart. After the alpha.5 install, the first launch opened ChatGPT for the selected project's stored name. Named-project selection still needs Accessibility. |
 
 ## G. Minimal user interface
 
 | Item | Status | Evidence |
 | --- | --- | --- |
-| Projects, Activity, and Settings | VERIFIED | 2026-12-21 live redesign check. 2026-12-22: Settings → About showed v0.1.0-alpha.4, bundle version 0.1.0, build 4, and bundle identifier `dev.contextbridge.macos`. Advanced diagnostics included the same display version. That version is not a release. |
+| Projects, Activity, and Settings | VERIFIED | 2026-12-21 live redesign check. 2026-12-22: Settings → About showed v0.1.0-alpha.5, bundle version 0.1.0, build 5, and bundle identifier `dev.contextbridge.macos`. Advanced diagnostics included the same display version. That version is not a release. |
 | Accounts | VERIFIED | 2026-12-22: the installed window showed Accounts beside Projects, Development, Activity, New Project, and Settings. ChatGPT, Cursor, Claude, and Grok cards were present. ChatGPT Local MCP showed Unsupported. Cursor native connection showed Permission required while Local MCP showed Connected. |
 | Honest account authentication | VERIFIED | 2026-12-22: installed Accounts cards reported account authentication as Unavailable. Connect Account was not shown. A running application was not reported as a connected account. |
 | Project name, ChatGPT status, Cursor status | VERIFIED | Same live check. |

@@ -394,3 +394,14 @@ Existing user projects were not modified. Send was not pressed. Live transfers w
 - Existing projects remained. Disposable names stayed under Development. The project window showed one Accessibility banner. ChatGPT and Cursor showed Permission required. Send to Cursor and Return to ChatGPT were disabled. Connect applications remained available.
 - Accounts showed ChatGPT Local MCP as Unsupported. Cursor native connection showed Permission required. Cursor Local MCP showed Connected, and shared memory remained Available. Claude Local MCP showed Connected. Grok Local MCP showed Unsupported. Account authentication stayed Unavailable. Connect Account was not shown.
 - Settings → Permissions still reported Accessibility Required after Recheck. The recovery text remains visible.
+
+## 2026-12-22: v0.1.0-alpha.5 install
+
+Existing user projects were not modified. Send was not pressed. Live transfers were not repeated, because Accessibility remained required.
+
+- Before replacement, the previous installed copy still reported Accessibility permission required. There was no grant to preserve. The previous copy was quit, then replaced.
+- After the install, one copy remained at `~/Applications/ContextBridge.app`, bundle `dev.contextbridge.macos`, display version `v0.1.0-alpha.5`, build 5, ad-hoc signed. The running executable belonged to that installed bundle. The bundled Core was listening on loopback.
+- The window title was ContextBridge v0.1.0-alpha.5. Settings → About showed the same display version, bundle version 0.1.0, build 5, and bundle identifier `dev.contextbridge.macos`. Advanced diagnostics included the display version and reported that the Core was listening.
+- Existing projects remained, including the selected project. Disposable names stayed under Development. The selected project still showed its stored ChatGPT project name. The first launch opened ChatGPT and reported that Accessibility is required to select that associated project. A project name is not a project id. No ChatGPT project was created.
+- The project window showed one Accessibility banner. ChatGPT and Cursor showed Permission required. Send to Cursor and Return to ChatGPT were disabled. Connect applications remained available.
+- Settings → Permissions still reported Accessibility Required after Recheck. The recovery text remains visible.
