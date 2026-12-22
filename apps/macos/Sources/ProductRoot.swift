@@ -345,7 +345,7 @@ struct ProjectDetailView: View {
 
   private var cursorAssociationLine: String {
     if let path = model.cursorFolderPath() {
-      return "Cursor workspace: \(NativeOrchestration.folderTitle(path)). Cursor Agent conversation: unsupported."
+      return "Cursor workspace: \(NativeOrchestration.folderLabel(path)). Cursor Agent conversation: unsupported."
     }
     return "Cursor workspace: not associated. Cursor Agent conversation: unsupported."
   }

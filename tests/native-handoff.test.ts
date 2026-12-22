@@ -54,8 +54,14 @@ describe('native ChatGPT and Cursor handoff', () => {
     expect(folders).toContain('pickerStart');
     expect(folders).toContain('homeDirectoryForCurrentUser');
     expect(product).toContain('folderLabel');
+    expect(settings).toContain('Desktop folder access');
     expect(app).toContain('refreshAccessibilityTrust');
     expect(app).toContain('applicationDidBecomeActive');
+    expect(app).toContain('func switchProject');
+    expect(app).toContain('$0.title == "ContextBridge"');
+    expect(app).toContain('Save typed text as draft');
+    const capture = app.slice(app.indexOf('struct CapturePane'));
+    expect(capture.indexOf('Save typed text as draft')).toBeLessThan(capture.indexOf('TextEditor(text: $model.captureText)'));
     expect(product).toContain('Activity');
     expect(product).toContain('Conversation not verified');
     expect(product).not.toContain('Grok');

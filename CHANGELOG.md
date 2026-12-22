@@ -8,6 +8,7 @@ All notable changes. Dates are commit dates. Live observations with real applica
 
 - **Native associations.** A ContextBridge project can store a ChatGPT project name, a ChatGPT conversation link, and a Cursor folder. Those records stay distinct. Open ChatGPT and Open Cursor restore the stored association. ChatGPT Project creation and Cursor Agent conversation binding remain unsupported or user-assisted.
 - **Cursor folder picker.** The Connect sheet shows the parent folder with the chosen Cursor folder. The picker starts from the current choice, the stored folder, the last picker directory, or the home directory.
+- **Project switch restore.** Switching projects from the menu bar restores the selected project's native associations even when the main window is closed. Opening management tools from Settings raises the ContextBridge window instead of leaving it behind Settings.
 - **Product window.** The macOS app now opens on Projects, Activity, and Settings. The selected project shows ChatGPT and Cursor status, Send to Cursor, Return to ChatGPT, recent activity, and a shared-memory summary. Grok, Claude Desktop, WKWebView panels, and the previous management screens stay in the tree and open only from Settings → Advanced.
 - **Native task lifecycle.** Schema 10 records ChatGPT–Cursor handoffs as created, delivered, awaiting execution, result captured, result returned, completed, failed, or cancelled. Copied is not delivered. Result drafts stay separate from approved project memory.
 - **Menu-bar transfers.** The menu bar offers Current Project, Send to Cursor, Return to ChatGPT, Switch Project, Recent Activity, Open ContextBridge, Settings, and Quit. Configured shortcuts appear beside the transfer actions. Success and failure are posted as notifications.
@@ -36,6 +37,9 @@ All notable changes. Dates are commit dates. Live observations with real applica
 - **Continue copy for every application.** Continue copies the authorized text and still reports copied, not inserted, submitted, or retrieved.
 
 ### Fixed
+
+- **Capture actions.** Save typed text as draft is shown above the capture editor, so a draft can be saved without scrolling past a tall text box.
+- **Main window focus.** Settings → Advanced → Open management tools now brings the ContextBridge window forward.
 
 - **Stale Core pid.** A live recorded pid with a closed port no longer blocks Core startup. The macOS app waits for health after it starts a Core and reports a recovery action if health never arrives. Closing the last window ends the app.
 - **Revoked MCP credential over stdio.** A `401` or `403` from the Core is returned to the stdio client as a JSON-RPC error. Cursor previously timed out after a credential was revoked.

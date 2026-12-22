@@ -331,4 +331,9 @@ Existing user ChatGPT projects and ContextBridge projects were not modified. No 
 - After the sidebar style change, an Accessibility press of Settings left the rebuilt app running. The previous installed copy had crashed on that press.
 - Accessibility remained required on the rebuilt ad-hoc copy.
 - A disposable ContextBridge project named `CB switch A 2026-12-22` was created. The Connect applications sheet appeared. A ChatGPT project name was typed. No ChatGPT project was created. The folder picker first showed Documents. After navigation, the sheet showed only the parent folder name `2027spring`. That association was not saved. A macOS prompt then asked whether ContextBridge could access the Desktop folder. The prompt was left for the person. No Cursor folder was associated.
+- After the folder-picker install, the picker opened on the home directory. Disposable projects `CB switch A 2026-12-22` and a later `CB switch B2 2026-12-22` stored distinct ChatGPT project names and distinct home-directory Cursor folders. The Connect sheet showed the parent with the chosen folder. No ChatGPT project was created. No conversation link was stored.
+- Open Cursor and repeated project switches restored the matching Cursor folder title. ChatGPT came forward. The named ChatGPT project was not selected because Accessibility was required. A project name is not a project id, and opening a chat is not creating a ChatGPT project.
+- After the installed app and Core were quit and relaunched, A's associations were still present. The first launch did not restore native environments. A later switch restored B2, then A.
+- Both disposable projects still had empty memory. An earlier disposable B project received an accidental clipboard import and was archived. Existing user projects were not rebound.
+- Cursor was then asked to reopen the ContextBridge workspace. Send was not pressed.
 - Product acceptance status is in [product acceptance](product-acceptance.md).

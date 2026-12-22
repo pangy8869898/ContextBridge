@@ -14,12 +14,12 @@ Detected, activated, authorized, conversation identified, captured, copied, inse
 | --- | --- | --- |
 | ContextBridge project creation | VERIFIED | Automated project tests and earlier live disposable projects. Creating a ContextBridge project writes a local record. |
 | ChatGPT Project creation | UNSUPPORTED | Official ChatGPT commands document conversation and local-workspace links. No ChatGPT Project deep link is documented. ContextBridge does not create a ChatGPT project. |
-| ChatGPT Project association | USER-ASSISTED | The person creates or opens the ChatGPT project, then types its exact name. The stored value is a name, not a project id. Automated tests persist that association. Live restore is NOT TESTED. |
-| ChatGPT conversation association | USER-ASSISTED | A conversation is stored only from a pasted `codex://threads/<id>` link. ChatGPT Accessibility has not exposed a thread id. Live reopen is NOT TESTED. |
-| Open the correct ChatGPT project or conversation | PARTIALLY VERIFIED | 2026-12-22: installed-app Open ChatGPT brought the newer ChatGPT app forward. No project or conversation was associated, so restoration of a named project or conversation is NOT TESTED. A successful activation is not conversation identification. |
-| Cursor workspace association | PARTIALLY VERIFIED | Automated tests store an absolute folder and keep two projects isolated. Live folder open is NOT TESTED. |
+| ChatGPT Project association | USER-ASSISTED | The person creates or opens the ChatGPT project, then types its exact name. The stored value is a name, not a project id. 2026-12-22: two disposable ContextBridge projects stored distinct ChatGPT project names. No ChatGPT project was created. |
+| ChatGPT conversation association | USER-ASSISTED | A conversation is stored only from a pasted `codex://threads/<id>` link. ChatGPT Accessibility has not exposed a thread id. The disposable switch projects have no conversation link. Live reopen is NOT TESTED. |
+| Open the correct ChatGPT project or conversation | PARTIALLY VERIFIED | 2026-12-22: installed-app Open ChatGPT and project switch brought the newer ChatGPT app forward. Accessibility was required, so the associated project name was not selected. A successful activation is not conversation identification. |
+| Cursor workspace association | PARTIALLY VERIFIED | 2026-12-22: two disposable projects stored distinct home-directory folders. Open Cursor and later project switches restored the matching Cursor folder title. A folder title is not an Agent conversation id. |
 | Cursor Agent conversation association | UNSUPPORTED | Cursor publishes no conversation id or Agent reopen link. |
-| Persist associations after restart | PARTIALLY VERIFIED | Automated store reopen restored both projects' associations. Installed-app restart is NOT TESTED. |
+| Persist associations after restart | PARTIALLY VERIFIED | 2026-12-22: after quitting and relaunching the installed app, the selected disposable project still showed its ChatGPT project name and Cursor folder. The first launch did not restore native environments. A later switch restored the other project's Cursor folder. |
 
 A ContextBridge project, a ChatGPT project, a ChatGPT conversation, a Cursor workspace, and a Cursor Agent conversation are stored and described separately.
 
@@ -32,12 +32,12 @@ A ContextBridge project, a ChatGPT project, a ChatGPT conversation, a Cursor wor
 | Supported deep links | PARTIALLY VERIFIED | ChatGPT conversation links and Cursor folder open are implemented. Live ChatGPT reopen is NOT TESTED. |
 | Authorized Accessibility interactions | BLOCKED | The installed ad-hoc copy has needed a fresh Accessibility grant after rebuilds. This Mac has no signing identity. |
 | Conversation restoration | NOT TESTED | Implemented for a stored ChatGPT thread link. |
-| Workspace restoration | NOT TESTED | Implemented for a stored Cursor folder. |
+| Workspace restoration | PARTIALLY VERIFIED | 2026-12-22: switching disposable projects restored distinct Cursor folder titles. |
 | Correct destination identification | PARTIALLY VERIFIED | Earlier trusted insertion refused an incorrect ChatGPT conversation. Installed-app destination checks are BLOCKED on Accessibility. |
 | Safe composer insertion | PARTIALLY VERIFIED | 2026-12-21 trusted insertion preserved drafts and verified readback. Installed-app insertion is BLOCKED. |
 | Existing draft preservation | PARTIALLY VERIFIED | Same trusted checks. Installed-app path is BLOCKED. |
 | Permission recovery | PARTIALLY VERIFIED | The app reports missing Accessibility and opens System Settings. Become-active recheck is implemented, not live-tested. |
-| Application restart recovery | NOT TESTED | Associations persist in automated tests. Live restart restoration is unfinished. |
+| Application restart recovery | PARTIALLY VERIFIED | 2026-12-22: associations survived an installed-app and Core restart. Native restore on the first launch was not performed. |
 | Accessibility press stability | PARTIALLY VERIFIED | 2026-12-22: an Accessibility press of the previous installed Settings button crashed the app. After the sidebar style change, the same press left the rebuilt app running. Settings itself was not confirmed open. |
 
 No embedded website or replacement chat interface is used for this path.
@@ -93,16 +93,16 @@ Memory in SQLite, or an available MCP tool, is not retrieval.
 
 | Item | Status | Evidence |
 | --- | --- | --- |
-| Two disposable projects with distinct native environments | NOT TESTED | 2026-12-22: disposable project `CB switch A 2026-12-22` was created. No Cursor folder was associated. A macOS Desktop-folder access prompt blocked the folder picker. Association isolation remains automated only. |
-| Correct ChatGPT environment restoration | NOT TESTED | |
-| Correct Cursor workspace restoration | NOT TESTED | |
-| Correct conversation associations | NOT TESTED | |
-| Correct project memory | PARTIALLY VERIFIED | Earlier live project switching kept ContextBridge memory isolated. Native environment restore was not part of that check. |
-| No cross-project leakage | PARTIALLY VERIFIED | Automated association and binding refusals. Live native check unfinished. |
-| No accidental duplicate native projects | NOT TESTED | ContextBridge does not create ChatGPT projects. |
-| No unrelated conversation modification | NOT TESTED | |
+| Two disposable projects with distinct native environments | PARTIALLY VERIFIED | 2026-12-22: `CB switch A 2026-12-22` and `CB switch B2 2026-12-22` stored distinct ChatGPT project names and distinct Cursor folders. Conversation links were not stored. Memory records were not added. |
+| Correct ChatGPT environment restoration | PARTIALLY VERIFIED | Project switch brought ChatGPT forward. The named project was not selected because Accessibility was required. |
+| Correct Cursor workspace restoration | PARTIALLY VERIFIED | Repeated switches restored the matching Cursor folder title for A and then B2. |
+| Correct conversation associations | NOT TESTED | No ChatGPT conversation link was stored on these disposable projects. |
+| Correct project memory | PARTIALLY VERIFIED | Earlier live project switching kept ContextBridge memory isolated. The 2026-12-22 disposable projects still had empty memory. |
+| No cross-project leakage | PARTIALLY VERIFIED | Switching showed only the selected project's ChatGPT name and Cursor folder. Distinct memory leakage was not retested on these empty projects. |
+| No accidental duplicate native projects | PARTIALLY VERIFIED | ContextBridge did not create a ChatGPT project. Cursor opened the associated folders. |
+| No unrelated conversation modification | PARTIALLY VERIFIED | No transfer ran. Send was not pressed. Existing user ContextBridge projects were not rebound. |
 | Correct task-result association | NOT TESTED | |
-| Persistence after application and Core restarts | NOT TESTED | |
+| Persistence after application and Core restarts | PARTIALLY VERIFIED | Associations for the disposable projects survived an installed-app and Core restart. |
 
 ## G. Minimal user interface
 
@@ -123,6 +123,6 @@ Memory in SQLite, or an available MCP tool, is not retrieval.
 3. ChatGPT Project creation and ChatGPT conversation identification remain user-assisted.
 4. Cursor Agent conversation association is unsupported.
 5. Cursor MCP on the installed runtime still needs a person to toggle the server before live retrieval.
-6. A macOS Desktop-folder access prompt appeared while choosing a Cursor folder under the Desktop. ContextBridge does not grant that access itself.
+6. A macOS Desktop-folder access prompt appeared while choosing a Cursor folder under the Desktop. ContextBridge does not grant that access itself. The prompt was left unanswered.
 
-The product is not ready for Alpha. Critical installed-app transfer, restoration, and switching criteria remain unmet.
+The product is not ready for Alpha. Critical installed-app transfer, ChatGPT named-project selection, and live memory retrieval remain unmet.

@@ -103,6 +103,9 @@ struct PermissionSettings: View {
       Text("If a rebuild replaced the app, remove the old ContextBridge entry in Accessibility, add this copy, turn it on, then recheck.")
         .font(.caption)
         .foregroundStyle(.secondary)
+      Text("Choosing a Cursor folder on the Desktop can ask macOS for Desktop folder access. ContextBridge does not grant that access itself.")
+        .font(.caption)
+        .foregroundStyle(.secondary)
       HStack {
         Button("Open Accessibility settings") { model.openAccessibilitySettings() }
         Button("Request permission") { model.recheckAccessibility(prompt: true) }

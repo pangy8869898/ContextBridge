@@ -61,9 +61,7 @@ struct MenuBarCommands: View {
     Menu("Switch Project") {
       ForEach(model.projects.filter { $0.archivedAt == nil }) { project in
         Button(project.name) {
-          model.selectedProjectId = project.id
-          Task { try? await model.loadProject(project.id) }
-          model.report("Current project: \(project.name).")
+          model.switchProject(project.id)
         }
       }
     }
@@ -332,10 +330,28 @@ final class ContextModel: ObservableObject {
     showManage = false
     showRecentTasks = false
     NSApp.activate(ignoringOtherApps: true)
-    if let window = NSApp.windows.first(where: { $0.canBecomeMain }) {
+    if let window = NSApp.windows.first(where: { $0.title == "ContextBridge" }) {
+      window.makeKeyAndOrderFront(nil)
+    } else if let window = NSApp.windows.first(where: { $0.canBecomeMain && $0.title != "Settings" }) {
       window.makeKeyAndOrderFront(nil)
     } else {
       NotificationCenter.default.post(name: .contextBridgeReveal, object: nil)
+    }
+  }
+
+  func switchProject(_ id: String) {
+    selectedProjectId = id
+    productArea = "project"
+    let mainVisible = NSApp.windows.contains { $0.title == "ContextBridge" && $0.isVisible }
+    Task {
+      try? await loadProject(id)
+      await loadRecentTasks()
+      if allowNativeRestore && !mainVisible {
+        restoreNativeEnvironments()
+      }
+    }
+    if let name = projects.first(where: { $0.id == id })?.name {
+      report("Current project: \(name).")
     }
   }
 
@@ -1549,14 +1565,14 @@ struct CapturePane: View {
           Text(conversation.title).tag(conversation.id)
         }
       }
-      TextEditor(text: $model.captureText)
-        .font(.body)
-        .frame(minHeight: 180)
       Text("Import reads the clipboard once, when you press the button. It does not watch the clipboard. Typed text is saved as a draft until you approve it. Repeating the same text leaves the original record unchanged.")
         .font(.caption)
         .foregroundStyle(.secondary)
-      Button("Import clipboard into this project") { Task { await model.importClipboard() } }
       Button("Save typed text as draft") { Task { await model.saveTypedDraft() } }
+      Button("Import clipboard into this project") { Task { await model.importClipboard() } }
+      TextEditor(text: $model.captureText)
+        .font(.body)
+        .frame(minHeight: 180)
     }
     .formStyle(.grouped)
     .padding(12)

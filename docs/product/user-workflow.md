@@ -23,7 +23,7 @@ The macOS app stays in the menu bar. The original applications stay in their own
 
 - **Send to Cursor** copies the latest completed ChatGPT response with that response's Copy control, stores it on the selected project, and inserts it into the Cursor Agent composer.
 - **Return to ChatGPT** copies the latest completed Cursor Agent report with the Copy message control in the chat transcript, associates that report with the originating ChatGPT handoff, and inserts it into ChatGPT when the originating conversation can be verified.
-- **Current Project** shows the selected project. **Switch Project** changes it.
+- **Current Project** shows the selected project. **Switch Project** changes it and restores that project's native ChatGPT and Cursor associations.
 - **Recent Activity** opens the Activity area, which lists transfers, drafts, and approved memory for the selected project. A transfer can be expanded for its full text, provenance, approval status, and technical receipt.
 - **Settings** uses General, Keyboard Shortcuts, Permissions, Privacy, and Advanced. MCP notes, runtime diagnostics, manual conversation binding, and the paused workspace experiments stay under Advanced.
 
