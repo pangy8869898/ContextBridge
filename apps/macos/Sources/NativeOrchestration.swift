@@ -18,12 +18,15 @@ enum NativeOrchestration {
   }
 
   static func folderTitle(_ path: String) -> String {
-    URL(fileURLWithPath: path).lastPathComponent
+    FolderAssociation.title(path)
+  }
+
+  static func folderLabel(_ path: String) -> String {
+    FolderAssociation.label(path)
   }
 
   static func existingDirectory(_ path: String) -> Bool {
-    var isDirectory: ObjCBool = false
-    return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
+    FolderAssociation.existingDirectory(path)
   }
 
   static func openCursorWorkspace(_ path: String) -> String {
@@ -178,8 +181,14 @@ extension ContextModel {
     panel.canCreateDirectories = false
     panel.prompt = "Associate"
     panel.message = "Choose the Cursor folder for this ContextBridge project. This associates a workspace. It does not create an Agent conversation."
+    panel.directoryURL = FolderAssociation.pickerStart(
+      draft: cursorFolderDraft,
+      stored: cursorFolderPath(),
+      remembered: UserDefaults.standard.string(forKey: "cursorFolderPickerDirectory")
+    )
     guard panel.runModal() == .OK, let url = panel.url else { return }
     cursorFolderDraft = url.path
+    UserDefaults.standard.set(url.deletingLastPathComponent().path, forKey: "cursorFolderPickerDirectory")
   }
 
   func saveNativeAssociations() async {

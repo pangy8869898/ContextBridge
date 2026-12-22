@@ -93,7 +93,7 @@ Memory in SQLite, or an available MCP tool, is not retrieval.
 
 | Item | Status | Evidence |
 | --- | --- | --- |
-| Two disposable projects with distinct native environments | NOT TESTED | Association isolation is automated. Live native switching is unfinished. |
+| Two disposable projects with distinct native environments | NOT TESTED | 2026-12-22: disposable project `CB switch A 2026-12-22` was created. No Cursor folder was associated. A macOS Desktop-folder access prompt blocked the folder picker. Association isolation remains automated only. |
 | Correct ChatGPT environment restoration | NOT TESTED | |
 | Correct Cursor workspace restoration | NOT TESTED | |
 | Correct conversation associations | NOT TESTED | |
@@ -123,5 +123,6 @@ Memory in SQLite, or an available MCP tool, is not retrieval.
 3. ChatGPT Project creation and ChatGPT conversation identification remain user-assisted.
 4. Cursor Agent conversation association is unsupported.
 5. Cursor MCP on the installed runtime still needs a person to toggle the server before live retrieval.
+6. A macOS Desktop-folder access prompt appeared while choosing a Cursor folder under the Desktop. ContextBridge does not grant that access itself.
 
 The product is not ready for Alpha. Critical installed-app transfer, restoration, and switching criteria remain unmet.

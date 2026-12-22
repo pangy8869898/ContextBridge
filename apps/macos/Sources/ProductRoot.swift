@@ -603,8 +603,9 @@ struct ConnectApplicationsSheet: View {
       TextField("ChatGPT conversation link", text: $model.chatgptLinkDraft)
         .textFieldStyle(.roundedBorder)
       HStack {
-        Text(model.cursorFolderDraft.isEmpty ? "No Cursor folder chosen" : NativeOrchestration.folderTitle(model.cursorFolderDraft))
+        Text(model.cursorFolderDraft.isEmpty ? "No Cursor folder chosen" : NativeOrchestration.folderLabel(model.cursorFolderDraft))
           .foregroundStyle(.secondary)
+          .lineLimit(2)
         Spacer()
         Button("Choose Cursor folder") { model.chooseCursorFolder() }
       }

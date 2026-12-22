@@ -2,7 +2,7 @@
 
 This is the persistent development backlog. Automated results and live results stay separate. Tokens, credential ids, session ids, hashes, and machine paths are omitted.
 
-Last update: 2026-12-22. Branch `cursor/workspace-redesign`. The suite is 103 tests.
+Last update: 2026-12-22. Branch `cursor/workspace-redesign`. The suite is 104 tests.
 
 Priorities: P0 is a core product requirement or blocking failure. P1 is reliability, recovery, usability, or integration. P2 is not required for the initial product.
 
@@ -34,7 +34,7 @@ Priorities: P0 is a core product requirement or blocking failure. P1 is reliabil
 | Implementation approach | Keep one installed copy. Recheck Accessibility when the app becomes active. Avoid extra rebuilds. Replace plain sidebar buttons that crashed on Accessibility press. |
 | Validation requirements | Missing permission is reported. Recheck does not change the system setting. A rebuild is batched. |
 | Evidence | 2026-12-22: `security find-identity -p codesigning -v` reported no identities. The installed copy was ad-hoc. An Accessibility press of the Settings sidebar button crashed the installed app with a null dereference in SwiftUI button handling. After the sidebar style change, the same press left the rebuilt app running. Accessibility remained required. |
-| Relevant commit | Pending this milestone |
+| Relevant commit | `d00f3b5` |
 | Remaining limitations | This Mac has no signing identity. Rebuilding the ad-hoc copy can drop Accessibility. The app cannot grant the permission itself. |
 | Next action | After the batched install, ask the person to grant Accessibility to the current `~/Applications` copy, then live-test transfers. |
 
@@ -50,7 +50,7 @@ Priorities: P0 is a core product requirement or blocking failure. P1 is reliabil
 | Implementation approach | Inspect official deep links, Projects documentation, and the live ChatGPT window. Do not create or modify a ChatGPT project in the person's account. |
 | Validation requirements | Distinguish a ChatGPT project, a local folder project, and a conversation. Do not treat a new chat as project creation. |
 | Evidence | Official ChatGPT commands document `codex://threads/new`, `codex://threads/<id>`, and `codex://new?path=` for a local workspace chat. No ChatGPT Project deep link is documented. The project picker shortcut is Command-Option-Shift-O. The live ChatGPT window showed a Projects section. Existing account projects were left unchanged. ChatGPT Accessibility often exposed only a sparse window tree. |
-| Relevant commit | Pending this milestone |
+| Relevant commit | `d00f3b5` |
 | Remaining limitations | ContextBridge cannot create a ChatGPT project through a documented API or deep link. A project name is not a project id. |
 | Next action | Use the shortest user-assisted bind: the person creates or opens the ChatGPT project, then types its exact name. |
 
@@ -66,7 +66,7 @@ Priorities: P0 is a core product requirement or blocking failure. P1 is reliabil
 | Implementation approach | Store a ChatGPT project as `name:<exact name>`. Store a conversation only from a pasted `codex://threads/<id>` link. Refuse the same conversation on another open project. |
 | Validation requirements | Persistence, isolation, and a UI that does not treat a project name as a conversation id. |
 | Evidence | Automated: `packages/core/test/projects.test.ts` stores two ChatGPT project names, refuses a thread-shaped project ref, and refuses the same conversation on a second open project. |
-| Relevant commit | Pending this milestone |
+| Relevant commit | `d00f3b5` |
 | Remaining limitations | ChatGPT still does not expose a project id or thread id through Accessibility. Binding remains user-assisted. |
 | Next action | Live-test Open ChatGPT after Accessibility is granted and a disposable project name is associated. |
 
@@ -82,7 +82,7 @@ Priorities: P0 is a core product requirement or blocking failure. P1 is reliabil
 | Implementation approach | Store an absolute Cursor folder path. Open that folder with the Cursor CLI. Do not invent an Agent conversation id. |
 | Validation requirements | Two projects cannot share one Cursor folder. Restart restores the stored association. |
 | Evidence | Automated isolation and persistence tests. Cursor CLI help documents opening a folder path. Cursor still documents no conversation reopen link. |
-| Relevant commit | Pending this milestone |
+| Relevant commit | `d00f3b5` |
 | Remaining limitations | Cursor Agent conversation association is unsupported. Opening a folder is not proof that the intended Agent chat is showing. |
 | Next action | Live-test folder open on disposable folders without changing existing user Cursor work more than the check requires. |
 
@@ -98,7 +98,7 @@ Priorities: P0 is a core product requirement or blocking failure. P1 is reliabil
 | Implementation approach | After create, offer Connect applications. Open ChatGPT and Open Cursor restore the stored associations. Switching projects restores those associations after the first launch load. Send to Cursor opens the associated Cursor folder first. Return to ChatGPT reopens the linked conversation, or the associated ChatGPT project when no conversation is linked. |
 | Validation requirements | Creating a ContextBridge project does not claim to create a ChatGPT project. Switching is more than a database selection. |
 | Evidence | Source checks in `tests/native-handoff.test.ts`. Automated association persistence. |
-| Relevant commit | Pending this milestone |
+| Relevant commit | `d00f3b5` |
 | Remaining limitations | Live restoration has not been observed on the installed app. ChatGPT project selection needs Accessibility and an exact visible name. |
 | Next action | Install the batched build, then live-test Open and project switch. |
 
@@ -157,14 +157,14 @@ Priorities: P0 is a core product requirement or blocking failure. P1 is reliabil
 | Task ID | P0.10 |
 | Priority | P0 |
 | Product acceptance criterion | F |
-| Current status | Not tested on native environments |
+| Current status | In progress. Live native switching is unfinished. |
 | Dependencies | P0.6, P0.2 |
 | Implementation approach | Create two disposable ContextBridge projects with distinct ChatGPT names, conversations, Cursor folders, and memory. Switch repeatedly. Restart the app and Core. |
 | Validation requirements | Correct restoration, no cross-project leakage, no duplicate native projects, persistence after restart. |
-| Evidence | Automated association isolation exists. Live switching of native environments has not been observed. |
-| Relevant commit | Pending this milestone |
-| Remaining limitations | Live switching needs the installed build and, for ChatGPT project selection, Accessibility. |
-| Next action | After install, create two disposable projects and switch them. |
+| Evidence | Automated association isolation exists. 2026-12-22: disposable project `CB switch A 2026-12-22` was created in the installed app. The Connect sheet appeared. A ChatGPT project name was typed and not saved. The folder picker opened on Documents, then a macOS Desktop-folder access prompt blocked the picker. No Cursor folder was associated. No ChatGPT project was created. |
+| Relevant commit | `d00f3b5` |
+| Remaining limitations | Live switching needs a saved Cursor folder on each disposable project, then Open and switch checks. ChatGPT project selection still needs Accessibility. |
+| Next action | After the Desktop prompt is allowed or dismissed, associate two disposable folders and switch the projects. |
 
 ## P0.11 — Fix discovered blocking defects and add regression coverage
 
@@ -178,7 +178,7 @@ Priorities: P0 is a core product requirement or blocking failure. P1 is reliabil
 | Implementation approach | Fix root causes. Add regression tests. Do not weaken existing tests. |
 | Validation requirements | The sidebar Accessibility crash does not recur. Association isolation stays covered. |
 | Evidence | 2026-12-22 crash report: Accessibility press of a plain Settings button. Sidebar buttons now use the borderless style. After the rebuild, the same press left the app running. A first Open ChatGPT check activated ChatGPT Classic; destination lookup now prefers the newer ChatGPT app, and the retest activated that app. |
-| Relevant commit | Pending this milestone |
+| Relevant commit | `d00f3b5` |
 | Remaining limitations | The crash fix is not live-tested until the new build is installed. |
 | Next action | Install the batched build and press Settings through Accessibility again. |
 
@@ -194,7 +194,7 @@ Priorities: P0 is a core product requirement or blocking failure. P1 is reliabil
 | Implementation approach | Record each criterion in `docs/validation/product-acceptance.md` with one allowed status and concrete evidence. |
 | Validation requirements | Do not declare completion while critical criteria remain unmet. |
 | Evidence | The acceptance page is started. Several criteria remain blocked or not tested. |
-| Relevant commit | Pending this milestone |
+| Relevant commit | `d00f3b5` |
 | Remaining limitations | Installed-app transfers, live memory retrieval, and live project switching are unfinished. |
 | Next action | Continue P0 work. Do not declare Alpha ready. |
 
@@ -210,6 +210,22 @@ Priorities: P0 is a core product requirement or blocking failure. P1 is reliabil
 | Implementation approach | Recheck Accessibility on become-active. Keep Core updates separate from native rebuilds. |
 | Validation requirements | Returning from System Settings updates the permission banner without a prompt loop. |
 | Evidence | Become-active recheck is implemented in source. Live recheck after a grant has not been observed. |
-| Relevant commit | Pending this milestone |
+| Relevant commit | `d00f3b5` |
 | Remaining limitations | No signing identity. |
 | Next action | After the user grant, confirm Recheck and become-active both report trusted. |
+
+## P1.2 — Make Cursor folder association unambiguous
+
+| Field | Record |
+| --- | --- |
+| Task ID | P1.2 |
+| Priority | P1 |
+| Product acceptance criterion | A, G |
+| Current status | Implemented in source. Not installed yet. |
+| Dependencies | P0.5 |
+| Implementation approach | Show the parent folder with the chosen Cursor folder. Start the picker from the current draft, the stored folder, the last picker directory, or the home directory. |
+| Validation requirements | A parent folder such as a semester directory is not shown as only that parent name. The picker does not open on an unrelated default folder when a previous choice exists. |
+| Evidence | 2026-12-22 live check: the Connect sheet showed only `2027spring` after the picker closed on that parent. The picker had opened on Documents. Automated folder-label and picker-start checks passed. |
+| Relevant commit | Pending this milestone |
+| Remaining limitations | The installed copy does not have this change until the next batched install. macOS may still ask for Desktop folder access when the chosen folder is on the Desktop. |
+| Next action | Install with the next native batch, then associate disposable folders. |

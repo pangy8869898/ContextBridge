@@ -20,6 +20,7 @@ describe('native ChatGPT and Cursor handoff', () => {
     const view = readFileSync(path.join(root, 'apps/macos/Sources/TransferView.swift'), 'utf8');
     const product = readFileSync(path.join(root, 'apps/macos/Sources/ProductRoot.swift'), 'utf8');
     const orchestration = readFileSync(path.join(root, 'apps/macos/Sources/NativeOrchestration.swift'), 'utf8');
+    const folders = readFileSync(path.join(root, 'apps/macos/Sources/FolderAssociation.swift'), 'utf8');
     const settings = readFileSync(path.join(root, 'apps/macos/Sources/ProductSettings.swift'), 'utf8');
     const status = readFileSync(path.join(root, 'apps/macos/Sources/ProductStatus.swift'), 'utf8');
     const plist = readFileSync(path.join(root, 'apps/macos/Info.plist'), 'utf8');
@@ -48,6 +49,11 @@ describe('native ChatGPT and Cursor handoff', () => {
     expect(orchestration).toContain('Cursor publishes no Agent conversation id');
     expect(orchestration).toContain('does not create a ChatGPT project');
     expect(orchestration).toContain('pressExactChatGPTProject');
+    expect(orchestration).toContain('folderLabel');
+    expect(orchestration).toContain('directoryURL');
+    expect(folders).toContain('pickerStart');
+    expect(folders).toContain('homeDirectoryForCurrentUser');
+    expect(product).toContain('folderLabel');
     expect(app).toContain('refreshAccessibilityTrust');
     expect(app).toContain('applicationDidBecomeActive');
     expect(product).toContain('Activity');
@@ -163,5 +169,23 @@ describe('native ChatGPT and Cursor handoff', () => {
       { timeout: 60_000 },
     );
     expect(execFileSync(binary, { encoding: 'utf8', timeout: 10_000 }).trim()).toBe('conversation-match-ok');
+  });
+
+  it('labels a Cursor folder with its parent and starts the picker from a real directory', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'contextbridge-folder-'));
+    const binary = path.join(dir, 'folder-association-check');
+    execFileSync(
+      'swiftc',
+      [
+        '-O',
+        '-parse-as-library',
+        '-o',
+        binary,
+        path.join(root, 'apps/macos/Sources/FolderAssociation.swift'),
+        path.join(root, 'apps/macos/Tests/FolderAssociationCheck.swift'),
+      ],
+      { timeout: 60_000 },
+    );
+    expect(execFileSync(binary, { encoding: 'utf8', timeout: 10_000 }).trim()).toBe('folder-association-ok');
   });
 });
