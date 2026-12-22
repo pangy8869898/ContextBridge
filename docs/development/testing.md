@@ -35,9 +35,9 @@ Run these yourself. Record the date and the result in [integration results](../v
 3. **Draft.** Ask the application to call `save_interaction_draft`. Confirm the new record is `draft` and attributed to that client.
 4. **Revocation.** Revoke the session, then ask for retrieval again. Expect `SESSION_INACTIVE`.
 5. **Transfer.** Approve the draft, activate a session for a second application, and retrieve it there.
-6. **Native handoff.** Select harmless text, choose a disposable project, and run Send to Cursor or Send to ChatGPT. Confirm the stored text, destination, and whether the result was copied or inserted. Do not press Send. Success is insertion only after the destination composer has been read back.
-7. **Latest response and return.** Run Send Latest Response. If the latest completed response cannot be identified, confirm that selected-text transfer is still offered. Approve a task result, then run Return Task Result. Confirm that ChatGPT insertion is refused when the original conversation cannot be verified.
-8. **Composer insertion live check.** With ChatGPT and Cursor open on disposable empty composers, compile `apps/macos/Sources/ComposerDraft.swift`, `apps/macos/Sources/ComposerInsertion.swift`, and `apps/macos/Tests/ComposerInsertionLive.swift`, then run the binary with `--live`. The check restores each composer and never presses Send.
+6. **Native handoff.** Choose a disposable project, then run Send to Cursor and Return to ChatGPT. Confirm the stored ChatGPT response, the associated Cursor report, and whether each delivery was copied or inserted. Do not press Send. Success is insertion only after the destination composer has been read back.
+7. **Latest response and return.** Confirm that Send to Cursor uses the latest completed ChatGPT response and that Return to ChatGPT uses the latest completed Cursor report. Confirm that ChatGPT insertion is refused when the originating conversation cannot be verified. Returning a report does not approve project memory.
+8. **Latest-response live check.** With ChatGPT and Cursor open on completed replies, compile `apps/macos/Sources/ComposerDraft.swift`, `apps/macos/Sources/AXSupport.swift`, `apps/macos/Sources/ComposerInsertion.swift`, `apps/macos/Sources/LatestResponse.swift`, and `apps/macos/Tests/LatestResponseLive.swift`, then run the binary with `--live`. The check restores each composer and never presses Send. Repeat the older synthetic composer-insertion live check only if a regression is suspected.
 
 ## Formatting and lint
 

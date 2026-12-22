@@ -32,49 +32,115 @@ extension ContextModel {
   }
 
   func sendToCursor(explicit: String? = nil) async {
-    await sendHandoff(destination: "cursor", explicit: explicit, latest: false)
-  }
-
-  func sendToChatGPT(explicit: String? = nil) async {
-    await sendHandoff(destination: "chatgpt", explicit: explicit, latest: false)
-  }
-
-  func sendLatestResponse() async {
-    let source = NativeBridge.sourceClient(for: NativeBridge.frontmostBundleId())
-    if source == "chatgpt" {
-      await sendHandoff(destination: "cursor", explicit: nil, latest: true)
-    } else if source == "cursor" {
-      await sendHandoff(destination: "chatgpt", explicit: nil, latest: true)
+    guard let projectId = selectedProjectId else {
+      notice = "Select a project first."
+      return
+    }
+    let captured: (text: String, origin: String)?
+    if let explicit, !explicit.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+      captured = (explicit, "selection")
+    } else if let latestText = await captureLatest(from: .chatgpt) {
+      captured = (latestText, "latest")
     } else {
-      notice = "Bring ChatGPT or Cursor forward, then send the latest response. Selected-text transfer is still available."
+      let detail = LatestResponse.lastFailure.isEmpty ? "" : " \(LatestResponse.lastFailure)"
+      notice = "The latest completed ChatGPT response could not be identified.\(detail) Wait until the reply finishes, then try Send to Cursor again."
+      return
+    }
+    guard let captured else { return }
+    await perform {
+      let sourceBinding = self.linkedBinding("chatgpt")
+      let handoff = try await self.api.createHandoff(
+        projectId: projectId,
+        sourceClient: "chatgpt",
+        destinationClient: "cursor",
+        text: captured.text,
+        conversationId: sourceBinding?.externalRef,
+        bindingId: sourceBinding?.id
+      )
+      let delivery = await self.deliver(
+        text: handoff.text,
+        destination: "cursor",
+        conversationId: nil,
+        requireConversation: false
+      )
+      _ = try await self.api.recordHandoffDelivery(
+        handoffId: handoff.id,
+        status: delivery.status,
+        mechanism: delivery.mechanism
+      )
+      self.notice = delivery.notice
     }
   }
 
-  func returnTaskResult() async {
+  func sendToChatGPT(explicit: String? = nil) async {
+    await sendSelected(destination: "chatgpt", explicit: explicit)
+  }
+
+  func sendLatestResponse() async {
+    await sendToCursor()
+  }
+
+  func returnToChatGPT() async {
     guard let projectId = selectedProjectId else {
       notice = "Select a project first."
       return
     }
     await perform {
       let handoffs = try await self.api.handoffs(projectId: projectId)
-      guard let task = handoffs.first(where: { $0.resultStatus == "approved" && ($0.resultText?.isEmpty == false) }) else {
-        self.notice = "No approved task result is ready to return. Approve the Cursor result first."
+      guard let task = handoffs.first(where: {
+        $0.sourceClient == "chatgpt" && $0.destinationClient == "cursor" && !$0.text.isEmpty
+      }) else {
+        self.notice = "Send a ChatGPT response to Cursor first. Return to ChatGPT uses that originating conversation."
         return
       }
-      let text = task.resultText ?? ""
+      guard let report = await self.captureLatest(from: .cursor) else {
+        let detail = LatestResponse.lastFailure.isEmpty ? "" : " \(LatestResponse.lastFailure)"
+        self.notice = "The latest completed Cursor report could not be identified.\(detail) Wait until the Agent finishes, then try Return to ChatGPT again."
+        return
+      }
+      _ = try await self.api.saveHandoffResult(handoffId: task.id, text: report)
+      let conversationId = task.conversationId ?? self.linkedBinding("chatgpt")?.externalRef
+      if let conversationId, !conversationId.isEmpty {
+        let delivery = await self.deliver(
+          text: report,
+          destination: "chatgpt",
+          conversationId: conversationId,
+          requireConversation: true
+        )
+        _ = try await self.api.recordHandoffDelivery(
+          handoffId: task.id,
+          status: delivery.status,
+          mechanism: delivery.mechanism
+        )
+        self.notice = delivery.notice
+        return
+      }
+      let visible = await Task.detached(priority: .userInitiated) {
+        LatestResponse.conversationContains(task.text, destination: .chatgpt)
+      }.value
+      guard visible else {
+        self.copyToClipboard(report)
+        NativeBridge.activate(bundleIds: NativeBridge.chatgptBundles)
+        self.notice = "The originating ChatGPT conversation could not be verified. The Cursor report is on the clipboard. Open the original conversation and paste it yourself. Send was not pressed."
+        return
+      }
       let delivery = await self.deliver(
-        text: text,
+        text: report,
         destination: "chatgpt",
-        conversationId: task.conversationId ?? self.linkedBinding("chatgpt")?.externalRef,
-        requireConversation: true
+        conversationId: nil,
+        requireConversation: false
       )
       _ = try await self.api.recordHandoffDelivery(
         handoffId: task.id,
         status: delivery.status,
         mechanism: delivery.mechanism
       )
-      self.notice = delivery.notice
+      self.notice = delivery.notice + " The Cursor report was associated with the originating ChatGPT handoff. Project memory was not approved."
     }
+  }
+
+  func returnTaskResult() async {
+    await returnToChatGPT()
   }
 
   func approveLatestTaskResult() async {
@@ -89,7 +155,7 @@ extension ContextModel {
         return
       }
       _ = try await self.api.approveHandoffResult(handoffId: task.id)
-      self.notice = "Approved the task result. Return Task Result can deliver it to ChatGPT."
+      self.notice = "Approved the task result for project memory. Return to ChatGPT does not require this approval."
     }
   }
 
@@ -118,31 +184,16 @@ extension ContextModel {
     }
   }
 
-  private func sendHandoff(destination: String, explicit: String?, latest: Bool) async {
+  private func sendSelected(destination: String, explicit: String?) async {
     guard let projectId = selectedProjectId else {
       notice = "Select a project first."
       return
     }
-    let source = destination == "cursor" ? "chatgpt" : "cursor"
-    let captured: (text: String, origin: String)?
-    if latest {
-      let bundles = source == "chatgpt" ? NativeBridge.chatgptBundles : NativeBridge.cursorBundles
-      if let latestText = NativeBridge.latestCompletedResponse(from: bundles) {
-        captured = (latestText, "latest")
-      } else if let fallback = captureTransferText(explicit: explicit) {
-        captured = fallback
-        notice = "The latest completed response could not be identified reliably. Using the current selection or clipboard."
-      } else {
-        notice = "The latest completed response could not be identified. Select the response, or copy it, and try again."
-        return
-      }
-    } else {
-      captured = captureTransferText(explicit: explicit)
-    }
-    guard let captured else {
+    guard let captured = captureTransferText(explicit: explicit) else {
       notice = "Select the response or report first. If Accessibility cannot read the selection, copy it and run the action again."
       return
     }
+    let source = destination == "cursor" ? "chatgpt" : "cursor"
     await perform {
       let sourceBinding = source == "chatgpt" ? self.linkedBinding("chatgpt") : self.linkedBinding("cursor")
       let destinationBinding = destination == "chatgpt" ? self.linkedBinding("chatgpt") : self.linkedBinding("cursor")
@@ -171,6 +222,12 @@ extension ContextModel {
     }
   }
 
+  private func captureLatest(from destination: ComposerDestination) async -> String? {
+    await Task.detached(priority: .userInitiated) {
+      LatestResponse.capture(from: destination)
+    }.value
+  }
+
   private func deliver(
     text: String,
     destination: String,
@@ -178,8 +235,10 @@ extension ContextModel {
     requireConversation: Bool
   ) async -> (status: String, mechanism: String, notice: String) {
     if destination == "cursor" {
-      NativeBridge.activate(bundleIds: NativeBridge.cursorBundles)
-      switch NativeBridge.insert(into: NativeBridge.cursorBundles, text: text) {
+      let result = await Task.detached(priority: .userInitiated) {
+        NativeBridge.insert(into: NativeBridge.cursorBundles, text: text)
+      }.value
+      switch result {
       case .inserted:
         return (
           "inserted",
@@ -211,15 +270,16 @@ extension ContextModel {
     if let conversationId, !conversationId.isEmpty {
       NativeBridge.open(URL(string: "codex://threads/\(conversationId)")!)
       try? await Task.sleep(nanoseconds: 500_000_000)
-    } else {
-      NativeBridge.activate(bundleIds: NativeBridge.chatgptBundles)
     }
-    switch NativeBridge.insert(
-      into: NativeBridge.chatgptBundles,
-      text: text,
-      conversationId: conversationId,
-      requireConversation: requireConversation
-    ) {
+    let result = await Task.detached(priority: .userInitiated) {
+      NativeBridge.insert(
+        into: NativeBridge.chatgptBundles,
+        text: text,
+        conversationId: conversationId,
+        requireConversation: requireConversation
+      )
+    }.value
+    switch result {
     case .inserted:
       return (
         "inserted",

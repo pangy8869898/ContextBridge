@@ -25,6 +25,7 @@ export {
   getHandoff,
   listHandoffs,
   recordHandoffDelivery,
+  saveLocalHandoffResult,
 } from './handoff.js';
 export type {
   McpPrincipal,

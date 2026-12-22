@@ -35,22 +35,18 @@ struct HotKeySpec: Equatable {
 
 enum HotKeyAction: UInt32, CaseIterable, Identifiable {
   case sendToCursor = 1
-  case sendToChatGPT = 2
+  case returnToChatGPT = 2
   case saveMemory = 3
   case selectProject = 4
-  case sendLatest = 5
-  case returnResult = 6
 
   var id: UInt32 { rawValue }
 
   var title: String {
     switch self {
     case .sendToCursor: return "Send to Cursor"
-    case .sendToChatGPT: return "Send to ChatGPT"
+    case .returnToChatGPT: return "Return to ChatGPT"
     case .saveMemory: return "Save to Project Memory"
     case .selectProject: return "Current Project"
-    case .sendLatest: return "Send Latest Response"
-    case .returnResult: return "Return Task Result"
     }
   }
 
@@ -60,11 +56,9 @@ enum HotKeyAction: UInt32, CaseIterable, Identifiable {
     let modifiers = UInt32(controlKey | optionKey | cmdKey)
     switch self {
     case .sendToCursor: return HotKeySpec(key: UInt32(kVK_RightArrow), modifiers: modifiers)
-    case .sendToChatGPT: return HotKeySpec(key: UInt32(kVK_LeftArrow), modifiers: modifiers)
+    case .returnToChatGPT: return HotKeySpec(key: UInt32(kVK_LeftArrow), modifiers: modifiers)
     case .saveMemory: return HotKeySpec(key: UInt32(kVK_ANSI_S), modifiers: modifiers)
     case .selectProject: return HotKeySpec(key: UInt32(kVK_ANSI_P), modifiers: modifiers)
-    case .sendLatest: return HotKeySpec(key: UInt32(kVK_ANSI_L), modifiers: modifiers)
-    case .returnResult: return HotKeySpec(key: UInt32(kVK_ANSI_R), modifiers: modifiers)
     }
   }
 }
@@ -134,7 +128,7 @@ final class HotKeyCenter {
       guard let model else { return }
       switch HotKeyAction(rawValue: id) {
       case .sendToCursor: await model.sendToCursor()
-      case .sendToChatGPT: await model.sendToChatGPT()
+      case .returnToChatGPT: await model.returnToChatGPT()
       case .saveMemory: await model.saveSelectionToMemory()
       case .selectProject:
         NSApp.activate(ignoringOtherApps: true)
@@ -143,8 +137,6 @@ final class HotKeyCenter {
         model.showWorkspaceExperiment = false
         let name = model.selectedProject?.name ?? "none"
         model.notice = "Current project: \(name). Select another project in this window if needed."
-      case .sendLatest: await model.sendLatestResponse()
-      case .returnResult: await model.returnTaskResult()
       case nil:
         break
       }

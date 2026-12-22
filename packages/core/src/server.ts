@@ -56,6 +56,7 @@ import {
   listHandoffReceipts,
   listHandoffs,
   recordHandoffDelivery,
+  saveLocalHandoffResult,
 } from './handoff.js';
 import { adapterReports } from './adapters.js';
 import { ContextStore, type NewMessageInput } from './store.js';
@@ -837,6 +838,20 @@ async function route(
   const handoffReceipts = match(pathname, /^\/api\/v1\/handoffs\/([^/]+)\/receipts$/);
   if (handoffReceipts && method === 'GET') {
     sendJson(res, 200, listHandoffReceipts(store, decodeURIComponent(handoffReceipts[1] ?? '')));
+    return 200;
+  }
+  const handoffResult = match(pathname, /^\/api\/v1\/handoffs\/([^/]+)\/result$/);
+  if (handoffResult && method === 'POST') {
+    const body = await readJson(req);
+    sendJson(
+      res,
+      200,
+      saveLocalHandoffResult(store, {
+        handoffId: decodeURIComponent(handoffResult[1] ?? ''),
+        text: requiredString(body, 'text'),
+        confirm: body.confirm === true,
+      }),
+    );
     return 200;
   }
   const handoffApprove = match(pathname, /^\/api\/v1\/handoffs\/([^/]+)\/result\/approve$/);

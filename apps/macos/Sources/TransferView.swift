@@ -34,7 +34,7 @@ struct TransferView: View {
     VStack(alignment: .leading, spacing: 16) {
       Text("ContextBridge")
         .font(.title2.weight(.semibold))
-      Text("Send selected text between ChatGPT and Cursor. The original applications stay in their own windows.")
+      Text("Send the latest ChatGPT response to Cursor, then return the Cursor report to that ChatGPT conversation. The original applications stay in their own windows.")
         .foregroundStyle(.secondary)
 
       HStack {
@@ -58,11 +58,7 @@ struct TransferView: View {
       HStack(spacing: 10) {
         Button("Send to Cursor") { Task { await model.sendToCursor() } }
           .disabled(model.selectedProjectId == nil)
-        Button("Send to ChatGPT") { Task { await model.sendToChatGPT() } }
-          .disabled(model.selectedProjectId == nil)
-        Button("Send Latest Response") { Task { await model.sendLatestResponse() } }
-          .disabled(model.selectedProjectId == nil)
-        Button("Return Task Result") { Task { await model.returnTaskResult() } }
+        Button("Return to ChatGPT") { Task { await model.returnToChatGPT() } }
           .disabled(model.selectedProjectId == nil)
       }
       HStack(spacing: 10) {

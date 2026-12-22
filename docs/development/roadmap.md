@@ -7,7 +7,7 @@ Current status lives in the [capability matrix](../integrations/capability-matri
 - **Packets.** Immutable packets, canonical JSON hashing, the privacy scanner, file transfers, receipts, recovery, and the CLI.
 - **Core server.** The loopback HTTP API, the dashboard, and the clipboard paste box.
 - **MCP.** Streamable HTTP with sixteen tools, per-application credentials, and the stdio proxy with `--token-file`. Listing a handoff does not start an application.
-- **Native transfers.** The macOS app sends selected text between ChatGPT and Cursor, records task results, and offers Return Task Result. Composer insertion by the rebuilt app is not yet live-verified. The workspace redesign is paused.
+- **Native transfers.** The menu-bar app sends the latest completed ChatGPT response to Cursor and returns the latest Cursor report to the originating ChatGPT conversation. A trusted live check of that capture and insertion path verified both directions on 2026-12-21. ContextBridge button delivery still needs Accessibility on the current app copy. The workspace redesign is paused.
 - **Memory.** Project memory with keyword search, drafts and approval, context sessions (review, activate, expire, close, revoke), conversation bindings, and the session capture endpoint.
 - **macOS app.** The SwiftUI app over the loopback API.
 - **Live checks.** Cursor and Claude Desktop connected. Bidirectional project-memory transfer was observed, including source and approval status.

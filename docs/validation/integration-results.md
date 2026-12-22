@@ -261,7 +261,7 @@ The rebuilt transfer window was opened. Existing user projects were not modified
 - Signed-in ChatGPT or Grok chat inside the workspace panels, including conversation linking, capture, and composer insertion.
 - ContextBridge button insertion into ChatGPT or Cursor after an Accessibility grant.
 - Inserted delivery of a real ChatGPT-generated prompt into the Cursor Agent composer through the ContextBridge buttons.
-- Inserted delivery of a real Cursor execution report back into the original ChatGPT conversation.
+- Inserted delivery of a real Cursor execution report back into the original ChatGPT conversation through the ContextBridge buttons.
 - Live MCP retrieval of a pending handoff.
 
 ## 2026-12-21: verified insertion path, real texts, and Accessibility refusal
@@ -277,3 +277,15 @@ The rebuilt transfer window was opened from `/tmp` after an ad-hoc rebuild. Exis
 - Send Latest Response was not treated as reliable. Selected-text and clipboard transfer remain available.
 - Later the same day, a trusted Accessibility probe activated the open ChatGPT conversation, pressed the latest response Copy control, and recovered the exact 1213-character prompt. Reconstructing that reply from static texts produced 1197 characters and did not match the stored hash. Send was not pressed. Cursor still exposed no Copy control.
 - A trusted live check of the same composer-insertion code used by ContextBridge activated ChatGPT and Cursor in both directions. It independently verified multiline messages, preserved unsent drafts, verified long messages, refused an incorrect or unbound ChatGPT conversation, refused empty insertion, and refused a Cursor conversation-id requirement. Each success was reported only after the destination composer was read back. The composers were restored to their placeholders. Send was not pressed. The rebuilt ContextBridge app itself still reported Accessibility `permission_required`, so those live checks are not ContextBridge button delivery.
+
+## 2026-12-21: latest ChatGPT response and Cursor report
+
+A trusted live check used the same latest-response capture and composer-insertion code as ContextBridge. Existing user projects were not modified. Send was not pressed. Create Chat was not pressed.
+
+- The latest completed ChatGPT response was copied with the Copy control after `ChatGPT said:`. The recovered text was 1213 characters.
+- That response was inserted into the Cursor Agent composer and independently read back.
+- The latest completed Cursor report was copied with the last Copy message control inside the Chat transcript. The recovered text was 230 characters.
+- The originating ChatGPT conversation still showed the captured ChatGPT response. A window title was not used as a conversation id.
+- The Cursor report was inserted into the ChatGPT composer and independently read back.
+- Both composers were restored. The previous clipboard was restored after each Copy. Send was not pressed.
+- This check is not ContextBridge menu-bar button delivery. The rebuilt app still needs Accessibility on the current copy.

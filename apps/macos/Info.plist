@@ -22,6 +22,8 @@
   <string>1</string>
   <key>LSMinimumSystemVersion</key>
   <string>14.0</string>
+  <key>LSUIElement</key>
+  <true/>
   <key>NSHighResolutionCapable</key>
   <true/>
   <key>NSServices</key>
@@ -75,25 +77,10 @@
       <key>NSMenuItem</key>
       <dict>
         <key>default</key>
-        <string>Send Latest Response</string>
+        <string>Return to ChatGPT</string>
       </dict>
       <key>NSMessage</key>
-      <string>sendLatestResponse</string>
-      <key>NSPortName</key>
-      <string>ContextBridge</string>
-      <key>NSSendTypes</key>
-      <array>
-        <string>NSStringPboardType</string>
-      </array>
-    </dict>
-    <dict>
-      <key>NSMenuItem</key>
-      <dict>
-        <key>default</key>
-        <string>Return Task Result</string>
-      </dict>
-      <key>NSMessage</key>
-      <string>returnTaskResult</string>
+      <string>returnToChatGPT</string>
       <key>NSPortName</key>
       <string>ContextBridge</string>
       <key>NSSendTypes</key>

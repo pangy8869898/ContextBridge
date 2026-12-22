@@ -229,6 +229,39 @@ export function saveHandoffResult(
   return { id: draft.id, status: 'draft', handoffId: handoff.id };
 }
 
+/// Stores a Cursor execution report against the ChatGPT handoff that started the task.
+/// Pressing Return does not approve project memory.
+export function saveLocalHandoffResult(
+  store: ContextStore,
+  input: { handoffId: string; text: string; confirm: boolean },
+): Handoff {
+  if (input.confirm !== true) {
+    throw new ContextBridgeError('CONFIRMATION_REQUIRED', 'Saving a task result requires confirm: true.');
+  }
+  const handoff = getHandoff(store, input.handoffId);
+  if (handoff.sourceClient !== 'chatgpt' || handoff.destinationClient !== 'cursor') {
+    throw new ContextBridgeError('SCHEMA_INVALID', 'A return result belongs to a ChatGPT to Cursor handoff.');
+  }
+  if (input.text.length === 0) {
+    throw new ContextBridgeError('PACKET_EMPTY', 'A task result needs text.');
+  }
+  if (Buffer.byteLength(input.text, 'utf8') > MAX_PACKET_BYTES) {
+    throw new ContextBridgeError('PAYLOAD_TOO_LARGE', 'The task result exceeds the byte limit.');
+  }
+  if (handoff.resultStatus === 'approved') {
+    throw new ContextBridgeError('INVALID_STATE', 'An approved task result is not replaced.');
+  }
+  store.database
+    .prepare(
+      `UPDATE handoffs
+       SET result_text = ?, result_sha256 = ?, result_status = 'draft', result_source_client = 'cursor', updated_at = ?
+       WHERE id = ?`,
+    )
+    .run(input.text, digest(input.text), nowIso(), handoff.id);
+  addReceipt(store, handoff.id, 'cursor', 'handoff_result_saved', 'A Cursor execution report was associated with the originating ChatGPT handoff.');
+  return getHandoff(store, handoff.id);
+}
+
 export function approveHandoffResult(store: ContextStore, handoffId: string): Handoff {
   const handoff = getHandoff(store, handoffId);
   if (handoff.resultStatus !== 'draft' || !handoff.resultText) {

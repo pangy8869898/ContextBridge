@@ -23,9 +23,7 @@ struct ContextBridgeApp: App {
     }
     MenuBarExtra("ContextBridge", systemImage: "arrow.left.arrow.right") {
       Button("Send to Cursor") { Task { await appDelegate.model.sendToCursor() } }
-      Button("Send to ChatGPT") { Task { await appDelegate.model.sendToChatGPT() } }
-      Button("Send Latest Response") { Task { await appDelegate.model.sendLatestResponse() } }
-      Button("Return Task Result") { Task { await appDelegate.model.returnTaskResult() } }
+      Button("Return to ChatGPT") { Task { await appDelegate.model.returnToChatGPT() } }
       Button("Current Project") {
         NSApp.activate(ignoringOtherApps: true)
         NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
@@ -56,14 +54,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private var fallback: NSWindow?
 
   func applicationDidFinishLaunching(_ notification: Notification) {
-    NSApp.setActivationPolicy(.regular)
+    NSApp.setActivationPolicy(.accessory)
     NSApp.servicesProvider = self
     NSUpdateDynamicServices()
     HotKeyCenter.shared.install(model: model)
-    showWindows()
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
-      self?.ensureVisibleWindow()
-    }
+    Task { await model.refresh() }
   }
 
   @objc func sendToCursor(_ pboard: NSPasteboard, userData: String, error: NSErrorPointer) {
@@ -87,21 +82,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
   }
 
-  @objc func sendLatestResponse(_ pboard: NSPasteboard, userData: String, error: NSErrorPointer) {
+  @objc func returnToChatGPT(_ pboard: NSPasteboard, userData: String, error: NSErrorPointer) {
     Task { @MainActor in
-      await model.sendLatestResponse()
+      await model.returnToChatGPT()
     }
   }
 
-  @objc func returnTaskResult(_ pboard: NSPasteboard, userData: String, error: NSErrorPointer) {
-    Task { @MainActor in
-      await model.returnTaskResult()
-    }
-  }
-
-  func applicationDidBecomeActive(_ notification: Notification) {
-    showWindows()
-  }
+  func applicationDidBecomeActive(_ notification: Notification) {}
 
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
     false
@@ -1843,6 +1830,13 @@ struct CoreAPI {
 
   func handoffs(projectId: String) async throws -> [HandoffRow] {
     try await send("GET", "/api/v1/projects/\(projectId)/handoffs")
+  }
+
+  func saveHandoffResult(handoffId: String, text: String) async throws -> HandoffRow {
+    try await send("POST", "/api/v1/handoffs/\(handoffId)/result", [
+      "text": text,
+      "confirm": true,
+    ])
   }
 
   func approveHandoffResult(handoffId: String) async throws -> HandoffRow {

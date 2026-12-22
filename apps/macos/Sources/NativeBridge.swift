@@ -110,18 +110,12 @@ enum NativeBridge {
   }
 
   static func latestCompletedResponse(from bundleIds: [String]) -> String? {
-    activate(bundleIds: bundleIds)
-    waitUntilFrontmost(bundleIds)
-    guard AXIsProcessTrusted(), destinationIsFrontmost(bundleIds), let app = runningApp(bundleIds) else { return nil }
-    let axApp = AXUIElementCreateApplication(app.processIdentifier)
-    if isStreaming(axApp) { return nil }
-    if bundleIds.contains(where: chatgptBundles.contains) {
-      return copyLatestChatGPTResponse(axApp)
-    }
-    // Cursor splits a reply across short static texts and does not expose a
-    // Copy control for the latest completed response. Selected-text transfer
-    // remains the reliable path.
-    return nil
+    let destination: ComposerDestination = bundleIds.contains(where: cursorBundles.contains) ? .cursor : .chatgpt
+    return LatestResponse.capture(from: destination)
+  }
+
+  static func conversationContains(_ text: String, destination: ComposerDestination) -> Bool {
+    LatestResponse.conversationContains(text, destination: destination)
   }
 
   /// Cursor's documented prompt deeplink opens a confirmation dialog.

@@ -112,7 +112,29 @@ enum ComposerInsertion {
     return nil
   }
 
+  static func bundles(for destination: ComposerDestination) -> [String] {
+    destination == .chatgpt ? preferredChatGPTBundles() : cursorBundles
+  }
+
+  static func activateForCapture(bundleIds: [String]) {
+    activate(bundleIds: bundleIds)
+    waitUntilFrontmost(bundleIds)
+  }
+
+  static func wakeConversation(destination: ComposerDestination) {
+    let bundleIds = bundles(for: destination)
+    guard let app = runningDestination(bundleIds) else { return }
+    let axApp = AXUIElementCreateApplication(app.processIdentifier)
+    prepareAccessibility(axApp, destination: destination)
+    wakeIfNeeded(axApp, destination: destination)
+  }
+
+  static func isFrontmost(_ bundleIds: [String]) -> Bool {
+    destinationIsFrontmost(bundleIds)
+  }
+
   static func conversationVerified(_ axApp: AXUIElement, conversationId: String) -> Bool {
+    walkDeadline = AXSupport.deadline()
     var values: [String] = []
     let roots = windows(axApp)
     if roots.isEmpty {
@@ -169,6 +191,7 @@ enum ComposerInsertion {
   }
 
   private static func prepareAccessibility(_ axApp: AXUIElement, destination: ComposerDestination) {
+    AXSupport.prepare(axApp)
     if destination == .cursor {
       _ = AXUIElementSetAttributeValue(axApp, "AXManualAccessibility" as CFString, kCFBooleanTrue)
     }
@@ -295,7 +318,11 @@ enum ComposerInsertion {
     _ = AXUIElementSetAttributeValue(composers[0], kAXValueAttribute as CFString, originalRaw as CFTypeRef)
   }
 
+  private static var walkDeadline = Date.distantFuture
+
   private static func findComposers(_ axApp: AXUIElement, destination: ComposerDestination) -> [AXUIElement] {
+    walkDeadline = AXSupport.deadline()
+    AXSupport.prepare(axApp)
     var found: [AXUIElement] = []
     var focused: AnyObject?
     if AXUIElementCopyAttributeValue(axApp, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
@@ -324,7 +351,7 @@ enum ComposerInsertion {
     depth: Int,
     seen: inout Int
   ) {
-    if depth > maxDepth || seen > maxNodes { return }
+    if depth > maxDepth || seen > maxNodes || AXSupport.expired(walkDeadline) { return }
     seen += 1
     if isComposer(element, destination: destination) {
       found.append(element)
@@ -366,19 +393,7 @@ enum ComposerInsertion {
   }
 
   private static func windows(_ axApp: AXUIElement) -> [AXUIElement] {
-    var found: [AXUIElement] = []
-    var windowsValue: AnyObject?
-    if AXUIElementCopyAttributeValue(axApp, kAXWindowsAttribute as CFString, &windowsValue) == .success,
-       let windows = windowsValue as? [AXUIElement]
-    {
-      found.append(contentsOf: windows)
-    }
-    for attribute in [kAXMainWindowAttribute as String, kAXFocusedWindowAttribute as String] {
-      var value: AnyObject?
-      guard AXUIElementCopyAttributeValue(axApp, attribute as CFString, &value) == .success, let value else { continue }
-      found.append(value as! AXUIElement)
-    }
-    return unique(found)
+    AXSupport.windows(axApp)
   }
 
   private static func windowHasContent(_ window: AXUIElement) -> Bool {
@@ -386,17 +401,7 @@ enum ComposerInsertion {
   }
 
   private static func children(_ element: AXUIElement) -> [AXUIElement] {
-    var uniqueChildren: [AXUIElement] = []
-    for attribute in [kAXChildrenAttribute as String, "AXChildrenInNavigationOrder"] {
-      var value: AnyObject?
-      guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success,
-            let children = value as? [AXUIElement]
-      else { continue }
-      for child in children where !uniqueChildren.contains(where: { CFEqual($0, child) }) {
-        uniqueChildren.append(child)
-      }
-    }
-    return uniqueChildren
+    AXSupport.children(element)
   }
 
   private static func unique(_ elements: [AXUIElement]) -> [AXUIElement] {
@@ -413,7 +418,7 @@ enum ComposerInsertion {
     depth: Int,
     seen: Int
   ) {
-    if depth > maxDepth || seen > maxNodes { return }
+    if depth > maxDepth || seen > maxNodes || AXSupport.expired(walkDeadline) { return }
     for attribute in identityAttributes {
       if let value = copyString(element, attribute), !value.isEmpty {
         values.append(value)
@@ -427,13 +432,14 @@ enum ComposerInsertion {
   }
 
   private static func nodeCount(_ element: AXUIElement) -> Int {
+    walkDeadline = AXSupport.deadline()
     var seen = 0
     countNodes(element, depth: 0, seen: &seen)
     return seen
   }
 
   private static func countNodes(_ element: AXUIElement, depth: Int, seen: inout Int) {
-    if depth > maxDepth || seen > maxNodes { return }
+    if depth > maxDepth || seen > maxNodes || AXSupport.expired(walkDeadline) { return }
     seen += 1
     for child in children(element) {
       countNodes(child, depth: depth + 1, seen: &seen)
@@ -445,10 +451,6 @@ enum ComposerInsertion {
   }
 
   private static func copyString(_ element: AXUIElement, _ attribute: String) -> String? {
-    var value: AnyObject?
-    guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
-    if let text = value as? String { return text }
-    if let url = value as? URL { return url.absoluteString }
-    return nil
+    AXSupport.copyString(element, attribute)
   }
 }

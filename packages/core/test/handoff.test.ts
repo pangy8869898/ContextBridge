@@ -15,6 +15,7 @@ import {
   getHandoff,
   listHandoffReceipts,
   recordHandoffDelivery,
+  saveLocalHandoffResult,
 } from '../src/handoff.js';
 import { ContextBridgeError, ContextStore } from '../src/index.js';
 import { tempDir } from './helpers.js';
@@ -112,6 +113,17 @@ describe('native handoffs', () => {
     expect(listHandoffReceipts(store, handoff.id).some((item) => item.checkName === 'handoff_result_saved')).toBe(
       true,
     );
+    const associated = saveLocalHandoffResult(store, {
+      handoffId: handoff.id,
+      text: 'Parser landed.',
+      confirm: true,
+    });
+    expect(associated.resultStatus).toBe('draft');
+    expect(associated.resultText).toBe('Parser landed.');
+    expect(associated.resultSourceClient).toBe('cursor');
+    expect(() =>
+      saveLocalHandoffResult(store, { handoffId: handoff.id, text: 'Parser landed.', confirm: false }),
+    ).toThrow(ContextBridgeError);
     const approved = approveHandoffResult(store, handoff.id);
     expect(approved.resultStatus).toBe('approved');
     expect(approved.resultSourceClient).toBe('cursor');
