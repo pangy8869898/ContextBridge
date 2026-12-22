@@ -93,7 +93,8 @@ Errors look like `{ "error": { "code": "…", "message": "…" } }`, with no sta
 | POST   | `/api/v1/memory/files`                | `{ projectId, name, text, confirm, conversationId? }`                                                             | Project file               |
 | GET    | `/api/v1/projects/:id/conversations`  |                                                                                                                   | Conversations              |
 | POST   | `/api/v1/conversations`               | `{ projectId, clientId, title, externalRef?, workspaceId? }`                                                      | Conversation               |
-| POST   | `/api/v1/workspaces`                  | `{ projectId, clientId, externalRef, title }`                                                                     | Workspace                  |
+| GET    | `/api/v1/projects/:id/workspaces`     |                                                                                                                   | Workspaces                 |
+| POST   | `/api/v1/workspaces`                  | `{ projectId, clientId, externalRef, title, replace? }`                                                           | Workspace                  |
 | GET    | `/api/v1/projects/:id/bindings`       |                                                                                                                   | Bindings                   |
 | POST   | `/api/v1/bindings`                    | `{ projectId, clientId, label, externalRef?, workspaceRef?, conversationId? }`                                    | Binding (`unverified`)     |
 | POST   | `/api/v1/bindings/:id/update`         | `{ label?, externalRef?, workspaceRef? }`                                                                         | Binding                    |

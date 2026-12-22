@@ -50,6 +50,7 @@ A remote HTTP entry (`url` plus `headers`) is also documented by Cursor. It need
 
 ## Limits
 
+- **Workspace association.** The person chooses an existing folder. ContextBridge stores that absolute path and can ask the Cursor command-line tool to open it. A ContextBridge project is not a Cursor workspace. Opening a folder is not proof that a particular Agent chat is showing.
 - **No conversation link.** Cursor documents prompt, command, and rule deeplinks. None of them reopens an existing agent chat, and Cursor exposes no conversation id. ContextBridge cannot bind to a Cursor chat.
 - **Prompt deeplink.** On 2026-12-21 `cursor://anysphere.cursor-deeplink/prompt` opened a confirmation dialog that showed the exact prompt. Create Chat was not pressed. That dialog is not insertion into the current Agent composer.
 - **Agent composer.** When Cursor is frontmost, the Agent composer is a settable Accessibility text area with placeholder `Send follow-up`. A window walk often finds no text fields, so insertion uses the focused composer. On 2026-12-21 a trusted live check activated Cursor, preserved an unsent draft, inserted multiline and long messages, and independently verified the composer contents. Send was never pressed. ContextBridge can insert there only after Accessibility is granted.

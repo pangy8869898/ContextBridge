@@ -121,18 +121,28 @@ export function restoreProject(store: ContextStore, id: string): void {
   store.database.prepare('UPDATE projects SET archived_at = NULL WHERE id = ?').run(id);
 }
 
+export type WorkspaceRecord = {
+  id: string;
+  projectId: string;
+  clientId: string;
+  externalRef: string;
+  title: string;
+  createdAt: string;
+};
+
 export function createWorkspace(
   store: ContextStore,
   input: { projectId: string; clientId: string; externalRef: string; title: string },
-): { id: string; projectId: string; clientId: string; externalRef: string; title: string } {
+): WorkspaceRecord {
   requireClient(input.clientId);
   requireOpenProject(store, input.projectId);
   const title = clip(input.title, 200);
-  const externalRef = clip(input.externalRef, 300);
+  const externalRef = normalizeWorkspaceRef(input.clientId, input.externalRef);
+  refuseForeignWorkspace(store, input.projectId, input.clientId, externalRef);
   const existing = one(
     store.database
       .prepare(
-        'SELECT id FROM workspaces WHERE project_id = ? AND client_id = ? AND external_ref = ?',
+        'SELECT id, created_at FROM workspaces WHERE project_id = ? AND client_id = ? AND external_ref = ?',
       )
       .get(input.projectId, input.clientId, externalRef),
   );
@@ -143,16 +153,71 @@ export function createWorkspace(
       clientId: input.clientId,
       externalRef,
       title,
+      createdAt: text(existing, 'created_at'),
     };
   }
   const id = randomUUID();
+  const createdAt = nowIso();
   store.database
     .prepare(
       `INSERT INTO workspaces (id, project_id, client_id, external_ref, title, created_at)
        VALUES (?, ?, ?, ?, ?, ?)`,
     )
-    .run(id, input.projectId, input.clientId, externalRef, title, nowIso());
-  return { id, projectId: input.projectId, clientId: input.clientId, externalRef, title };
+    .run(id, input.projectId, input.clientId, externalRef, title, createdAt);
+  return { id, projectId: input.projectId, clientId: input.clientId, externalRef, title, createdAt };
+}
+
+export function listWorkspaces(store: ContextStore, projectId: string): WorkspaceRecord[] {
+  store.getProject(projectId);
+  return many(
+    store.database
+      .prepare(
+        `SELECT id, project_id, client_id, external_ref, title, created_at
+         FROM workspaces WHERE project_id = ? ORDER BY created_at, id`,
+      )
+      .all(projectId),
+  ).map((row) => ({
+    id: text(row, 'id'),
+    projectId: text(row, 'project_id'),
+    clientId: text(row, 'client_id'),
+    externalRef: text(row, 'external_ref'),
+    title: text(row, 'title'),
+    createdAt: text(row, 'created_at'),
+  }));
+}
+
+export function replaceWorkspace(
+  store: ContextStore,
+  input: { projectId: string; clientId: string; externalRef: string; title: string },
+): WorkspaceRecord {
+  requireClient(input.clientId);
+  requireOpenProject(store, input.projectId);
+  const title = clip(input.title, 200);
+  const externalRef = normalizeWorkspaceRef(input.clientId, input.externalRef);
+  refuseForeignWorkspace(store, input.projectId, input.clientId, externalRef);
+  const current = one(
+    store.database
+      .prepare(
+        `SELECT id, created_at FROM workspaces
+         WHERE project_id = ? AND client_id = ?
+         ORDER BY created_at DESC, id DESC`,
+      )
+      .get(input.projectId, input.clientId),
+  );
+  if (current) {
+    store.database
+      .prepare('UPDATE workspaces SET external_ref = ?, title = ? WHERE id = ?')
+      .run(externalRef, title, text(current, 'id'));
+    return {
+      id: text(current, 'id'),
+      projectId: input.projectId,
+      clientId: input.clientId,
+      externalRef,
+      title,
+      createdAt: text(current, 'created_at'),
+    };
+  }
+  return createWorkspace(store, { ...input, externalRef, title });
 }
 
 export function createConversation(
@@ -773,6 +838,22 @@ export function createBinding(
       throw new ContextBridgeError(
         'BINDING_DUPLICATE',
         'That conversation is already bound to this project and application.',
+      );
+    }
+    const foreign = one(
+      store.database
+        .prepare(
+          `SELECT b.id FROM conversation_bindings b
+           JOIN projects p ON p.id = b.project_id
+           WHERE b.client_id = ? AND b.external_ref = ? AND b.project_id != ?
+             AND b.removed_at IS NULL AND p.archived_at IS NULL`,
+        )
+        .get(input.clientId, externalRef, input.projectId),
+    );
+    if (foreign) {
+      throw new ContextBridgeError(
+        'BINDING_DUPLICATE',
+        'That conversation is already bound to another open project.',
       );
     }
   }
@@ -1734,6 +1815,53 @@ function requireOpenProject(store: ContextStore, projectId: string): void {
   const project = store.getProject(projectId);
   if (project.archivedAt) {
     throw new ContextBridgeError('PROJECT_ARCHIVED', 'This project is archived.');
+  }
+}
+
+function normalizeWorkspaceRef(clientId: string, raw: string): string {
+  const externalRef = clip(raw, 300);
+  if (clientId === 'chatgpt') {
+    if (!externalRef.startsWith('name:') || externalRef.slice(5).trim().length === 0) {
+      throw new ContextBridgeError(
+        'SCHEMA_INVALID',
+        'A ChatGPT project association stores the exact project name. It is not a conversation id.',
+      );
+    }
+    return `name:${externalRef.slice(5).trim()}`;
+  }
+  if (clientId === 'cursor') {
+    if (!externalRef.startsWith('/')) {
+      throw new ContextBridgeError(
+        'SCHEMA_INVALID',
+        'A Cursor workspace association stores an absolute folder path. Cursor has no conversation id.',
+      );
+    }
+    return externalRef;
+  }
+  return externalRef;
+}
+
+function refuseForeignWorkspace(
+  store: ContextStore,
+  projectId: string,
+  clientId: string,
+  externalRef: string,
+): void {
+  const foreign = one(
+    store.database
+      .prepare(
+        `SELECT w.id FROM workspaces w
+         JOIN projects p ON p.id = w.project_id
+         WHERE w.client_id = ? AND w.external_ref = ? AND w.project_id != ?
+           AND p.archived_at IS NULL`,
+      )
+      .get(clientId, externalRef, projectId),
+  );
+  if (foreign) {
+    throw new ContextBridgeError(
+      'WORKSPACE_IN_USE',
+      'That native application environment is already associated with another open project.',
+    );
   }
 }
 

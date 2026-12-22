@@ -26,6 +26,8 @@ import {
   createContextSession,
   createConversation,
   createWorkspace,
+  listWorkspaces,
+  replaceWorkspace,
   diagnostics,
   getContextSession,
   listBindings,
@@ -518,6 +520,11 @@ async function route(
     sendJson(res, 200, listConversations(store, decodeURIComponent(conversations[1] ?? '')));
     return 200;
   }
+  const workspaces = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/workspaces$/);
+  if (workspaces && method === 'GET') {
+    sendJson(res, 200, listWorkspaces(store, decodeURIComponent(workspaces[1] ?? '')));
+    return 200;
+  }
   const projectSessions = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/context-sessions$/);
   if (projectSessions && method === 'GET') {
     sendJson(res, 200, listContextSessions(store, decodeURIComponent(projectSessions[1] ?? '')));
@@ -525,16 +532,13 @@ async function route(
   }
   if (method === 'POST' && pathname === '/api/v1/workspaces') {
     const body = await readJson(req);
-    sendJson(
-      res,
-      201,
-      createWorkspace(store, {
-        projectId: requiredString(body, 'projectId'),
-        clientId: requiredString(body, 'clientId'),
-        externalRef: requiredString(body, 'externalRef'),
-        title: requiredString(body, 'title'),
-      }),
-    );
+    const input = {
+      projectId: requiredString(body, 'projectId'),
+      clientId: requiredString(body, 'clientId'),
+      externalRef: requiredString(body, 'externalRef'),
+      title: requiredString(body, 'title'),
+    };
+    sendJson(res, 201, body.replace === true ? replaceWorkspace(store, input) : createWorkspace(store, input));
     return 201;
   }
   if (method === 'POST' && pathname === '/api/v1/conversations') {
@@ -1311,6 +1315,7 @@ function statusFor(code: string): number {
     code === 'PROJECT_ARCHIVED' ||
     code === 'BINDING_MISMATCH' ||
     code === 'BINDING_DUPLICATE' ||
+    code === 'WORKSPACE_IN_USE' ||
     code === 'DESTINATION_MISMATCH' ||
     code === 'STREAM_INCOMPLETE' ||
     code === 'UNSUPPORTED_DELIVERY'

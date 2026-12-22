@@ -20,7 +20,7 @@ enum LatestResponse {
       lastFailure = "The source application is not frontmost."
       return nil
     }
-    guard let app = NSWorkspace.shared.runningApplications.first(where: { bundleIds.contains($0.bundleIdentifier ?? "") })
+    guard let app = runningApp(bundleIds)
     else {
       lastFailure = "The source application is not running."
       return nil
@@ -50,7 +50,7 @@ enum LatestResponse {
     let bundleIds = ComposerInsertion.bundles(for: destination)
     ComposerInsertion.activateForCapture(bundleIds: bundleIds)
     guard AXIsProcessTrusted(), ComposerInsertion.isFrontmost(bundleIds),
-          let app = NSWorkspace.shared.runningApplications.first(where: { bundleIds.contains($0.bundleIdentifier ?? "") })
+          let app = runningApp(bundleIds)
     else { return nil }
     let axApp = AXUIElementCreateApplication(app.processIdentifier)
     AXSupport.prepare(axApp)
@@ -92,7 +92,7 @@ enum LatestResponse {
       lastFailure = "The source application is not frontmost."
       return false
     }
-    guard let app = NSWorkspace.shared.runningApplications.first(where: { bundleIds.contains($0.bundleIdentifier ?? "") })
+    guard let app = runningApp(bundleIds)
     else {
       lastFailure = "The source application is not running."
       return false
@@ -310,6 +310,15 @@ enum LatestResponse {
     for child in AXSupport.documentChildren(element) {
       collectIdentity(child, into: &values, deadline: deadline, depth: depth + 1, seen: &seen)
     }
+  }
+
+  private static func runningApp(_ bundleIds: [String]) -> NSRunningApplication? {
+    for bundleId in bundleIds {
+      if let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == bundleId }) {
+        return app
+      }
+    }
+    return nil
   }
 
   private static func collectText(

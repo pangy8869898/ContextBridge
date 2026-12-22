@@ -164,7 +164,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
   }
 
-  func applicationDidBecomeActive(_ notification: Notification) {}
+  func applicationDidBecomeActive(_ notification: Notification) {
+    Task { @MainActor in
+      model.refreshAccessibilityTrust()
+    }
+  }
 
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
     false
@@ -238,6 +242,12 @@ final class ContextModel: ObservableObject {
   @Published var coreDetail = "Core has not been checked."
   @Published var conversations: [ConversationRow] = []
   @Published var bindings: [BindingRow] = []
+  @Published var workspaces: [WorkspaceRow] = []
+  @Published var showConnectApplications = false
+  @Published var chatgptProjectDraft = ""
+  @Published var chatgptLinkDraft = ""
+  @Published var cursorFolderDraft = ""
+  @Published var allowNativeRestore = false
   @Published var selectedConversationId = ""
   @Published var selectedSessionId: String?
   @Published var bindingLabel = ""
@@ -349,6 +359,7 @@ final class ContextModel: ObservableObject {
         let report = try await api.diagnostics()
         clientStatus = Dictionary(uniqueKeysWithValues: report.clients.map { ($0.clientId, $0) })
         if let id = selectedProjectId { try await loadProject(id) }
+        allowNativeRestore = true
       }
       await refreshIntegrationStatus()
     } catch {
@@ -471,6 +482,7 @@ final class ContextModel: ObservableObject {
     sessions = try await api.sessions(projectId: id)
     conversations = try await api.conversations(projectId: id)
     bindings = try await api.bindings(projectId: id)
+    workspaces = try await api.workspaces(projectId: id)
     await loadRecentTasks()
     let approved = Set(messages.map(\.id))
     knownApprovedIds.formUnion(approved)
@@ -493,7 +505,8 @@ final class ContextModel: ObservableObject {
       self.selectedProjectId = project.id
       try await self.loadProject(project.id)
       self.projects = try await self.api.projects()
-      self.notice = "Created \(project.name)."
+      self.notice = "Created \(project.name). Associate a ChatGPT project, a ChatGPT conversation, and a Cursor folder. Creating this ContextBridge project did not create a ChatGPT project."
+      self.prepareConnectSheet()
     }
   }
 
@@ -886,7 +899,7 @@ final class ContextModel: ObservableObject {
     bindings.first { $0.clientId == clientId && ($0.externalRef?.isEmpty == false) }
   }
 
-  private func conversationRef(_ clientId: String, from raw: String) -> String? {
+  func conversationRef(_ clientId: String, from raw: String) -> String? {
     ConversationIdentityParser.parse(clientId: clientId, raw: raw)?.conversationId
   }
 
@@ -933,7 +946,7 @@ final class ContextModel: ObservableObject {
     NSWorkspace.shared.open(URL(fileURLWithPath: app.bundlePath))
   }
 
-  private func openExternal(_ raw: String) {
+  func openExternal(_ raw: String) {
     guard let url = URL(string: raw) else {
       notice = "The chat link could not be opened."
       return
@@ -1770,6 +1783,15 @@ struct BindingRow: Identifiable, Decodable {
   let staleAt: String?
 }
 
+struct WorkspaceRow: Identifiable, Decodable {
+  let id: String
+  let projectId: String
+  let clientId: String
+  let externalRef: String
+  let title: String
+  let createdAt: String?
+}
+
 struct DeliveryRow: Decodable {
   let state: String
 }
@@ -1886,6 +1908,20 @@ struct CoreAPI {
 
   func bindings(projectId: String) async throws -> [BindingRow] {
     try await send("GET", "/api/v1/projects/\(projectId)/bindings")
+  }
+
+  func workspaces(projectId: String) async throws -> [WorkspaceRow] {
+    try await send("GET", "/api/v1/projects/\(projectId)/workspaces")
+  }
+
+  func replaceWorkspace(projectId: String, clientId: String, externalRef: String, title: String) async throws -> WorkspaceRow {
+    try await send("POST", "/api/v1/workspaces", [
+      "projectId": projectId,
+      "clientId": clientId,
+      "externalRef": externalRef,
+      "title": title,
+      "replace": true,
+    ])
   }
 
   func capture(

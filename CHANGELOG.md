@@ -6,6 +6,7 @@ All notable changes. Dates are commit dates. Live observations with real applica
 
 ### Added
 
+- **Native associations.** A ContextBridge project can store a ChatGPT project name, a ChatGPT conversation link, and a Cursor folder. Those records stay distinct. Open ChatGPT and Open Cursor restore the stored association. ChatGPT Project creation and Cursor Agent conversation binding remain unsupported or user-assisted.
 - **Product window.** The macOS app now opens on Projects, Activity, and Settings. The selected project shows ChatGPT and Cursor status, Send to Cursor, Return to ChatGPT, recent activity, and a shared-memory summary. Grok, Claude Desktop, WKWebView panels, and the previous management screens stay in the tree and open only from Settings → Advanced.
 - **Native task lifecycle.** Schema 10 records ChatGPT–Cursor handoffs as created, delivered, awaiting execution, result captured, result returned, completed, failed, or cancelled. Copied is not delivered. Result drafts stay separate from approved project memory.
 - **Menu-bar transfers.** The menu bar offers Current Project, Send to Cursor, Return to ChatGPT, Switch Project, Recent Activity, Open ContextBridge, Settings, and Quit. Configured shortcuts appear beside the transfer actions. Success and failure are posted as notifications.

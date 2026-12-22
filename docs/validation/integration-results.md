@@ -316,3 +316,18 @@ The redesigned signed bundle was installed to `~/Applications/ContextBridge.app`
 - After relaunch, the previously selected project and the approved disposable memory were still present.
 - Light and dark appearance both rendered the project window. The window remained usable at the minimum size.
 - This Mac still has no codesigning identity. Rebuilding the ad-hoc signed app dropped the Accessibility grant. The app does not change that setting.
+
+## 2026-12-22: native association baseline and installed-app crash
+
+Existing user ChatGPT projects and ContextBridge projects were not modified. No ChatGPT project was created. Send was not pressed.
+
+- ChatGPT and Cursor were installed and running. The installed ContextBridge copy was ad-hoc signed. This Mac still had no codesigning identity. The Core reported schema migration 10.
+- Official ChatGPT commands still document conversation and local-workspace links. No ChatGPT Project deep link is documented. The live ChatGPT window showed a Projects section. ChatGPT Accessibility often exposed only a sparse window tree.
+- Cursor CLI help documented opening a folder path. Cursor still has no Agent conversation id.
+- The installed ContextBridge window listed existing projects and Activity. An Accessibility press of the Settings sidebar button crashed the installed app. The crash was a null dereference during SwiftUI button handling. The app was not rebuilt until the association milestone was ready.
+- Automated tests now persist distinct ChatGPT project names and Cursor folders, refuse the same association on another open project, and refuse the same ChatGPT conversation on another open project. Those tests are not live application results.
+- The rebuilt installed app showed Open ChatGPT, Open Cursor, Connect applications, and the native-association summary. The Connect applications sheet distinguished a ContextBridge project from a ChatGPT project, a ChatGPT conversation, a Cursor workspace, and a Cursor Agent conversation. Skip closed the sheet. No association was saved on an existing project.
+- The first installed-app Open ChatGPT check brought ChatGPT Classic forward. The destination lookup was then changed to prefer the newer ChatGPT app. After the second install, Open ChatGPT brought the newer ChatGPT app forward, and Open Cursor brought Cursor forward. No project name or conversation link was associated, so restoration was not tested. Send was not pressed.
+- After the sidebar style change, an Accessibility press of Settings left the rebuilt app running. The previous installed copy had crashed on that press.
+- Accessibility remained required on the rebuilt ad-hoc copy.
+- Product acceptance status is in [product acceptance](product-acceptance.md).

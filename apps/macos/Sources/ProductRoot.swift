@@ -34,6 +34,10 @@ struct ProductRoot: View {
         model.showCreateProject = false
       }
     }
+    .sheet(isPresented: $model.showConnectApplications) {
+      ConnectApplicationsSheet()
+        .environmentObject(model)
+    }
     .sheet(isPresented: $model.showRenameProject) {
       ProjectNameSheet(
         title: "Rename Project",
@@ -88,10 +92,14 @@ struct ProductRoot: View {
     }
     .onChange(of: model.selectedProjectId) { _, id in
       guard let id else { return }
+      let shouldRestore = model.allowNativeRestore
       model.productArea = "project"
       Task {
         try? await model.loadProject(id)
         await model.loadRecentTasks()
+        if shouldRestore {
+          model.restoreNativeEnvironments()
+        }
       }
     }
   }
@@ -130,7 +138,7 @@ struct ProductSidebar: View {
         } label: {
           Label("Activity", systemImage: "clock")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.borderless)
         .foregroundStyle(model.productArea == "activity" ? Color.accentColor : Color.primary)
 
         Button {
@@ -139,14 +147,14 @@ struct ProductSidebar: View {
         } label: {
           Label("New Project", systemImage: "plus")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.borderless)
 
         Button {
           openSettings()
         } label: {
           Label("Settings", systemImage: "gearshape")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.borderless)
 
         Menu {
           Toggle("Show archived projects", isOn: $model.showArchivedProjects)
@@ -217,18 +225,28 @@ struct ProjectDetailView: View {
         }
 
         VStack(alignment: .leading, spacing: 10) {
-          appStatusRow(NativePresence.status(
-            kind: .chatgpt,
-            accessibilityTrusted: model.accessibility == "trusted",
-            projectSelected: model.selectedProjectId != nil && model.selectedProject?.archivedAt == nil
-          ))
-          appStatusRow(NativePresence.status(
-            kind: .cursor,
-            accessibilityTrusted: model.accessibility == "trusted",
-            projectSelected: model.selectedProjectId != nil && model.selectedProject?.archivedAt == nil
-          ))
+          appStatusRow(
+            NativePresence.status(
+              kind: .chatgpt,
+              accessibilityTrusted: model.accessibility == "trusted",
+              projectSelected: model.selectedProjectId != nil && model.selectedProject?.archivedAt == nil
+            ),
+            openTitle: "Open ChatGPT",
+            open: { model.openAssociatedChatGPT() }
+          )
+          appStatusRow(
+            NativePresence.status(
+              kind: .cursor,
+              accessibilityTrusted: model.accessibility == "trusted",
+              projectSelected: model.selectedProjectId != nil && model.selectedProject?.archivedAt == nil
+            ),
+            openTitle: "Open Cursor",
+            open: { model.openAssociatedCursor() }
+          )
         }
         .id(statusEpoch)
+
+        associationSummary
 
         HStack(spacing: 12) {
           Button("Send to Cursor") { Task { await model.sendToCursor() } }
@@ -238,6 +256,8 @@ struct ProjectDetailView: View {
           Button("Return to ChatGPT") { Task { await model.returnToChatGPT() } }
             .buttonStyle(.bordered)
             .controlSize(.large)
+            .disabled(!canTransfer)
+          Button("Connect applications") { model.prepareConnectSheet() }
             .disabled(!canTransfer)
         }
 
@@ -280,7 +300,7 @@ struct ProjectDetailView: View {
     .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
   }
 
-  private func appStatusRow(_ status: NativeAppStatus) -> some View {
+  private func appStatusRow(_ status: NativeAppStatus, openTitle: String, open: @escaping () -> Void) -> some View {
     HStack(alignment: .firstTextBaseline, spacing: 10) {
       Circle()
         .fill(statusColor(status.state))
@@ -296,7 +316,38 @@ struct ProjectDetailView: View {
           .font(.caption)
           .foregroundStyle(.secondary)
       }
+      Spacer()
+      Button(openTitle, action: open)
+        .disabled(!canTransfer)
     }
+  }
+
+  private var associationSummary: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text("Native associations")
+        .font(.headline)
+      Text(chatgptAssociationLine)
+        .font(.callout)
+        .foregroundStyle(.secondary)
+      Text(cursorAssociationLine)
+        .font(.callout)
+        .foregroundStyle(.secondary)
+    }
+  }
+
+  private var chatgptAssociationLine: String {
+    let project = model.chatgptProjectName().map { "ChatGPT project: \($0)" } ?? "ChatGPT project: not associated"
+    let conversation = model.linkedBinding("chatgpt") == nil
+      ? "ChatGPT conversation: not linked"
+      : "ChatGPT conversation: linked"
+    return "\(project). \(conversation)."
+  }
+
+  private var cursorAssociationLine: String {
+    if let path = model.cursorFolderPath() {
+      return "Cursor workspace: \(NativeOrchestration.folderTitle(path)). Cursor Agent conversation: unsupported."
+    }
+    return "Cursor workspace: not associated. Cursor Agent conversation: unsupported."
   }
 
   private func statusColor(_ state: String) -> Color {
@@ -535,6 +586,40 @@ struct ActivityView: View {
 
   private func loadReceipts(_ id: String) async {
     receipts[id] = (try? await model.api.receipts(handoffId: id)) ?? []
+  }
+}
+
+struct ConnectApplicationsSheet: View {
+  @EnvironmentObject private var model: ContextModel
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 16) {
+      Text("Connect applications")
+        .font(.title2.weight(.semibold))
+      Text("A ContextBridge project is not a ChatGPT project, a ChatGPT conversation, a Cursor workspace, or a Cursor Agent conversation. Create the ChatGPT project in ChatGPT yourself, then type its exact name. ContextBridge does not create ChatGPT projects.")
+        .foregroundStyle(.secondary)
+      TextField("ChatGPT project name", text: $model.chatgptProjectDraft)
+        .textFieldStyle(.roundedBorder)
+      TextField("ChatGPT conversation link", text: $model.chatgptLinkDraft)
+        .textFieldStyle(.roundedBorder)
+      HStack {
+        Text(model.cursorFolderDraft.isEmpty ? "No Cursor folder chosen" : NativeOrchestration.folderTitle(model.cursorFolderDraft))
+          .foregroundStyle(.secondary)
+        Spacer()
+        Button("Choose Cursor folder") { model.chooseCursorFolder() }
+      }
+      Text("Cursor has no Agent conversation id. Associating a folder does not bind a chat.")
+        .font(.caption)
+        .foregroundStyle(.secondary)
+      HStack {
+        Spacer()
+        Button("Skip") { model.showConnectApplications = false }
+        Button("Save associations") { Task { await model.saveNativeAssociations() } }
+          .keyboardShortcut(.defaultAction)
+      }
+    }
+    .padding(24)
+    .frame(width: 460)
   }
 }
 

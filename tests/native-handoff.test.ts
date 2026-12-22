@@ -19,6 +19,7 @@ describe('native ChatGPT and Cursor handoff', () => {
     const draft = readFileSync(path.join(root, 'apps/macos/Sources/ComposerDraft.swift'), 'utf8');
     const view = readFileSync(path.join(root, 'apps/macos/Sources/TransferView.swift'), 'utf8');
     const product = readFileSync(path.join(root, 'apps/macos/Sources/ProductRoot.swift'), 'utf8');
+    const orchestration = readFileSync(path.join(root, 'apps/macos/Sources/NativeOrchestration.swift'), 'utf8');
     const settings = readFileSync(path.join(root, 'apps/macos/Sources/ProductSettings.swift'), 'utf8');
     const status = readFileSync(path.join(root, 'apps/macos/Sources/ProductStatus.swift'), 'utf8');
     const plist = readFileSync(path.join(root, 'apps/macos/Info.plist'), 'utf8');
@@ -38,7 +39,17 @@ describe('native ChatGPT and Cursor handoff', () => {
     expect(view).toContain('ProductRoot()');
     expect(product).toContain('Send to Cursor');
     expect(product).toContain('Return to ChatGPT');
+    expect(product).toContain('Open ChatGPT');
+    expect(product).toContain('Open Cursor');
+    expect(product).toContain('Connect applications');
     expect(product).toContain('New Project');
+    expect(product).toContain('buttonStyle(.borderless)');
+    expect(orchestration).toContain('name:');
+    expect(orchestration).toContain('Cursor publishes no Agent conversation id');
+    expect(orchestration).toContain('does not create a ChatGPT project');
+    expect(orchestration).toContain('pressExactChatGPTProject');
+    expect(app).toContain('refreshAccessibilityTrust');
+    expect(app).toContain('applicationDidBecomeActive');
     expect(product).toContain('Activity');
     expect(product).toContain('Conversation not verified');
     expect(product).not.toContain('Grok');
@@ -50,6 +61,9 @@ describe('native ChatGPT and Cursor handoff', () => {
     expect(status).toContain('Ready for transfer');
     expect(status).toContain('Permission required');
     expect(status).toContain('A running application is not a connection');
+    expect(bridge).toContain('preferredBundles');
+    expect(bridge).toContain('com.openai.codex');
+    expect(bridge).toContain('for bundleId in bundleIds');
     expect(bridge).toContain('components.scheme = "cursor"');
     expect(bridge).toContain('anysphere.cursor-deeplink');
     expect(bridge).toContain('Create chat with prompt');

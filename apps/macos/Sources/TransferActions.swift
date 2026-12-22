@@ -294,6 +294,10 @@ extension ContextModel {
     requireConversation: Bool
   ) async -> (status: String, mechanism: String, notice: String) {
     if destination == "cursor" {
+      if cursorFolderPath() != nil {
+        _ = NativeOrchestration.openCursorWorkspace(cursorFolderPath()!)
+        try? await Task.sleep(nanoseconds: 400_000_000)
+      }
       let result = await Task.detached(priority: .userInitiated) {
         NativeBridge.insert(into: NativeBridge.cursorBundles, text: text)
       }.value
@@ -329,6 +333,9 @@ extension ContextModel {
     if let conversationId, !conversationId.isEmpty {
       NativeBridge.open(URL(string: "codex://threads/\(conversationId)")!)
       try? await Task.sleep(nanoseconds: 500_000_000)
+    } else if let name = chatgptProjectName() {
+      _ = NativeOrchestration.openChatGPTProject(named: name)
+      try? await Task.sleep(nanoseconds: 400_000_000)
     }
     let result = await Task.detached(priority: .userInitiated) {
       NativeBridge.insert(
