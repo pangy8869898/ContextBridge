@@ -1,6 +1,6 @@
 # Continuation checkpoint
 
-Last update: 2026-12-22. Branch `cursor/workspace-redesign`. Latest local commit `f4414e0`. Display version `v0.1.0-alpha.1`. The product is not Alpha-ready.
+Last update: 2026-12-22. Branch `cursor/workspace-redesign`. Read `git log` for the newest commit. Evidence commit `f4414e0`. Notice-fix commit `1517d3c`. Display version `v0.1.0-alpha.1`. The product is not Alpha-ready.
 
 ## What is true
 
