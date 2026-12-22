@@ -97,14 +97,19 @@ enum ComposerInsertion {
 
   static func readComposer(destination: ComposerDestination) -> String? {
     let bundleIds = destination == .chatgpt ? preferredChatGPTBundles() : cursorBundles
-    activate(bundleIds: bundleIds)
-    waitUntilFrontmost(bundleIds)
-    guard destinationIsFrontmost(bundleIds), let app = destinationApp(bundleIds) else { return nil }
-    let axApp = AXUIElementCreateApplication(app.processIdentifier)
-    prepareAccessibility(axApp, destination: destination)
-    wakeIfNeeded(axApp, destination: destination)
-    waitUntilComposer(axApp, destination: destination)
-    return independentReadback(bundleIds: bundleIds, destination: destination)
+    for _ in 0..<3 {
+      activate(bundleIds: bundleIds)
+      waitUntilFrontmost(bundleIds)
+      guard destinationIsFrontmost(bundleIds), let app = destinationApp(bundleIds) else { continue }
+      let axApp = AXUIElementCreateApplication(app.processIdentifier)
+      prepareAccessibility(axApp, destination: destination)
+      wakeIfNeeded(axApp, destination: destination)
+      waitUntilComposer(axApp, destination: destination)
+      if let value = independentReadback(bundleIds: bundleIds, destination: destination) {
+        return value
+      }
+    }
+    return nil
   }
 
   static func conversationVerified(_ axApp: AXUIElement, conversationId: String) -> Bool {
@@ -128,18 +133,21 @@ enum ComposerInsertion {
   }
 
   private static func activate(bundleIds: [String]) {
-    if let app = destinationApp(bundleIds) {
-      app.unhide()
-      _ = app.activate()
-      waitUntilFrontmost(bundleIds, attempts: 8)
+    for _ in 0..<4 {
+      if let app = runningDestination(bundleIds) {
+        app.unhide()
+        _ = app.activate()
+        waitUntilFrontmost(bundleIds, attempts: 8)
+        if destinationIsFrontmost(bundleIds) { return }
+      }
+      // NSRunningApplication.activate() can return true without bringing a
+      // background app forward. Opening the application bundle does activate it.
+      if let url = applicationURL(bundleIds) {
+        NSWorkspace.shared.open(url)
+      }
+      waitUntilFrontmost(bundleIds, attempts: 10)
       if destinationIsFrontmost(bundleIds) { return }
     }
-    // NSRunningApplication.activate() can return true without bringing a
-    // background app forward. Opening the application bundle does activate it.
-    if let url = applicationURL(bundleIds) {
-      NSWorkspace.shared.open(url)
-    }
-    waitUntilFrontmost(bundleIds)
   }
 
   private static func applicationURL(_ bundleIds: [String]) -> URL? {
@@ -191,6 +199,10 @@ enum ComposerInsertion {
   private static func waitUntilFrontmost(_ bundleIds: [String], attempts: Int = 20) {
     for _ in 0..<attempts {
       if destinationIsFrontmost(bundleIds) { return }
+      if let app = runningDestination(bundleIds) {
+        app.unhide()
+        _ = app.activate()
+      }
       pause(0.15)
     }
   }
@@ -204,20 +216,20 @@ enum ComposerInsertion {
   }
 
   /// Command-line tools do not always refresh NSWorkspace.frontmostApplication
-  /// until the run loop is pumped. isActive and the Accessibility focused app
-  /// are independent checks that the destination is actually in front.
+  /// until the run loop is pumped. The menu bar owner and the Accessibility
+  /// focused application are independent checks that the destination is in front.
+  /// NSRunningApplication.isActive is not used alone, because it can stay true
+  /// after another app has already come forward.
   private static func destinationIsFrontmost(_ bundleIds: [String]) -> Bool {
     pumpRunLoop()
-    if let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier, bundleIds.contains(front) {
-      return true
-    }
+    if axFocusedApplicationMatches(bundleIds) { return true }
     if let menu = NSWorkspace.shared.menuBarOwningApplication?.bundleIdentifier, bundleIds.contains(menu) {
-      return true
+      return axFocusedBundleId() == nil
     }
-    if let app = runningDestination(bundleIds), app.isActive {
-      return true
+    if let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier, bundleIds.contains(front) {
+      return axFocusedBundleId() == nil
     }
-    return axFocusedApplicationMatches(bundleIds)
+    return false
   }
 
   private static func destinationApp(_ bundleIds: [String]) -> NSRunningApplication? {
@@ -237,17 +249,19 @@ enum ComposerInsertion {
   }
 
   private static func axFocusedApplicationMatches(_ bundleIds: [String]) -> Bool {
+    guard let id = axFocusedBundleId() else { return false }
+    return bundleIds.contains(id)
+  }
+
+  private static func axFocusedBundleId() -> String? {
     let system = AXUIElementCreateSystemWide()
     var focused: AnyObject?
     guard AXUIElementCopyAttributeValue(system, kAXFocusedApplicationAttribute as CFString, &focused) == .success,
           let focused
-    else { return false }
+    else { return nil }
     var pid: pid_t = 0
-    guard AXUIElementGetPid(focused as! AXUIElement, &pid) == .success,
-          let app = NSRunningApplication(processIdentifier: pid),
-          let id = app.bundleIdentifier
-    else { return false }
-    return bundleIds.contains(id)
+    guard AXUIElementGetPid(focused as! AXUIElement, &pid) == .success else { return nil }
+    return NSRunningApplication(processIdentifier: pid)?.bundleIdentifier
   }
 
   private static func pause(_ seconds: TimeInterval) {

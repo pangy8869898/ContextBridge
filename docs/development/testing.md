@@ -15,7 +15,7 @@ The suite is 99 tests. That count passed when last run on 2026-12-21. Bidirectio
 | Root `tests/no-model-runtime.test.ts` | 1     | 2     | No model, embedding, or provider SDK dependency. No provider call, vendor CLI spawn, or private ChatGPT API.                                       |
 | Root `tests/host-probe.test.ts`       | 1     | 1     | Host process listing stays off the UI thread, a large listing finishes, and a stuck command times out. Copy after revoke stays disabled in source. |
 | Root `tests/workspace-hybrid.test.ts` | 1     | 1     | Official ChatGPT and Grok web panels, isolated persistent data stores, and native Cursor orchestration stay distinct. |
-| Root `tests/native-handoff.test.ts`   | 1     | 2     | Native ChatGPT and Cursor transfers stay user-triggered and never press Send. Draft preservation and exact composer readback are checked without touching a live app. |
+| Root `tests/native-handoff.test.ts`   | 1     | 2     | Native ChatGPT and Cursor transfers stay user-triggered and never press Send. Draft preservation, Unicode, multiline text, long messages, and exact composer readback are checked without touching a live app. |
 
 The MCP tests connect a real `@modelcontextprotocol/client` to the Core over loopback. They negotiate `2025-11-25` through `initialize` and `2026-07-28` through `server/discover`. They also cover tool schemas, credential authentication and revocation, project scope, cross-client refusal, packet approval, reply drafts, session expiry, and the session target check.
 
@@ -35,8 +35,9 @@ Run these yourself. Record the date and the result in [integration results](../v
 3. **Draft.** Ask the application to call `save_interaction_draft`. Confirm the new record is `draft` and attributed to that client.
 4. **Revocation.** Revoke the session, then ask for retrieval again. Expect `SESSION_INACTIVE`.
 5. **Transfer.** Approve the draft, activate a session for a second application, and retrieve it there.
-6. **Native handoff.** Select harmless text, choose a disposable project, and run Send to Cursor or Send to ChatGPT. Confirm the stored text, destination, and whether the result was copied or inserted. Do not press Send.
+6. **Native handoff.** Select harmless text, choose a disposable project, and run Send to Cursor or Send to ChatGPT. Confirm the stored text, destination, and whether the result was copied or inserted. Do not press Send. Success is insertion only after the destination composer has been read back.
 7. **Latest response and return.** Run Send Latest Response. If the latest completed response cannot be identified, confirm that selected-text transfer is still offered. Approve a task result, then run Return Task Result. Confirm that ChatGPT insertion is refused when the original conversation cannot be verified.
+8. **Composer insertion live check.** With ChatGPT and Cursor open on disposable empty composers, compile `apps/macos/Sources/ComposerDraft.swift`, `apps/macos/Sources/ComposerInsertion.swift`, and `apps/macos/Tests/ComposerInsertionLive.swift`, then run the binary with `--live`. The check restores each composer and never presses Send.
 
 ## Formatting and lint
 

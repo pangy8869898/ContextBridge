@@ -52,7 +52,7 @@ A remote HTTP entry (`url` plus `headers`) is also documented by Cursor. It need
 
 - **No conversation link.** Cursor documents prompt, command, and rule deeplinks. None of them reopens an existing agent chat, and Cursor exposes no conversation id. ContextBridge cannot bind to a Cursor chat.
 - **Prompt deeplink.** On 2026-12-21 `cursor://anysphere.cursor-deeplink/prompt` opened a confirmation dialog that showed the exact prompt. Create Chat was not pressed. That dialog is not insertion into the current Agent composer.
-- **Agent composer.** When Cursor is frontmost, the Agent composer is a settable Accessibility text area with placeholder `Send follow-up`. A window walk often finds no text fields, so insertion uses the focused composer. ContextBridge can insert there only after Accessibility is granted. Send is never pressed.
+- **Agent composer.** When Cursor is frontmost, the Agent composer is a settable Accessibility text area with placeholder `Send follow-up`. A window walk often finds no text fields, so insertion uses the focused composer. On 2026-12-21 a trusted live check activated Cursor, preserved an unsent draft, inserted multiline and long messages, and independently verified the composer contents. Send was never pressed. ContextBridge can insert there only after Accessibility is granted.
 - **Latest response.** Cursor splits a reply across short static texts. A window walk finds no Copy control. ContextBridge does not treat that reconstruction as a reliable latest response. Selected-text transfer remains available.
 - **Status display.** MCP state becomes `connected` after the Core records an authenticated request. A handshake is not memory retrieval.
 

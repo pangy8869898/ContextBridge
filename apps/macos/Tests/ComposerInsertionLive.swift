@@ -225,7 +225,6 @@ enum ComposerInsertionLive {
       let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == bundle })
       if NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundle { return }
       if NSWorkspace.shared.menuBarOwningApplication?.bundleIdentifier == bundle { return }
-      if app?.isActive == true { return }
       NSWorkspace.shared.open(URL(fileURLWithPath: path))
       app?.activate()
       RunLoop.current.run(until: Date().addingTimeInterval(0.1))
@@ -255,15 +254,17 @@ enum ComposerInsertionLive {
           let windows = windowsValue as? [AXUIElement]
     else { return false }
     for window in windows {
-      if let composer = findComposer(window, destination: destination, depth: 0) {
+      var seen = 0
+      if let composer = findComposer(window, destination: destination, depth: 0, seen: &seen) {
         return AXUIElementSetAttributeValue(composer, kAXValueAttribute as CFString, text as CFTypeRef) == .success
       }
     }
     return false
   }
 
-  static func findComposer(_ element: AXUIElement, destination: ComposerDestination, depth: Int) -> AXUIElement? {
-    if depth > ComposerInsertion.maxDepth { return nil }
+  static func findComposer(_ element: AXUIElement, destination: ComposerDestination, depth: Int, seen: inout Int) -> AXUIElement? {
+    if depth > ComposerInsertion.maxDepth || seen > ComposerInsertion.maxNodes { return nil }
+    seen += 1
     if ComposerInsertion.isComposer(element, destination: destination) { return element }
     var children: [AXUIElement] = []
     for attribute in [kAXChildrenAttribute as String, "AXChildrenInNavigationOrder"] {
@@ -271,10 +272,12 @@ enum ComposerInsertionLive {
       guard AXUIElementCopyAttributeValue(element, attribute as CFString, &childrenValue) == .success,
             let items = childrenValue as? [AXUIElement]
       else { continue }
-      children.append(contentsOf: items)
+      for child in items where !children.contains(where: { CFEqual($0, child) }) {
+        children.append(child)
+      }
     }
     for child in children {
-      if let found = findComposer(child, destination: destination, depth: depth + 1) { return found }
+      if let found = findComposer(child, destination: destination, depth: depth + 1, seen: &seen) { return found }
     }
     return nil
   }

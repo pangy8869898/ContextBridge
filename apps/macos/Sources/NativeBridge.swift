@@ -46,23 +46,27 @@ enum NativeBridge {
   }
 
   static func activate(bundleIds: [String]) {
-    if let app = runningApp(bundleIds) {
-      app.activate()
+    for _ in 0..<4 {
+      if let app = runningApp(bundleIds) {
+        app.unhide()
+        app.activate()
+        waitUntilFrontmost(bundleIds)
+        if destinationIsFrontmost(bundleIds) { return }
+      }
+      if let bundleId = bundleIds.first,
+         let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId)
+      {
+        NSWorkspace.shared.open(url)
+      } else if bundleIds.contains("com.openai.codex") {
+        NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/ChatGPT.app"))
+      } else if bundleIds.contains("com.openai.chat") {
+        NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/ChatGPT (Classic).app"))
+      } else if bundleIds.contains("com.todesktop.230313mzl4w4u92") {
+        NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/Cursor.app"))
+      }
       waitUntilFrontmost(bundleIds)
       if destinationIsFrontmost(bundleIds) { return }
     }
-    if let bundleId = bundleIds.first,
-       let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId)
-    {
-      NSWorkspace.shared.open(url)
-    } else if bundleIds.contains("com.openai.codex") {
-      NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/ChatGPT.app"))
-    } else if bundleIds.contains("com.openai.chat") {
-      NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/ChatGPT (Classic).app"))
-    } else if bundleIds.contains("com.todesktop.230313mzl4w4u92") {
-      NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/Cursor.app"))
-    }
-    waitUntilFrontmost(bundleIds)
   }
 
   static func cursorPromptURL(for text: String) -> URL? {
@@ -206,6 +210,7 @@ enum NativeBridge {
   private static func waitUntilFrontmost(_ bundleIds: [String]) {
     for _ in 0..<16 {
       if destinationIsFrontmost(bundleIds) { return }
+      runningApp(bundleIds)?.activate()
       RunLoop.current.run(until: Date().addingTimeInterval(0.15))
     }
   }
@@ -219,7 +224,7 @@ enum NativeBridge {
 
   private static func destinationIsFrontmost(_ bundleIds: [String]) -> Bool {
     if let front = frontmostBundleId(), bundleIds.contains(front) { return true }
-    return runningApp(bundleIds)?.isActive == true
+    return false
   }
 
   private static func runningApp(_ bundleIds: [String]) -> NSRunningApplication? {
