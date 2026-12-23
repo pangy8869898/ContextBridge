@@ -367,6 +367,17 @@ export function migrate(db: DatabaseSync): void {
       db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(11, new Date().toISOString());
     });
   }
+  if (migrationVersion(db) < 12) {
+    withTransaction(db, () => {
+      db.exec(`CREATE TABLE IF NOT EXISTS project_mcp_activity (
+        project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        client_id TEXT NOT NULL CHECK(client_id IN ('cursor', 'chatgpt')),
+        last_read_at TEXT, last_write_at TEXT,
+        PRIMARY KEY(project_id, client_id)
+      )`);
+      db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(12, new Date().toISOString());
+    });
+  }
 }
 
 /**

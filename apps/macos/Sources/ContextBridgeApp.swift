@@ -289,6 +289,30 @@ final class ContextModel: ObservableObject {
   private var activeSessionId: String?
   private var ownedCore: Process?
   private var permissionRequested = false
+  @Published var syncActivity: [String: [LocalActivity]] = [:]
+  @Published var accessErrors: [String: String] = [:]
+
+  func refreshAccess(_ id: String) async {
+    var errors: [String] = []
+    do {
+      let grants = try await api.grants()
+      guard !Task.isCancelled, selectedProjectId == id else { return }
+      localGrants = grants
+    } catch { errors.append("access") }
+    do {
+      let sharing = try await api.sharing(id)
+      guard !Task.isCancelled, selectedProjectId == id else { return }
+      sharingByProject[id] = sharing.autoShare
+    } catch { errors.append("sharing mode") }
+    do {
+      let activity = try await api.activity(id)
+      guard !Task.isCancelled, selectedProjectId == id else { return }
+      syncActivity[id] = activity
+    } catch { errors.append("activity") }
+    guard !Task.isCancelled, selectedProjectId == id else { return }
+    accessErrors[id] = errors.isEmpty ? nil : "Could not refresh " + errors.joined(separator: ", ")
+  }
+
   @Published var sharingByProject: [String: Bool] = [:]
   @Published var localGrants: [LocalGrant]?
   let api = CoreAPI()
@@ -2101,7 +2125,27 @@ struct LocalGrant: Decodable, Identifiable {
 
 struct SharingState: Decodable { let autoShare: Bool }
 
+struct LocalActivity: Decodable {
+  let clientId: String
+  let lastReadAt: String?
+  let lastWriteAt: String?
+
+  var summary: String {
+    let read = lastReadAt ?? ""
+    let write = lastWriteAt ?? ""
+    guard let date = ProductCopy.parsedDate(max(read, write)) else { return "No activity yet" }
+    let formatter = RelativeDateTimeFormatter()
+    formatter.unitsStyle = .abbreviated
+    let time = abs(date.timeIntervalSinceNow) < 10 ? "just now" : formatter.localizedString(for: date, relativeTo: Date())
+    return (write >= read ? "Last saved " : "Last read ") + time
+  }
+}
+
 struct CoreAPI {
+  func activity(_ id: String) async throws -> [LocalActivity] {
+    try await send("GET", "/api/v1/projects/\(id)/mcp-activity")
+  }
+
   func sharing(_ id: String, enable: Bool? = nil) async throws -> SharingState {
     let path = "/api/v1/projects/\(id)/shared-memory"
     if let enable { return try await send("POST", path, ["autoShare": enable, "confirm": true]) }

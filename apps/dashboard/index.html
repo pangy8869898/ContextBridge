@@ -7,137 +7,221 @@
     <link rel="stylesheet" href="/app.css" />
   </head>
   <body>
-    <header>
-      <div>
-        <p class="eyebrow">Local only</p>
-        <h1>ContextBridge</h1>
-      </div>
-      <p id="service-line">Checking the local service.</p>
-    </header>
-    <nav>
-      <button type="button" data-view="clipboard" class="active">交接</button>
-      <button type="button" data-view="overview">Overview</button>
-      <button type="button" data-view="projects">Projects</button>
-      <button type="button" data-view="context">Context</button>
-      <button type="button" data-view="transfers">Transfers</button>
-      <button type="button" data-view="history">History</button>
-    </nav>
+    <aside>
+      <header>
+        <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="9" fill="#1675ec" />
+          <path
+            fill="none"
+            stroke="white"
+            stroke-width="2.6"
+            stroke-linecap="round"
+            d="M14 10H11a6 6 0 0 0 0 12h3m4 0h3a6 6 0 0 0 0-12h-3m-7 6h10"
+          /></svg
+        >ContextBridge
+      </header>
+      <input id="find" type="search" aria-label="Search projects" placeholder="Search projects" />
+      <div class="bar"><strong>Projects</strong><button id="create">＋ New project</button></div>
+      <div id="list" aria-label="Projects"></div>
+      <button id="advanced" aria-expanded="false">Advanced</button>
+      <footer id="sync" role="status">Connecting to local Core…</footer>
+    </aside>
     <main>
-      <section id="overview" hidden>
-        <h2>Overview</h2>
-        <div id="overview-body"></div>
-      </section>
-      <section id="projects" hidden>
-        <h2>Projects</h2>
-        <form id="project-form">
-          <label>Name <input name="name" required /></label>
-          <label
-            >Workspace path <input name="rootPath" placeholder="/absolute/path/to/repo"
-          /></label>
-          <button type="submit">Create project</button>
-        </form>
-        <div id="project-list"></div>
-      </section>
-      <section id="context" hidden>
-        <h2>Context</h2>
-        <form id="packet-form">
-          <label
-            >Project
-            <select name="projectId" required></select
-          ></label>
-          <label
-            >Source
-            <select name="sourceClient"></select
-          ></label>
-          <label
-            >Source reference
-            <input name="sourceRef" required placeholder="https://chatgpt.com/c/…"
-          /></label>
-          <label>Title <input name="title" required /></label>
-          <label
-            >Messages, one per line as role: text<textarea
-              name="messages"
-              required
-              rows="6"
-            ></textarea>
-          </label>
-          <button type="submit">Create packet</button>
-        </form>
-        <div id="packet-list"></div>
-        <article id="packet-detail" hidden></article>
-      </section>
-      <section id="transfers" hidden>
-        <h2>Transfers</h2>
-        <form id="transfer-form">
-          <label
-            >Packet
-            <select name="packetId" required></select
-          ></label>
-          <label
-            >Destination
-            <select name="destinationClientId" required></select
-          ></label>
-          <label>Workspace path <input name="destinationRoot" required /></label>
-          <button type="submit">Prepare transfer</button>
-        </form>
-        <article id="transfer-detail" hidden></article>
-      </section>
-      <section id="clipboard">
-        <h2>交给一个模型，再让另一个模型理解</h2>
-        <p>
-          你选择谁处理输入，以及谁来读它的输出。ContextBridge
-          不调用模型，不打开应用，也不代你发送。没有批准的模型读不到内容。
-        </p>
-        <form id="clipboard-form" class="handoff-step">
-          <h3>1. 输入，选择处理它的模型</h3>
-          <label
-            >项目
-            <select name="projectId" required></select>
-          </label>
-          <label
-            >这段输入来自
-            <select name="sourceClient" required></select>
-          </label>
-          <label
-            >交给哪个模型处理
-            <select name="processorClient" required></select>
-          </label>
-          <label>标题 <input name="title" placeholder="例如：解释这段接口" /></label>
-          <label
-            >输入
-            <textarea
-              name="text"
-              required
-              rows="12"
-              placeholder="写下要处理的内容。换行会原样保留。"
-            ></textarea>
-          </label>
-          <label
-            ><input name="acknowledgeFindings" type="checkbox" />
-            我看过扫描结果，仍然批准所选模型读取。</label
-          >
-          <button type="button" id="clipboard-preview">预览并扫描</button>
-          <button type="submit">交给这个模型</button>
-        </form>
-        <article id="clipboard-preview-body" hidden></article>
-        <div class="handoff-step">
-          <h3>2. 选择另一个模型来理解输出</h3>
-          <p>
-            前一个模型的回复存成草稿后会出现在这里。你再选一个模型。它读到的是原始输入加上这份输出，因此能看到前一个模型在做什么。草稿在你按下按钮之前不会转交。
-          </p>
-          <div id="draft-list"></div>
+      <p id="notice" role="status"></p>
+      <div id="home">
+        <p id="empty"></p>
+        <div id="workspace" hidden>
+          <h1 id="title"></h1>
+          <code id="identity"></code>
+          <section>
+            <h2>Local MCP access</h2>
+            <p class="hint">
+              Local MCP connects Cursor and Codex in local workspace sessions. ChatGPT on the web
+              cannot use local stdio MCP. It needs a separate MCP connection through a Secure MCP
+              Tunnel or an HTTPS endpoint.
+            </p>
+            <div id="clients"></div>
+            <div class="bar settings">
+              <div class="grow">
+                <strong>Auto-share between connected local apps</strong>
+                <p id="explain" class="hint"></p>
+              </div>
+              <button
+                id="sharing"
+                role="switch"
+                aria-label="Auto-share between connected local apps"
+                aria-checked="false"
+              ></button>
+            </div>
+          </section>
+          <section>
+            <div class="bar">
+              <h2 class="grow">Shared Memory Timeline</h2>
+              <button id="refresh">↻ Refresh</button><button id="add">＋ Add memory</button>
+            </div>
+            <form id="editor" hidden>
+              <textarea
+                id="note"
+                required
+                maxlength="12000"
+                placeholder="What should this project remember?"
+                aria-label="Memory"
+              ></textarea>
+              <div class="bar">
+                <label class="grow"
+                  >Record under
+                  <select id="source">
+                    <option value="cursor">Cursor</option>
+                    <option value="chatgpt">Codex</option>
+                  </select></label
+                ><button id="cancel" type="button">Cancel</button><button id="save">Save</button>
+              </div>
+            </form>
+            <div class="bar tools">
+              <input
+                type="search"
+                id="filter"
+                aria-label="Search memory"
+                placeholder="Search memory"
+              /><span id="counts" class="hint"></span>
+            </div>
+            <div id="timeline"></div>
+          </section>
         </div>
-      </section>
-      <section id="history" hidden>
-        <h2>History</h2>
-        <label
-          >Project
-          <select id="history-project"></select
-        ></label>
-        <div id="history-body"></div>
-      </section>
+      </div>
+      <div id="legacy" hidden>
+        <header>
+          <div>
+            <p class="eyebrow">Local only</p>
+            <h1>ContextBridge</h1>
+          </div>
+          <p id="service-line">Checking the local service.</p>
+        </header>
+        <nav>
+          <button type="button" data-view="clipboard" class="active">交接</button>
+          <button type="button" data-view="overview">Overview</button>
+          <button type="button" data-view="projects">Projects</button>
+          <button type="button" data-view="context">Context</button>
+          <button type="button" data-view="transfers">Transfers</button>
+          <button type="button" data-view="history">History</button>
+        </nav>
+        <div>
+          <section id="overview" hidden>
+            <h2>Overview</h2>
+            <div id="overview-body"></div>
+          </section>
+          <section id="projects" hidden>
+            <h2>Projects</h2>
+            <form id="project-form">
+              <label>Name <input name="name" required /></label>
+              <label
+                >Workspace path <input name="rootPath" placeholder="/absolute/path/to/repo"
+              /></label>
+              <button type="submit">Create project</button>
+            </form>
+            <div id="project-list"></div>
+          </section>
+          <section id="context" hidden>
+            <h2>Context</h2>
+            <form id="packet-form">
+              <label
+                >Project
+                <select name="projectId" required></select
+              ></label>
+              <label
+                >Source
+                <select name="sourceClient"></select
+              ></label>
+              <label
+                >Source reference
+                <input name="sourceRef" required placeholder="https://chatgpt.com/c/…"
+              /></label>
+              <label>Title <input name="title" required /></label>
+              <label
+                >Messages, one per line as role: text<textarea
+                  name="messages"
+                  required
+                  rows="6"
+                ></textarea>
+              </label>
+              <button type="submit">Create packet</button>
+            </form>
+            <div id="packet-list"></div>
+            <article id="packet-detail" hidden></article>
+          </section>
+          <section id="transfers" hidden>
+            <h2>Transfers</h2>
+            <form id="transfer-form">
+              <label
+                >Packet
+                <select name="packetId" required></select
+              ></label>
+              <label
+                >Destination
+                <select name="destinationClientId" required></select
+              ></label>
+              <label>Workspace path <input name="destinationRoot" required /></label>
+              <button type="submit">Prepare transfer</button>
+            </form>
+            <article id="transfer-detail" hidden></article>
+          </section>
+          <section id="clipboard">
+            <h2>交给一个模型，再让另一个模型理解</h2>
+            <p>
+              你选择谁处理输入，以及谁来读它的输出。ContextBridge
+              不调用模型，不打开应用，也不代你发送。没有批准的模型读不到内容。
+            </p>
+            <form id="clipboard-form" class="handoff-step">
+              <h3>1. 输入，选择处理它的模型</h3>
+              <label
+                >项目
+                <select name="projectId" required></select>
+              </label>
+              <label
+                >这段输入来自
+                <select name="sourceClient" required></select>
+              </label>
+              <label
+                >交给哪个模型处理
+                <select name="processorClient" required></select>
+              </label>
+              <label>标题 <input name="title" placeholder="例如：解释这段接口" /></label>
+              <label
+                >输入
+                <textarea
+                  name="text"
+                  required
+                  rows="12"
+                  placeholder="写下要处理的内容。换行会原样保留。"
+                ></textarea>
+              </label>
+              <label
+                ><input name="acknowledgeFindings" type="checkbox" />
+                我看过扫描结果，仍然批准所选模型读取。</label
+              >
+              <button type="button" id="clipboard-preview">预览并扫描</button>
+              <button type="submit">交给这个模型</button>
+            </form>
+            <article id="clipboard-preview-body" hidden></article>
+            <div class="handoff-step">
+              <h3>2. 选择另一个模型来理解输出</h3>
+              <p>
+                前一个模型的回复存成草稿后会出现在这里。你再选一个模型。它读到的是原始输入加上这份输出，因此能看到前一个模型在做什么。草稿在你按下按钮之前不会转交。
+              </p>
+              <div id="draft-list"></div>
+            </div>
+          </section>
+          <section id="history" hidden>
+            <h2>History</h2>
+            <label
+              >Project
+              <select id="history-project"></select
+            ></label>
+            <div id="history-body"></div>
+          </section>
+        </div>
+      </div>
     </main>
-    <p id="notice" role="status"></p>
     <script src="/app.js"></script>
   </body>
 </html>

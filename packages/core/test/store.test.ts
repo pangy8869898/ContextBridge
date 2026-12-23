@@ -13,9 +13,9 @@ import { tempDir } from './helpers.js';
 describe('local store', () => {
   it('migrates once, keeps packet bytes immutable, and rolls back a failed transaction', () => {
     const { store } = open();
-    expect(store.migrationVersion()).toBe(11);
+    expect(store.migrationVersion()).toBe(12);
     const again = ContextStore.open(store.storageRoot);
-    expect(again.migrationVersion()).toBe(11);
+    expect(again.migrationVersion()).toBe(12);
     again.close();
     expect(statSync(path.join(store.storageRoot, 'context.db')).mode & 0o777).toBe(0o600);
     const packet = makePacket(store);
@@ -408,7 +408,7 @@ describe('local store', () => {
     database.exec('DROP TABLE IF EXISTS handoffs');
     database.close();
     const upgraded = ContextStore.open(root);
-    expect(upgraded.migrationVersion()).toBe(11);
+    expect(upgraded.migrationVersion()).toBe(12);
     expect(upgraded.getProject(projectId).name).toBe('Demo');
     expect(upgraded.listOperations()).toEqual([]);
     upgraded.close();

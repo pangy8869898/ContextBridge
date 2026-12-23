@@ -449,7 +449,7 @@ async function route(
   if (method === 'POST' && scope) {
     const body = await readJson(req);
     if (body.confirm !== true) throw new ContextBridgeError('CONFIRMATION_REQUIRED', 'Confirm project access change.');
-    const id = scope[1]!;
+    const id = decodeURIComponent(scope[1] ?? '');
     if (body.localClient !== undefined && localCredential(store, requiredString(body, 'localClient'))?.id !== id)
       throw new ContextBridgeError('INVALID_STATE', 'Local credential changed. Refresh before confirming.');
     sendJson(res, 200, store.setMcpProject(id, requiredString(body, 'projectId'), scope[2] === 'grant-project'));
@@ -640,6 +640,15 @@ async function route(
       throw new ContextBridgeError('CONFIRMATION_REQUIRED', 'Deleting a memory record requires confirm true.');
     }
     sendJson(res, 200, deleteMessage(store, decodeURIComponent(deleteMemory[1] ?? '')));
+    return 200;
+  }
+  const activity = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/mcp-activity$/);
+  if (method === 'GET' && activity) {
+    const project = store.getProject(decodeURIComponent(activity[1] ?? ''));
+    sendJson(res, 200, store.database.prepare(
+      `SELECT client_id AS clientId, last_read_at AS lastReadAt, last_write_at AS lastWriteAt
+       FROM project_mcp_activity WHERE project_id = ? ORDER BY client_id`,
+    ).all(project.id));
     return 200;
   }
   const sharing = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/(shared-memory|notes)$/);

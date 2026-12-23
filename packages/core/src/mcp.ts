@@ -397,6 +397,17 @@ function callTool(
   rejectUnknown(args, known.inputSchema);
   try {
     const value = runTool(store, principal, known.name, args);
+    if ((principal.clientId === 'cursor' || principal.clientId === 'chatgpt') &&
+        ['get_project_context', 'search_project_memory', 'get_message', 'save_interaction_draft'].includes(name)) {
+      // Only successful memory operations count. Session calls use their verified project.
+      const projectId = typeof args.sessionId === 'string'
+        ? getContextSession(store, args.sessionId).projectId
+        : requiredArg(args, 'projectId');
+      const field = name === 'save_interaction_draft' ? 'last_write_at' : 'last_read_at';
+      store.database.prepare(`INSERT INTO project_mcp_activity (project_id, client_id, ${field})
+        VALUES (?, ?, ?) ON CONFLICT(project_id, client_id)
+        DO UPDATE SET ${field} = excluded.${field}`).run(projectId, principal.clientId, new Date().toISOString());
+    }
     return { content: [{ type: 'text', text: canonicalize(value) }], isError: false };
   } catch (error) {
     if (error instanceof ContextBridgeError && error.code === 'SCHEMA_INVALID') throw error;

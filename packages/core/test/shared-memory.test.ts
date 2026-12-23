@@ -53,7 +53,11 @@ async function fixture() {
     await server.close();
     store.close();
   };
-  return { store, root, projectId, other, cursor, chat, post, mode, call, save, read, close };
+  const activity = (id: string, token = server.token) =>
+    fetch('http://127.0.0.1:' + server.port + '/api/v1/projects/' + id + '/mcp-activity', {
+      headers: { authorization: 'Bearer ' + token },
+    });
+  return { store, root, projectId, other, cursor, chat, post, mode, call, save, read, close, activity };
 }
 
 it('shares both ways from zero records without sessions and enforces scope on every call', async () => {
@@ -143,4 +147,27 @@ it('allows empty activation and a first draft while keeping reviewed selection p
   } finally {
     await close();
   }
+});
+
+it('reports only successful project memory reads and writes to the local dashboard', async () => {
+  const { projectId, other, cursor, chat, activity, mode, save, read, close } = await fixture();
+  try {
+    expect((await activity(projectId, cursor.token)).status).toBe(401);
+    expect((await activity('missing')).status).toBe(404);
+    expect(await (await activity(projectId)).json()).toEqual([]);
+    await mode(true);
+    await save(cursor, 'Private marker');
+    await read(chat);
+    await expect(read(cursor, other)).rejects.toThrow('PROJECT_SCOPE');
+    expect(await (await activity(other)).json()).toEqual([]);
+    const time = expect.stringMatching(/^\d{4}-.*Z$/);
+    expect(await (await activity(projectId)).json()).toEqual([
+      { clientId: 'chatgpt', lastReadAt: time, lastWriteAt: null },
+      { clientId: 'cursor', lastReadAt: null, lastWriteAt: time },
+    ]);
+    await read(cursor);
+    expect((await (await activity(projectId)).json())[1]).toEqual({
+      clientId: 'cursor', lastReadAt: time, lastWriteAt: time,
+    });
+  } finally { await close(); }
 });

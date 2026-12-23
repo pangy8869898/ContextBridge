@@ -243,43 +243,47 @@ struct ProjectDetailView: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 18) {
-        if model.accessibility != "trusted" {
-          permissionBanner
-        }
-
         projectHeader
 
         if model.selectedProject?.archivedAt == nil, let project = model.selectedProject {
           LocalAccess(project: project).id(project.id)
         }
 
-        sectionCard {
-          VStack(alignment: .leading, spacing: 12) {
-            Text("Applications")
-              .font(.headline)
-            appStatusRow(
-              NativePresence.status(
-                kind: .chatgpt,
-                accessibilityTrusted: model.accessibility == "trusted",
-                projectSelected: model.selectedProjectId != nil && model.selectedProject?.archivedAt == nil
-              ),
-              openTitle: "Open ChatGPT",
-              open: { model.openAssociatedChatGPT() }
-            )
-            appStatusRow(
-              NativePresence.status(
-                kind: .cursor,
-                accessibilityTrusted: model.accessibility == "trusted",
-                projectSelected: model.selectedProjectId != nil && model.selectedProject?.archivedAt == nil
-              ),
-              openTitle: "Open Cursor",
-              open: { model.openAssociatedCursor() }
-            )
-          }
-        }
-        .id(statusEpoch)
+        sectionCard { memorySummary }
 
-        sectionCard { associationSummary }
+        DisclosureGroup("Optional: Window Automation (Accessibility)") {
+          if model.accessibility != "trusted" {
+            permissionBanner
+          }
+
+          sectionCard {
+            VStack(alignment: .leading, spacing: 12) {
+              Text("Applications")
+                .font(.headline)
+              appStatusRow(
+                NativePresence.status(
+                  kind: .chatgpt,
+                  accessibilityTrusted: model.accessibility == "trusted",
+                  projectSelected: model.selectedProjectId != nil && model.selectedProject?.archivedAt == nil
+                ),
+                openTitle: "Open ChatGPT",
+                open: { model.openAssociatedChatGPT() }
+              )
+              appStatusRow(
+                NativePresence.status(
+                  kind: .cursor,
+                  accessibilityTrusted: model.accessibility == "trusted",
+                  projectSelected: model.selectedProjectId != nil && model.selectedProject?.archivedAt == nil
+                ),
+                openTitle: "Open Cursor",
+                open: { model.openAssociatedCursor() }
+              )
+            }
+          }
+          .id(statusEpoch)
+
+          sectionCard { associationSummary }
+        }
 
         sectionCard { continueWorkingSection }
 
@@ -312,7 +316,6 @@ struct ProjectDetailView: View {
         }
 
         sectionCard { recentActivity }
-        sectionCard { memorySummary }
       }
       .padding(24)
       .frame(maxWidth: 760, alignment: .leading)
@@ -334,7 +337,7 @@ struct ProjectDetailView: View {
             .font(.largeTitle.weight(.semibold))
           StatusBadge(text: "Active project", tone: .accent)
         }
-        Text("Scan applications, authorization, and memory for this project.")
+        Text("View connected apps and shared project memory.")
           .font(.callout)
           .foregroundStyle(.secondary)
       } else if model.selectedProject?.archivedAt != nil {
@@ -609,6 +612,24 @@ struct ProjectDetailView: View {
 }
 
 struct ProjectMemoryView: View {
+  @Environment(\.scenePhase) private var phase
+  @FocusState private var editingNote: Bool
+  @State private var refreshError = false
+  @State private var refreshKey = UUID()
+
+  private func refresh(_ id: String) async {
+    let query = model.query, source = model.filterClient
+    do {
+      let messages = try await model.api.memory(projectId: id, clientId: source, query: query, status: "approved")
+      let drafts = try await model.api.memory(projectId: id, clientId: source, query: query, status: "draft")
+      guard !Task.isCancelled, model.selectedProjectId == id, model.query == query, model.filterClient == source else { return }
+      if model.messages != messages { model.messages = messages }
+      if model.drafts != drafts { model.drafts = drafts }
+      refreshError = false
+    } catch { if !Task.isCancelled { refreshError = true } }
+    if !Task.isCancelled { await model.refreshAccess(id) }
+  }
+
   @State private var adding = false
   @State private var note = ""
   @State private var saving = false
@@ -622,16 +643,19 @@ struct ProjectMemoryView: View {
         Text("Memory")
           .font(.headline)
         Spacer()
+        Button("Refresh") { editingNote = false; refreshKey = UUID() }
+          .disabled(model.selectedProjectId == nil)
         Button("Add memory") { adding.toggle() }
           .disabled(model.selectedProjectId == nil || saving)
         StatusBadge(text: "\(model.messages.count) approved", tone: .good)
         StatusBadge(text: "\(model.drafts.count) draft\(model.drafts.count == 1 ? "" : "s")", tone: model.drafts.isEmpty ? .neutral : .warn)
       }
+      if refreshError { Text("Could not refresh memory. Retrying…").font(.caption) }
       if adding, let id = model.selectedProjectId {
-        TextEditor(text: $note).frame(height: 76).border(Color.secondary.opacity(0.4))
+        TextEditor(text: $note).focused($editingNote).frame(height: 76).border(Color.secondary.opacity(0.4))
         HStack {
-          Picker("Note source", selection: $source) {
-            Text("ChatGPT/Codex").tag("chatgpt")
+          Picker("Record under", selection: $source) {
+            Text("Codex").tag("chatgpt")
             Text("Cursor").tag("cursor")
           }.frame(width: 230)
           Button("Cancel") { note = ""; adding = false }.disabled(saving)
@@ -657,7 +681,7 @@ struct ProjectMemoryView: View {
         TextField("Search memory", text: $model.query)
         Picker("Source", selection: $model.filterClient) {
           Text("All sources").tag("")
-          Text("ChatGPT").tag("chatgpt")
+          Text("Codex").tag("chatgpt")
           Text("Cursor").tag("cursor")
           Text("Claude").tag("claude-desktop")
         }
@@ -690,42 +714,51 @@ struct ProjectMemoryView: View {
           detail: "Approved records and drafts for this project will appear here."
         )
       }
-      ForEach(model.drafts) { draft in
-        memoryRecord(draft, approved: false)
+      ForEach((model.messages + model.drafts).sorted {
+        ($0.capturedAt ?? "", $0.id) > ($1.capturedAt ?? "", $1.id)
+      }) { message in
+        memoryRecord(message, approved: message.authorizationStatus == "approved")
       }
-      ForEach(model.messages) { message in
-        memoryRecord(message, approved: true)
+    }
+    .task(id: "\(phase)-\(editingNote)-\(refreshKey)-\(model.selectedProjectId ?? "")") {
+      guard phase == .active, !editingNote, let id = model.selectedProjectId else { return }
+      while !Task.isCancelled {
+        await refresh(id)
+        do { try await Task.sleep(for: .seconds(3)) } catch { return }
       }
     }
   }
 
   private func memoryRecord(_ message: MemoryRow, approved: Bool) -> some View {
     let open = expanded.contains(message.id)
+    let shared = model.sharingByProject[model.selectedProjectId ?? ""] == true
+    let source = message.captureMethod == "manual" && message.sourceModel == "ContextBridge note" ? "ContextBridge"
+      : (["chatgpt", "codex"].contains(message.sourceClient) ? "Codex" : ProductCopy.appName(message.sourceClient))
     return VStack(alignment: .leading, spacing: 4) {
       Button {
         if open { expanded.remove(message.id) } else { expanded.insert(message.id) }
       } label: {
         VStack(alignment: .leading, spacing: 2) {
           HStack(spacing: 8) {
-            Text("\(ProductCopy.appName(message.sourceClient)) · \(message.role)")
-              .font(.callout.weight(.medium))
-              .foregroundStyle(.primary)
-            StatusBadge(text: approved ? "Approved" : "Draft", tone: approved ? .good : .warn)
+            StatusBadge(text: source, tone: .accent)
+            if let date = ProductCopy.parsedDate(message.capturedAt ?? "") {
+              Text(date, format: .dateTime.hour().minute()).font(.caption).foregroundStyle(.secondary)
+                .help(ProductCopy.timestamp(message.capturedAt))
+            }
+            Spacer()
+            StatusBadge(text: approved ? (shared ? "Shared" : "Approved") : "Draft", tone: approved ? .good : .warn)
           }
           Text(ProductCopy.preview(message.text))
             .font(.callout)
             .foregroundStyle(.secondary)
             .lineLimit(open ? nil : 2)
-          Text(ProductCopy.timestamp(message.capturedAt))
-            .font(.caption)
-            .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
       }
       .buttonStyle(.plain)
       if open {
         Text(message.text).textSelection(.enabled)
-        Text("Project memory. Source: \(ProductCopy.appName(message.sourceClient)). Capture: \(message.captureMethod). Status: \(message.authorizationStatus ?? (approved ? "approved" : "draft")).")
+        Text("Project memory. Source: \(source). Capture: \(message.captureMethod). Status: \(message.authorizationStatus ?? (approved ? "approved" : "draft")).")
           .font(.caption)
           .foregroundStyle(.secondary)
         HStack {
@@ -1105,12 +1138,8 @@ private struct LocalAccess: View {
   @State private var failure = ""
 
   func refresh() async {
-    do {
-      model.localGrants = try await model.api.grants()
-      model.sharingByProject[project.id] = try await model.api.sharing(project.id).autoShare
-      failure = ""
-    }
-    catch { model.localGrants = nil; failure = error.localizedDescription }
+    await model.refreshAccess(project.id)
+    failure = ""
   }
 
   var body: some View {
@@ -1120,15 +1149,22 @@ private struct LocalAccess: View {
         Button("Refresh") { Task { await refresh() } }
           .buttonStyle(.bordered)
       }
+      Text("Local MCP connects Cursor and Codex in local workspace sessions. ChatGPT on the web cannot use local stdio MCP. It needs a separate MCP connection through a Secure MCP Tunnel or an HTTPS endpoint.")
+        .font(.caption).foregroundStyle(.secondary)
+      if let error = model.accessErrors[project.id] { Text(error).font(.caption) }
       if let grants = model.localGrants {
         ForEach(["cursor", "chatgpt"], id: \.self) { client in
           HStack(spacing: 10) {
-            Text(client == "cursor" ? "Cursor" : "ChatGPT/Codex")
+            Text(client == "cursor" ? "Cursor" : "Codex")
               .font(.callout.weight(.medium))
             Spacer()
             if let grant = grants.first(where: { $0.clientId == client }) {
               let connected = grant.projectIds.contains(project.id)
               StatusBadge(text: connected ? "Connected" : "Disconnected", tone: connected ? .good : .neutral)
+              if connected, let rows = model.syncActivity[project.id] {
+                Text(rows.first { $0.clientId == client }?.summary ?? "No activity yet")
+                  .font(.caption).foregroundStyle(.secondary)
+              }
               if connected {
                 Button("Revoke") { pending = grant }
                   .buttonStyle(.bordered)
@@ -1143,7 +1179,7 @@ private struct LocalAccess: View {
           .padding(.vertical, 4)
         }
       } else if failure.isEmpty {
-        Text("Checking Cursor and ChatGPT/Codex access…")
+        Text("Checking Cursor and Codex access…")
           .font(.callout)
           .foregroundStyle(.secondary)
       }
@@ -1160,7 +1196,7 @@ private struct LocalAccess: View {
             }
           }))
         Text(enabled
-          ? "Cursor and ChatGPT/Codex can read approved project memory immediately. New saves are approved unless flagged."
+          ? "Connected apps can read approved project memory immediately. New saves are approved unless flagged."
           : "Require approval (drafts). Approve each note and authorize a session to share it.")
           .font(.caption)
       }
@@ -1173,7 +1209,7 @@ private struct LocalAccess: View {
     .alert(item: $pending) { grant in
       let revoke = grant.projectIds.contains(project.id)
       let action = revoke ? "Revoke" : "Grant"
-      let client = grant.clientId == "cursor" ? "Cursor" : "ChatGPT/Codex"
+      let client = grant.clientId == "cursor" ? "Cursor" : "Codex"
       return Alert(title: Text("\(action) \(client) access to \(project.name)?"),
         message: Text("This changes project access for the local credential. Auto-share gives connected apps access to approved memory."),
         primaryButton: .default(Text(action)) {

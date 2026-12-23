@@ -103,12 +103,15 @@ enum ProductCopy {
     return String(collapsed[..<end]) + "…"
   }
 
-  static func timestamp(_ raw: String?) -> String {
-    guard let raw, !raw.isEmpty else { return "" }
+  static func parsedDate(_ raw: String) -> Date? {
     let iso = ISO8601DateFormatter()
     iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-    let date = iso.date(from: raw) ?? ISO8601DateFormatter().date(from: raw)
-    guard let date else { return raw }
+    return iso.date(from: raw) ?? ISO8601DateFormatter().date(from: raw)
+  }
+
+  static func timestamp(_ raw: String?) -> String {
+    guard let raw else { return "" }
+    guard let date = parsedDate(raw) else { return raw }
     let formatter = DateFormatter()
     formatter.dateStyle = .medium
     formatter.timeStyle = .short
