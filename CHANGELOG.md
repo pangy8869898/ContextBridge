@@ -4,6 +4,16 @@ All notable changes. Dates are commit dates. Live observations with real applica
 
 ## Unreleased
 
+### Added
+
+- **Recall, remember, and transfer.** The Core can recall compact approved memory, save a completed result as a draft, and preview a transfer package. Drafts stay unapproved until a person approves them.
+- **Project Memory view.** The project page lists original memory, source application, timestamp, approval status, type, project, and provenance. Search, source filter, draft approval, eligible deletion, and context preview are available. Packet messages cannot be deleted from this view.
+- **Cursor hook adapters.** `adapters/cursor/` contains uninstalled session-start and completed-response hooks. They do not change Cursor configuration.
+
+### Changed
+
+- **Compact MCP delivery.** `get_project_context` returns one L0/L1 working package. L2 is included when `query` is passed. L3 is included when `evidenceIds` is passed. Message metadata no longer repeats the full text.
+
 ## 0.1.0-alpha.7 — 2026-12-22
 
 This identifier marks the memory-provider and layered-context milestone. It is not a release. Semantic retrieval is still experimental and is not the installed default.

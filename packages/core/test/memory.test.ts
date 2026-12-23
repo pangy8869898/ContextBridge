@@ -155,8 +155,9 @@ describe('project memory and context sessions', () => {
     expect(fromA.delivery).toContain('file body for A');
     expect(fromA.delivery).not.toContain('only project B');
     const fromB = tool(store, cursor.token, 'get_project_context', { sessionId: sessionB.id });
-    expect(fromB.delivery).toBe('only project B secret-marker');
+    expect(fromB.delivery).toContain('only project B secret-marker');
     expect(fromB.delivery).not.toContain('only project A');
+    expect(fromB.layered).toBeUndefined();
 
     expect(() => tool(store, chatgpt.token, 'get_project_context', { sessionId: sessionA.id })).toThrow(
       /different application/,
@@ -192,7 +193,7 @@ describe('project memory and context sessions', () => {
     expect(() => tool(store, cursor.token, 'get_project_context', { sessionId: sessionA.id })).toThrow(
       /no longer retrieve/,
     );
-    expect(tool(store, cursor.token, 'get_project_context', { sessionId: sessionB.id }).delivery).toBe(
+    expect(tool(store, cursor.token, 'get_project_context', { sessionId: sessionB.id }).delivery).toContain(
       'only project B secret-marker',
     );
 
@@ -614,9 +615,11 @@ describe('project memory and context sessions', () => {
       tool(store, foreign.token, 'get_project_context', { sessionId: claudeSession.id }),
     ).toThrow(/cannot use that project/);
     const context = tool(store, claude.token, 'get_project_context', { sessionId: claudeSession.id }) as {
-      messages: { text: string }[];
+      delivery: string;
+      messages: { text?: string; sourceClient: string }[];
     };
-    expect(context.messages.map((item) => item.text)).toEqual(['harmless shared note']);
+    expect(context.delivery).toContain('harmless shared note');
+    expect(context.messages.map((item) => item.sourceClient)).toEqual(['chatgpt']);
     const draft = tool(store, claude.token, 'save_interaction_draft', {
       sessionId: claudeSession.id,
       role: 'assistant',
@@ -629,11 +632,12 @@ describe('project memory and context sessions', () => {
     const cursor = credential(store, project.id);
     const cursorMemory = activateManual(store, project.id, 'cursor', [approved.id], []);
     const retrieved = tool(store, cursor.token, 'get_project_context', { sessionId: cursorMemory.id }) as {
-      messages: { text: string }[];
+      delivery: string;
+      messages: { sourceClient: string; authorizationStatus: string }[];
     };
+    expect(retrieved.delivery).toContain('harmless claude draft');
     expect(retrieved.messages).toEqual([
       expect.objectContaining({
-        text: 'harmless claude draft',
         sourceClient: 'claude-desktop',
         authorizationStatus: 'approved',
       }),
@@ -644,9 +648,9 @@ describe('project memory and context sessions', () => {
     ).toThrow(/no longer retrieve/);
     expect(
       (tool(store, cursor.token, 'get_project_context', { sessionId: cursorMemory.id }) as {
-        messages: { text: string }[];
-      }).messages[0]?.text,
-    ).toBe('harmless claude draft');
+        delivery: string;
+      }).delivery,
+    ).toContain('harmless claude draft');
     store.close();
   });
 
@@ -673,11 +677,12 @@ describe('project memory and context sessions', () => {
     });
     const cursorSession = activateManual(store, project.id, 'cursor', [fromClaude.id], []);
     const toCursor = tool(store, cursor.token, 'get_project_context', { sessionId: cursorSession.id }) as {
-      messages: { text: string; sourceClient: string; authorizationStatus: string }[];
+      delivery: string;
+      messages: { sourceClient: string; authorizationStatus: string }[];
     };
+    expect(toCursor.delivery).toContain('CB-XFER-CLAUDE-MARKER');
     expect(toCursor.messages).toEqual([
       expect.objectContaining({
-        text: 'CB-XFER-CLAUDE-MARKER',
         sourceClient: 'claude-desktop',
         authorizationStatus: 'approved',
       }),
@@ -697,11 +702,12 @@ describe('project memory and context sessions', () => {
     expect(approved.sourceClient).toBe('cursor');
     const claudeSession = activateManual(store, project.id, 'claude-desktop', [approved.id], []);
     const toClaude = tool(store, claude.token, 'get_project_context', { sessionId: claudeSession.id }) as {
-      messages: { text: string; sourceClient: string; authorizationStatus: string }[];
+      delivery: string;
+      messages: { sourceClient: string; authorizationStatus: string }[];
     };
+    expect(toClaude.delivery).toContain('CB-XFER-CURSOR-MARKER');
     expect(toClaude.messages).toEqual([
       expect.objectContaining({
-        text: 'CB-XFER-CURSOR-MARKER',
         sourceClient: 'cursor',
         authorizationStatus: 'approved',
       }),
@@ -764,13 +770,15 @@ describe('project memory and context sessions', () => {
       expect(cursorActive.sessions.every((session) => session.targetClientId === 'cursor')).toBe(true);
       expect(claudeActive.sessions.every((session) => session.targetClientId === 'claude-desktop')).toBe(true);
       const toCursor = tool(store, cursor.token, 'get_project_context', { sessionId: cursorSession.id }) as {
-        messages: { text: string }[];
+        delivery: string;
       };
       const toClaude = tool(store, claude.token, 'get_project_context', { sessionId: claudeSession.id }) as {
-        messages: { text: string }[];
+        delivery: string;
       };
-      expect(toCursor.messages.map((item) => item.text)).toEqual(['CURSOR-ONLY-MARKER']);
-      expect(toClaude.messages.map((item) => item.text)).toEqual(['CLAUDE-ONLY-MARKER']);
+      expect(toCursor.delivery).toContain('CURSOR-ONLY-MARKER');
+      expect(toClaude.delivery).toContain('CLAUDE-ONLY-MARKER');
+      expect(toCursor.delivery).not.toContain('CLAUDE-ONLY-MARKER');
+      expect(toClaude.delivery).not.toContain('CURSOR-ONLY-MARKER');
       expect(() => tool(store, cursor.token, 'get_project_context', { sessionId: claudeSession.id })).toThrow(
         /different application/,
       );
@@ -787,16 +795,16 @@ describe('project memory and context sessions', () => {
     );
     expect(
       (tool(store, claude.token, 'get_project_context', { sessionId: claudeSession.id }) as {
-        messages: { text: string }[];
-      }).messages[0]?.text,
-    ).toBe('CLAUDE-ONLY-MARKER');
+        delivery: string;
+      }).delivery,
+    ).toContain('CLAUDE-ONLY-MARKER');
     const cursorAgain = activateManual(store, project.id, 'cursor', [cursorOnly.id], []);
     expect(cursorAgain.id).not.toBe(cursorSession.id);
     expect(
       (tool(store, cursor.token, 'get_project_context', { sessionId: cursorAgain.id }) as {
-        messages: { text: string }[];
-      }).messages[0]?.text,
-    ).toBe('CURSOR-ONLY-MARKER');
+        delivery: string;
+      }).delivery,
+    ).toContain('CURSOR-ONLY-MARKER');
     expect(() => tool(store, claude.token, 'get_project_context', { sessionId: cursorAgain.id })).toThrow(
       /different application/,
     );

@@ -428,3 +428,25 @@ Existing user projects were not modified. Send was not pressed. Live transfers w
 - The window title was ContextBridge v0.1.0-alpha.7. Existing projects remained, including the selected project. Disposable names stayed under Development.
 - Recheck still reported Accessibility permission required. ChatGPT and Cursor showed Permission required. Send to Cursor and Return to ChatGPT were disabled.
 - The isolated MemPalace experiment used synthetic records only. It is not live cross-AI retrieval proof.
+
+## 2026-12-23: live Cursor and Claude memory exchange
+
+This check used the installed v0.1.0-alpha.7 application. Send was not pressed. Cursor hooks were not installed. Application MCP configuration was not changed. Existing user projects were not modified.
+
+- ContextBridge was running. The window title was ContextBridge v0.1.0-alpha.7. Recheck still reported Accessibility permission required.
+- Claude Desktop was running, and its ContextBridge `mcp-stdio` process was running. The Claude window accessibility tree did not expose conversation text.
+- Cursor was running. The project MCP config is present. No Cursor ContextBridge `mcp-stdio` process was running. This client did not have ContextBridge MCP tools, so `get_active_session` could not be called here.
+- Core diagnostics recorded a previous MCP handshake. No context session was active. A handshake is not memory retrieval.
+- Live Cursor retrieval of authorized project context, a unique Cursor result, Claude retrieval of that approved result, and Cursor retrieval of the updated memory were not demonstrated.
+
+User actions still required for that exchange:
+
+1. In Cursor, enable the ContextBridge MCP server if it is disabled, then open a new agent chat so the tools load.
+2. In ContextBridge, choose a disposable project, approve the needed memory, and activate a Cursor session.
+3. Submit a Cursor prompt that asks the agent to call `get_active_session` and `get_project_context`, then produce a unique result and call `save_interaction_draft`.
+4. Approve that draft in ContextBridge.
+5. Activate a Claude Desktop session for the same project.
+6. Submit a Claude prompt that asks Claude to retrieve the approved Cursor result. Claude asks before each tool call.
+7. Approve Claude's saved result, activate a new Cursor session, and retrieve the updated memory.
+
+A second project must stay out of those retrievals.

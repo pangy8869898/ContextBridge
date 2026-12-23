@@ -53,7 +53,7 @@ Search is FTS5 keyword matching plus filters on time and source application. The
 
 `SqliteFtsProvider` is the Core retrieval interface over that index. Search, delete, and rebuild stay inside the authoritative SQLite store. An experimental MemPalace provider lives only under `experiments/mempalace-integration/` and is a derived index. See [MemPalace as a derived retrieval index](mempalace-provider.md).
 
-`POST /api/v1/projects/:id/context-preview` builds layered context: project identity, current working context, query-relevant history, and original evidence when requested. MCP `get_project_context` still returns the session delivery text. For a non-on-demand session it also includes a layered preview of the records granted to that session.
+`POST /api/v1/projects/:id/context-preview` builds layered context: project identity, current working context, query-relevant history, and original evidence when requested. MCP `get_project_context` returns one compact delivery for a non-on-demand session: L0 and L1 working context, L2 when `query` is passed, and L3 when `evidenceIds` is passed. Message metadata stays available without repeating the full text. Original evidence remains available through `get_message`.
 
 `POST /api/v1/memory/messages/:id/delete` with `confirm: true` removes a draft or approved memory record, its session grants, and its FTS row. Packet messages are refused.
 

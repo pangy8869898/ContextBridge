@@ -439,21 +439,96 @@ struct ProjectDetailView: View {
   }
 
   private var memorySummary: some View {
+    ProjectMemoryView()
+  }
+}
+
+struct ProjectMemoryView: View {
+  @EnvironmentObject private var model: ContextModel
+  @State private var expanded: Set<String> = []
+
+  var body: some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text("Shared memory")
+      Text("Memory")
         .font(.headline)
+      Text(model.selectedProject?.name ?? "Select a project")
+        .foregroundStyle(.secondary)
       Text("\(model.messages.count) approved · \(model.drafts.count) draft\(model.drafts.count == 1 ? "" : "s")")
         .foregroundStyle(.secondary)
+      HStack {
+        TextField("Search memory", text: $model.query)
+        Picker("Source", selection: $model.filterClient) {
+          Text("All sources").tag("")
+          Text("ChatGPT").tag("chatgpt")
+          Text("Cursor").tag("cursor")
+          Text("Claude").tag("claude-desktop")
+        }
+        .frame(width: 140)
+        Button("Search") {
+          guard let id = model.selectedProjectId else { return }
+          Task { try? await model.loadProject(id) }
+        }
+        Button("Preview context") { Task { await model.previewProjectContext() } }
+      }
+      Text("Packet messages cannot be deleted here. Draft and approved memory records can.")
+        .font(.caption)
+        .foregroundStyle(.secondary)
+      if !model.contextPreview.isEmpty {
+        Text("Context preview")
+          .font(.caption)
+          .foregroundStyle(.secondary)
+        Text(model.contextPreview)
+          .font(.callout)
+          .textSelection(.enabled)
+      }
       if model.messages.isEmpty && model.drafts.isEmpty {
         Text("No shared memory in this project yet.")
           .foregroundStyle(.secondary)
       }
-      if let draft = model.drafts.first {
-        Text(ProductCopy.preview(draft.text))
-          .font(.callout)
-        Button("Approve draft") { Task { await model.approveDraft(draft.id) } }
+      ForEach(model.drafts) { draft in
+        memoryRecord(draft, approved: false)
+      }
+      ForEach(model.messages) { message in
+        memoryRecord(message, approved: true)
       }
     }
+  }
+
+  private func memoryRecord(_ message: MemoryRow, approved: Bool) -> some View {
+    let open = expanded.contains(message.id)
+    return VStack(alignment: .leading, spacing: 4) {
+      Button {
+        if open { expanded.remove(message.id) } else { expanded.insert(message.id) }
+      } label: {
+        VStack(alignment: .leading, spacing: 2) {
+          Text("\(ProductCopy.appName(message.sourceClient)) · \(approved ? "Approved" : "Draft") · \(message.role) · \(model.selectedProject?.name ?? "Project")")
+            .font(.callout.weight(.medium))
+            .foregroundStyle(.primary)
+          Text(ProductCopy.preview(message.text))
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .lineLimit(open ? nil : 2)
+          Text(ProductCopy.timestamp(message.capturedAt))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      .buttonStyle(.plain)
+      if open {
+        Text(message.text).textSelection(.enabled)
+        Text("Project memory. Source: \(ProductCopy.appName(message.sourceClient)). Capture: \(message.captureMethod). Status: \(message.authorizationStatus ?? (approved ? "approved" : "draft")).")
+          .font(.caption)
+          .foregroundStyle(.secondary)
+        HStack {
+          if !approved {
+            Button("Approve") { Task { await model.approveDraft(message.id) } }
+          }
+          Button("Delete") { Task { await model.deleteMemory(message.id) } }
+        }
+      }
+    }
+    .padding(.vertical, 4)
   }
 }
 

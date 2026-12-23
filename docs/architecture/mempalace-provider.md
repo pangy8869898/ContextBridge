@@ -51,6 +51,8 @@ The clone contains Cursor `sessionStart`, `preCompact`, and `stop` hooks. The in
 
 Installed Cursor reported version 3.35.11. Hook compatibility with that version was not live-tested, because installing hooks needs explicit authorization.
 
+ContextBridge keeps a separate uninstalled adapter in `adapters/cursor/`. Session start only asks the agent to call ContextBridge MCP tools. Completed-response capture stores a draft only for an explicitly authorized project. Transcript mining, pre-compaction snapshots, session-end saving, and auto-submitted stop follow-ups are not used.
+
 ## Experiment
 
 `experiments/mempalace-integration/` uses synthetic records only. It does not mine the Desktop, the home directory, private conversations, or the production memory database.

@@ -77,9 +77,11 @@ describe('alpha acceptance workflow', () => {
 
     const cursorSession = activate(store, project.id, 'cursor', [imported.id, draft.id]);
     const toCursor = tool(store, cursor.token, 'get_project_context', { sessionId: cursorSession.id }) as {
-      messages: { text: string; sourceClient: string; authorizationStatus: string }[];
+      delivery: string;
+      messages: { sourceClient: string; authorizationStatus: string }[];
     };
-    expect(toCursor.messages.map((item) => item.text).sort()).toEqual(['ALPHA-DRAFT-MARKER', 'ALPHA-IMPORT-MARKER']);
+    expect(toCursor.delivery).toContain('ALPHA-DRAFT-MARKER');
+    expect(toCursor.delivery).toContain('ALPHA-IMPORT-MARKER');
     expect(toCursor.messages.every((item) => item.authorizationStatus === 'approved')).toBe(true);
 
     const claudeSession = activate(store, project.id, 'claude-desktop', [imported.id, draft.id]);
@@ -90,9 +92,10 @@ describe('alpha acceptance workflow', () => {
       /different application/,
     );
     const toClaude = tool(store, claude.token, 'get_project_context', { sessionId: claudeSession.id }) as {
-      messages: { text: string }[];
+      delivery: string;
     };
-    expect(toClaude.messages.map((item) => item.text).sort()).toEqual(['ALPHA-DRAFT-MARKER', 'ALPHA-IMPORT-MARKER']);
+    expect(toClaude.delivery).toContain('ALPHA-DRAFT-MARKER');
+    expect(toClaude.delivery).toContain('ALPHA-IMPORT-MARKER');
 
     const principal = store.authenticateMcp(claude.token);
     if (!principal) throw new Error('missing Claude principal');
@@ -106,9 +109,9 @@ describe('alpha acceptance workflow', () => {
 
     const cursorReturn = activate(store, project.id, 'cursor', [imported.id, draft.id, contribution.id]);
     const returned = tool(store, cursor.token, 'get_project_context', { sessionId: cursorReturn.id }) as {
-      messages: { text: string }[];
+      delivery: string;
     };
-    expect(returned.messages.map((item) => item.text)).toContain('ALPHA-CONTRIBUTION-MARKER');
+    expect(returned.delivery).toContain('ALPHA-CONTRIBUTION-MARKER');
 
     const chatgptSession = activate(store, project.id, 'chatgpt', [contribution.id]);
     const copied = recordDelivery(store, {

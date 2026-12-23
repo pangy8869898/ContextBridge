@@ -67,6 +67,7 @@ import {
 } from './handoff.js';
 import { adapterReports } from './adapters.js';
 import { buildProjectContext } from './context-builder.js';
+import { recallProjectMemory, rememberProjectResult, transferProjectMemory } from './memory-flow.js';
 import { SqliteFtsProvider } from './memory-provider.js';
 import { ContextStore, type NewMessageInput } from './store.js';
 
@@ -622,6 +623,52 @@ async function route(
       throw new ContextBridgeError('CONFIRMATION_REQUIRED', 'Deleting a memory record requires confirm true.');
     }
     sendJson(res, 200, deleteMessage(store, decodeURIComponent(deleteMemory[1] ?? '')));
+    return 200;
+  }
+  const recall = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/recall$/);
+  if (recall && method === 'POST') {
+    const body = await readJson(req);
+    sendJson(
+      res,
+      200,
+      recallProjectMemory(store, {
+        projectId: decodeURIComponent(recall[1] ?? ''),
+        ...(typeof body.query === 'string' ? { query: body.query } : {}),
+      }),
+    );
+    return 200;
+  }
+  const remember = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/remember$/);
+  if (remember && method === 'POST') {
+    const body = await readJson(req);
+    const role = requiredString(body, 'role');
+    if (role !== 'user' && role !== 'assistant' && role !== 'unknown') {
+      throw new ContextBridgeError('SCHEMA_INVALID', 'Invalid message role.');
+    }
+    sendJson(
+      res,
+      201,
+      rememberProjectResult(store, {
+        projectId: decodeURIComponent(remember[1] ?? ''),
+        clientId: requiredString(body, 'clientId'),
+        role,
+        text: requiredString(body, 'text'),
+        ...(typeof body.sourceModel === 'string' ? { sourceModel: body.sourceModel } : {}),
+      }),
+    );
+    return 201;
+  }
+  const transferPreview = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/transfer-preview$/);
+  if (transferPreview && method === 'POST') {
+    const body = await readJson(req);
+    sendJson(
+      res,
+      200,
+      transferProjectMemory(store, {
+        projectId: decodeURIComponent(transferPreview[1] ?? ''),
+        ...(typeof body.query === 'string' ? { query: body.query } : {}),
+      }),
+    );
     return 200;
   }
   const contextPreview = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/context-preview$/);

@@ -222,6 +222,7 @@ final class ContextModel: ObservableObject {
   @Published var selectedProjectId: String?
   @Published var messages: [MemoryRow] = []
   @Published var drafts: [MemoryRow] = []
+  @Published var contextPreview = ""
   @Published var selectedMessageIds: Set<String> = []
   @Published var projectQuery = ""
   @Published var integrationStatus: [String: [IntegrationLine]] = [:]
@@ -735,6 +736,26 @@ final class ContextModel: ObservableObject {
       _ = try await self.api.approve(messageId: id)
       if let projectId = self.selectedProjectId { try await self.loadProject(projectId) }
       self.notice = "Approved. The original text is unchanged. It is not shared until you activate a session."
+    }
+  }
+
+  func deleteMemory(_ id: String) async {
+    await perform {
+      _ = try await self.api.deleteMemory(messageId: id)
+      if let projectId = self.selectedProjectId { try await self.loadProject(projectId) }
+      self.notice = "Deleted the memory record. Packet messages cannot be deleted from this view."
+    }
+  }
+
+  func previewProjectContext() async {
+    guard let id = selectedProjectId else {
+      notice = "Select a project first."
+      return
+    }
+    await perform {
+      let preview = try await self.api.contextPreview(projectId: id, query: self.query)
+      self.contextPreview = preview.text
+      self.notice = "Preview is untrusted project data. It was not delivered to another application."
     }
   }
 
@@ -1936,6 +1957,16 @@ struct ProjectRow: Identifiable, Decodable {
   let archivedAt: String?
 }
 
+struct DeleteMemoryRow: Decodable {
+  let id: String
+  let deleted: Bool
+}
+
+struct ContextPreviewRow: Decodable {
+  let text: String
+  let byteLength: Int
+}
+
 struct MemoryRow: Identifiable, Decodable, Hashable {
   let id: String
   let sourceClient: String
@@ -2059,6 +2090,16 @@ struct CoreAPI {
 
   func approve(messageId: String) async throws -> MemoryRow {
     try await send("POST", "/api/v1/memory/messages/\(messageId)/approve")
+  }
+
+  func deleteMemory(messageId: String) async throws -> DeleteMemoryRow {
+    try await send("POST", "/api/v1/memory/messages/\(messageId)/delete", ["confirm": true])
+  }
+
+  func contextPreview(projectId: String, query: String) async throws -> ContextPreviewRow {
+    var body: [String: Any] = [:]
+    if !query.isEmpty { body["query"] = query }
+    return try await send("POST", "/api/v1/projects/\(projectId)/context-preview", body)
   }
 
   func memory(projectId: String, clientId: String, query: String, status: String) async throws -> [MemoryRow] {
