@@ -480,7 +480,7 @@ struct ProjectDetailView: View {
         model.selectActiveSessionForTarget()
       }
       Picker("Capture", selection: $model.capturePolicy) {
-        Text("Automatic drafts").tag("automatic_draft")
+        Text("Allow app saves").tag("automatic_draft")
         Text("Manual capture").tag("manual")
       }
       .frame(width: 240)
@@ -490,7 +490,7 @@ struct ProjectDetailView: View {
       }
       Text(model.capturePolicy == "manual"
         ? "Manual capture stores only what you save in ContextBridge. Application drafts stay off."
-        : "Applications may save drafts. A draft is not shared until you approve it.")
+        : "Applications may save memory using this project’s sharing setting.")
         .font(.caption)
         .foregroundStyle(.secondary)
       HStack {
@@ -499,9 +499,11 @@ struct ProjectDetailView: View {
         }
         .buttonStyle(.borderedProminent)
         .disabled(!canAssociate)
-        Button("Authorize memory") { Task { await model.reviewAndActivate() } }
-          .buttonStyle(.bordered)
-          .disabled(!canAssociate || model.selectedMessageIds.isEmpty)
+        if !model.canAutoShare {
+          Button("Authorize memory") { Task { await model.reviewAndActivate() } }
+            .buttonStyle(.bordered)
+            .disabled(!canAssociate)
+        }
       }
       HStack(alignment: .firstTextBaseline, spacing: 8) {
         StatusBadge(
@@ -602,11 +604,15 @@ struct ProjectDetailView: View {
   }
 
   private var memorySummary: some View {
-    ProjectMemoryView()
+    ProjectMemoryView().id(model.selectedProjectId)
   }
 }
 
 struct ProjectMemoryView: View {
+  @State private var adding = false
+  @State private var note = ""
+  @State private var saving = false
+  @State private var source = "chatgpt"
   @EnvironmentObject private var model: ContextModel
   @State private var expanded: Set<String> = []
 
@@ -616,8 +622,34 @@ struct ProjectMemoryView: View {
         Text("Memory")
           .font(.headline)
         Spacer()
+        Button("Add memory") { adding.toggle() }
+          .disabled(model.selectedProjectId == nil || saving)
         StatusBadge(text: "\(model.messages.count) approved", tone: .good)
         StatusBadge(text: "\(model.drafts.count) draft\(model.drafts.count == 1 ? "" : "s")", tone: model.drafts.isEmpty ? .neutral : .warn)
+      }
+      if adding, let id = model.selectedProjectId {
+        TextEditor(text: $note).frame(height: 76).border(Color.secondary.opacity(0.4))
+        HStack {
+          Picker("Note source", selection: $source) {
+            Text("ChatGPT/Codex").tag("chatgpt")
+            Text("Cursor").tag("cursor")
+          }.frame(width: 230)
+          Button("Cancel") { note = ""; adding = false }.disabled(saving)
+          Button(model.sharingByProject[id] == true ? "Save and share" : "Save draft") {
+            saving = true
+            Task {
+              defer { saving = false }
+              await model.perform {
+                let saved = try await model.api.note(id, text: note, client: source)
+                guard model.selectedProjectId == id else { return }
+                note = ""; adding = false
+                model.query = ""; model.filterClient = ""
+                try await model.loadProject(id)
+                model.notice = saved.authorizationStatus == "approved" ? "Saved to approved memory." : "Saved as a draft for review."
+              }
+            }
+          }.disabled(saving || note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.sharingByProject[id] == nil)
+        }
       }
       Text(model.selectedProject?.name ?? "Select a project")
         .foregroundStyle(.secondary)
@@ -1073,7 +1105,11 @@ private struct LocalAccess: View {
   @State private var failure = ""
 
   func refresh() async {
-    do { model.localGrants = try await model.api.grants(); failure = "" }
+    do {
+      model.localGrants = try await model.api.grants()
+      model.sharingByProject[project.id] = try await model.api.sharing(project.id).autoShare
+      failure = ""
+    }
     catch { model.localGrants = nil; failure = error.localizedDescription }
   }
 
@@ -1111,6 +1147,23 @@ private struct LocalAccess: View {
           .font(.callout)
           .foregroundStyle(.secondary)
       }
+      Divider()
+      if let enabled = model.sharingByProject[project.id] {
+        Toggle("Auto-share between connected local apps", isOn: Binding(
+          get: { enabled },
+          set: { value in
+            Task {
+              do {
+                model.sharingByProject[project.id] = try await model.api.sharing(project.id, enable: value).autoShare
+                failure = ""
+              } catch { failure = error.localizedDescription }
+            }
+          }))
+        Text(enabled
+          ? "Cursor and ChatGPT/Codex can read approved project memory immediately. New saves are approved unless flagged."
+          : "Require approval (drafts). Approve each note and authorize a session to share it.")
+          .font(.caption)
+      }
       if !failure.isEmpty { Text(failure).foregroundStyle(.red) }
     }
     .padding(14)
@@ -1122,7 +1175,7 @@ private struct LocalAccess: View {
       let action = revoke ? "Revoke" : "Grant"
       let client = grant.clientId == "cursor" ? "Cursor" : "ChatGPT/Codex"
       return Alert(title: Text("\(action) \(client) access to \(project.name)?"),
-        message: Text("This changes project access for the local credential. Memory requires a separate approved session."),
+        message: Text("This changes project access for the local credential. Auto-share gives connected apps access to approved memory."),
         primaryButton: .default(Text(action)) {
           Task {
             do { _ = try await model.api.changeAccess(grant, project: project.id); await refresh() }

@@ -361,6 +361,12 @@ export function migrate(db: DatabaseSync): void {
       );
     });
   }
+  if (migrationVersion(db) < 11) {
+    withTransaction(db, () => {
+      db.exec('CREATE TABLE IF NOT EXISTS shared_memory_projects (project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE)');
+      db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(11, new Date().toISOString());
+    });
+  }
 }
 
 /**

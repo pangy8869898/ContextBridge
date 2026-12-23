@@ -266,6 +266,10 @@ export function captureMessage(
     confirm: boolean;
   },
 ): MemoryMessage {
+  return insertCapture(store, input, false);
+}
+
+function insertCapture(store: ContextStore, input: Parameters<typeof captureMessage>[1], share: boolean): MemoryMessage {
   requireClient(input.clientId);
   requireOpenProject(store, input.projectId);
   if (input.role !== 'user' && input.role !== 'assistant' && input.role !== 'unknown') {
@@ -300,7 +304,7 @@ export function captureMessage(
     }).id;
   requireConversation(store, conversationId, input.projectId, input.clientId);
   const approved =
-    input.confirm === true && input.captureMethod !== 'mcp_draft' && input.captureMethod !== 'session';
+    share || (input.confirm === true && input.captureMethod !== 'mcp_draft' && input.captureMethod !== 'session');
   const status: AuthorizationStatus = approved ? 'approved' : 'draft';
   const id = randomUUID();
   const capturedAt = nowIso();
@@ -523,7 +527,7 @@ export function reviewContext(
     const byteLimit = clampByteLimit(input.byteLimit ?? session.byteLimit);
     const chosen = chooseMessages(store, session.projectId, input, byteLimit);
     const files = (input.fileIds ?? []).map((id) => requireApprovedFile(store, id, session.projectId));
-    if (chosen.messages.length === 0 && files.length === 0) {
+    if (chosen.messages.length === 0 && files.length === 0 && listMemory(store, { projectId: session.projectId, limit: 1 }).length > 0) {
       throw new ContextBridgeError('PACKET_EMPTY', 'Select at least one approved record.');
     }
     const preview = previewOf(store, chosen.messages, files, chosen.omittedMessageIds);
@@ -790,7 +794,7 @@ export function saveInteractionDraft(
     throw new ContextBridgeError('NOT_APPROVED', 'This session does not allow new captures.');
   }
   assertAutomaticDraftCapture(store, session.projectId);
-  const message = captureMessage(store, {
+  const message = saveProjectNote(store, {
     projectId: session.projectId,
     clientId: principal.clientId,
     role: input.role,
@@ -798,14 +802,13 @@ export function saveInteractionDraft(
     sourceModel: input.sourceModel,
     conversationId: session.conversationId ?? undefined,
     captureMethod: 'mcp_draft',
-    confirm: false,
   });
   addEvent(
     store,
     session.id,
     'draft_saved',
     'pass',
-    'The draft is not approved and is not part of this session.',
+    message.authorizationStatus === 'approved' ? 'Saved to shared project memory.' : 'The draft is not approved and is not part of this session.',
   );
   return message;
 }
@@ -1306,9 +1309,6 @@ function chooseMessages(
     });
   }
   const ids = input.messageIds ?? [];
-  if (ids.length === 0) {
-    throw new ContextBridgeError('PACKET_EMPTY', 'Select at least one message.');
-  }
   const messages = ids.map((id) => requireApprovedMessage(store, id, projectId));
   const size = Buffer.byteLength(deliveryOf(messages), 'utf8');
   if (size > byteLimit) {
@@ -1998,4 +1998,42 @@ function clip(value: string, max: number): string {
 
 function nowIso(): string {
   return new Date().toISOString();
+}
+
+export function autoShare(store: ContextStore, projectId: string): boolean {
+  store.getProject(projectId);
+  return Boolean(store.database.prepare('SELECT 1 FROM shared_memory_projects WHERE project_id = ?').get(projectId));
+}
+
+export function setAutoShare(store: ContextStore, projectId: string, enabled: boolean) {
+  requireOpenProject(store, projectId);
+  store.database.prepare(enabled
+    ? 'INSERT OR IGNORE INTO shared_memory_projects (project_id) VALUES (?)'
+    : 'DELETE FROM shared_memory_projects WHERE project_id = ?').run(projectId);
+  return { autoShare: autoShare(store, projectId) };
+}
+
+export function checkProjectAccess(store: ContextStore, principal: McpPrincipal, projectId: string) {
+  if (!['cursor', 'chatgpt'].includes(principal.clientId) || !principal.projectIds.includes(projectId))
+    throw new ContextBridgeError('PROJECT_SCOPE', 'This credential cannot use that project.');
+  requireOpenProject(store, projectId);
+}
+
+export function saveProjectNote(store: ContextStore, input: Omit<Parameters<typeof captureMessage>[1], 'confirm'>) {
+  return withTransaction(store.database, () => {
+    const share = ['cursor', 'chatgpt'].includes(input.clientId) && autoShare(store, input.projectId);
+    if (input.captureMethod === 'mcp_draft') assertAutomaticDraftCapture(store, input.projectId);
+    return insertCapture(store, { ...input, confirm: false }, share && !scanForSecrets(input.text).length);
+  });
+}
+
+export function projectRecall(store: ContextStore, projectId: string, query?: string, limit = 100) {
+  const shared = autoShare(store, projectId);
+  const rows = listMemory(store, { projectId, ...(query ? { query } : {}), limit });
+  if (!shared && listMemory(store, { projectId, limit: 1 }).length)
+    throw new ContextBridgeError('SESSION_REQUIRED', 'Require approval mode needs an active session to read approved memory.');
+  const safe = rows.filter(row => !scanForSecrets(row.text).length);
+  const bounded = fit(safe, DEFAULT_BYTE_LIMIT);
+  return { projectId, autoShare: shared, messages: bounded.messages.map(sharedMessage),
+    delivery: deliveryOf(bounded.messages), omittedMessageIds: bounded.omittedMessageIds };
 }
