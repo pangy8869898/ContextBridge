@@ -289,6 +289,7 @@ final class ContextModel: ObservableObject {
   private var activeSessionId: String?
   private var ownedCore: Process?
   private var permissionRequested = false
+  @Published var localGrants: [LocalGrant]?
   let api = CoreAPI()
   private let lastProjectKey = "contextbridge.lastProjectId"
   private let lastTargetKey = "contextbridge.lastTargetClient"
@@ -2080,7 +2081,21 @@ struct ReviewBody: Decodable {
   let preview: PreviewBody
 }
 
+struct LocalGrant: Decodable, Identifiable {
+  let id: String
+  let clientId: String
+  let projectIds: [String]
+}
+
 struct CoreAPI {
+  func grants() async throws -> [LocalGrant] { try await send("GET", "/api/v1/local-mcp") }
+
+  func changeAccess(_ grant: LocalGrant, project: String) async throws -> LocalGrant {
+    let action = grant.projectIds.contains(project) ? "revoke-project" : "grant-project"
+    return try await send("POST", "/api/v1/mcp-clients/\(grant.id)/\(action)",
+      ["projectId": project, "localClient": grant.clientId, "confirm": true])
+  }
+
   private let base = URL(string: "http://127.0.0.1:47321")!
 
   func health() async throws -> Bool {

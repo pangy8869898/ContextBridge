@@ -36,7 +36,9 @@ const SERVER_INFO_META = 'io.modelcontextprotocol/serverInfo';
 export const MCP_TOOLS = [
   {
     name: 'list_projects',
-    description: 'List projects this credential may see. Other projects are omitted.',
+    description:
+      'List projects authorized for this authenticated client. Use this to discover projects; no active project session is required.',
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
@@ -374,6 +376,7 @@ function toolsList(): { tools: unknown[] } {
       name: tool.name,
       description: tool.description,
       inputSchema: tool.inputSchema,
+      ...('annotations' in tool ? { annotations: tool.annotations } : {}),
     })),
   };
 }

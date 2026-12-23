@@ -1109,6 +1109,19 @@ export class ContextStore {
     ).map((row) => this.principalFrom(row));
   }
 
+  setMcpProject(id: string, projectId: string, grant: boolean): McpPrincipal {
+    return withTransaction(this.database, () => {
+      const current = this.mcpCredential(id);
+      if (current.revokedAt) throw new ContextBridgeError('INVALID_STATE', 'Credential revoked.');
+      this.getProject(projectId);
+      this.database.prepare(grant
+        ? 'INSERT OR IGNORE INTO mcp_credential_projects (credential_id, project_id) VALUES (?, ?)'
+        : 'DELETE FROM mcp_credential_projects WHERE credential_id = ? AND project_id = ?'
+      ).run(id, projectId);
+      return this.mcpCredential(id);
+    });
+  }
+
   revokeMcpCredential(id: string): McpPrincipal {
     const current = this.mcpCredential(id);
     if (current.revokedAt) return current;
