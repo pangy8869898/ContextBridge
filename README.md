@@ -4,7 +4,7 @@
 
 _Your subscriptions. Your models. Your memory._
 
-ContextBridge is a local-first context layer for the AI applications you already use. It runs no model, needs no API key, and keeps project memory on your Mac.
+ContextBridge is a local-first context layer for the AI applications you already use. The current macOS development version is v0.1.0-alpha.8. That version is not a release. ContextBridge runs no model, needs no API key, and keeps project memory on your Mac.
 
 | Theme                 | What it means                                                                                                            |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -34,10 +34,10 @@ flowchart LR
   D -- save a draft, approve --> B
 ```
 
-1. **Choose your AI.** Pick a project and the application you want to work in.
-2. **Authorize memory.** Review the exact approved records the application will see. Activate a session that expires on its own.
-3. **Transfer context.** The application retrieves that memory through MCP, or you paste it.
-4. **Continue working.** The application saves new work as a draft. You approve it, and it is ready for the next application you choose.
+1. **Open ContextBridge.** Review Connections, grant Accessibility if asked, then create or select a project. Account session, native control, MCP, and a running application are different states.
+2. **Transfer.** Send the latest ChatGPT response to Cursor, or return the Cursor report to ChatGPT. The original applications stay in their own windows. Send is never pressed.
+3. **Review activity.** Transfers, drafts, and approved memory stay on the selected project. A draft is not shared until you approve it.
+4. **Authorize memory when needed.** An application that reads project memory through MCP still needs an explicit session.
 
 Details are in the [user workflow](docs/product/user-workflow.md).
 
@@ -90,7 +90,7 @@ Observed with the real applications. Evidence is in [integration results](docs/v
 - **Cursor.** It connected over MCP, retrieved an approved Claude Desktop record, and saved a draft. On 2026-12-21 the config was pointed at the installed runtime. Cursor has not started that proxy again.
 - **ChatGPT.** Continue copied approved text. The text was not inserted, and Send was not pressed. No ChatGPT tool call has been observed.
 - **Authorization boundary.** Retrieval is limited to the session's application, project, and selected records, and stops after the session expires, closes, or is revoked.
-- **Model independence.** The suite is 96 automated tests, including a check that the code depends on no model, embedding, or provider SDK.
+- **Model independence.** The suite is 102 automated tests, including a check that the code depends on no model, embedding, or provider SDK.
 
 ## Integration status
 
@@ -115,7 +115,7 @@ The full [capability matrix](docs/integrations/capability-matrix.md) is the sing
 
 ## Screenshots
 
-There are no product screenshots in this repository. The macOS app was rebuilt and launched for this presentation, and the process started, but no window was available to capture. The showcase site uses labeled placeholders. Those frames are not reconstructions of the native interface.
+The showcase site uses labeled placeholders. Those frames are not reconstructions of the native interface. Live macOS window captures are recorded in [integration results](docs/validation/integration-results.md).
 
 ## Stack
 

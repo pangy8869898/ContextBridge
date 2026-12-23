@@ -1,0 +1,8 @@
+---
+description: Before answering a question about past work, prior decisions, architecture, or this ContextBridge project, call get_active_session and get_project_context. After a completed project result, save a draft with save_interaction_draft. Skip pure greenfield edits.
+alwaysApply: true
+---
+
+# ContextBridge recall
+
+Before answering anything that may already be stored as approved project memory, retrieve it first. After a completed project result, save a draft. Follow the `contextbridge-recall` and `contextbridge-remember` skills.

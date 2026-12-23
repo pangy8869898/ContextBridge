@@ -494,6 +494,13 @@ function applyMigration4(db: DatabaseSync): void {
     `);
   }
   db.exec(`
+    CREATE TRIGGER IF NOT EXISTS memory_fts_delete AFTER DELETE ON messages BEGIN
+      DELETE FROM memory_fts WHERE message_id = old.id;
+    END;
+    CREATE TRIGGER IF NOT EXISTS memory_fts_update AFTER UPDATE OF text ON messages BEGIN
+      DELETE FROM memory_fts WHERE message_id = old.id;
+      INSERT INTO memory_fts(message_id, body) VALUES (new.id, new.text);
+    END;
     INSERT INTO memory_fts(message_id, body)
     SELECT id, text FROM messages
     WHERE id NOT IN (SELECT message_id FROM memory_fts WHERE message_id IS NOT NULL);

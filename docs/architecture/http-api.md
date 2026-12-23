@@ -90,10 +90,18 @@ Errors look like `{ "error": { "code": "…", "message": "…" } }`, with no sta
 | POST   | `/api/v1/memory/messages`             | `{ projectId, clientId, role, text, captureMethod: clipboard or manual, confirm, sourceModel?, conversationId? }` | Memory record              |
 | POST   | `/api/v1/memory/messages/:id/approve` | `{}`                                                                                                              | Approved record            |
 | POST   | `/api/v1/memory/messages/:id/pin`     | `{ pinned }`                                                                                                      | Record                     |
+| POST   | `/api/v1/memory/messages/:id/delete`  | `{ confirm: true }`                                                                                               | Deleted record             |
+| POST   | `/api/v1/projects/:id/context-preview` | `{ query?, evidenceIds? }`                                                                                       | Layered context preview    |
+| GET    | `/api/v1/projects/:id/capture-policy` |                                                                                                                   | `{ policy }`               |
+| POST   | `/api/v1/projects/:id/capture-policy` | `{ policy }` (`manual` or `automatic_draft`)                                                                      | `{ policy }`               |
+| POST   | `/api/v1/projects/:id/recall`         | `{ query? }`                                                                                                      | Compact recall package     |
+| POST   | `/api/v1/projects/:id/remember`       | `{ clientId, role, text, sourceModel? }`                                                                          | Memory draft               |
+| POST   | `/api/v1/projects/:id/transfer-preview` | `{ query? }`                                                                                                    | Compact transfer package   |
 | POST   | `/api/v1/memory/files`                | `{ projectId, name, text, confirm, conversationId? }`                                                             | Project file               |
 | GET    | `/api/v1/projects/:id/conversations`  |                                                                                                                   | Conversations              |
 | POST   | `/api/v1/conversations`               | `{ projectId, clientId, title, externalRef?, workspaceId? }`                                                      | Conversation               |
-| POST   | `/api/v1/workspaces`                  | `{ projectId, clientId, externalRef, title }`                                                                     | Workspace                  |
+| GET    | `/api/v1/projects/:id/workspaces`     |                                                                                                                   | Workspaces                 |
+| POST   | `/api/v1/workspaces`                  | `{ projectId, clientId, externalRef, title, replace? }`                                                           | Workspace                  |
 | GET    | `/api/v1/projects/:id/bindings`       |                                                                                                                   | Bindings                   |
 | POST   | `/api/v1/bindings`                    | `{ projectId, clientId, label, externalRef?, workspaceRef?, conversationId? }`                                    | Binding (`unverified`)     |
 | POST   | `/api/v1/bindings/:id/update`         | `{ label?, externalRef?, workspaceRef? }`                                                                         | Binding                    |

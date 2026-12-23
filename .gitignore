@@ -5,6 +5,9 @@ node_modules/
 .pnpm-store/
 dist/
 .tmp/
+experiments/mempalace-integration/.venv/
+experiments/mempalace-integration/last-run.json
+cb-switch-*/
 *.tsbuildinfo
 .DS_Store
 coverage/

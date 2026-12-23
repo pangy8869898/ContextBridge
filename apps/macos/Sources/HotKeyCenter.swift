@@ -131,12 +131,9 @@ final class HotKeyCenter {
       case .returnToChatGPT: await model.returnToChatGPT()
       case .saveMemory: await model.saveSelectionToMemory()
       case .selectProject:
-        NSApp.activate(ignoringOtherApps: true)
-        NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
-        model.showManage = false
-        model.showWorkspaceExperiment = false
+        model.openMainWindow(area: "project")
         let name = model.selectedProject?.name ?? "none"
-        model.notice = "Current project: \(name). Select another project in this window if needed."
+        model.notice = "Current project: \(name)."
       case nil:
         break
       }

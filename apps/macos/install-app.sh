@@ -32,7 +32,8 @@ if [ "$installed_id" != "dev.contextbridge.macos" ]; then
   echo "The installed app bundle identifier is $installed_id, not dev.contextbridge.macos." >&2
   exit 1
 fi
-echo "Installed the current signed bundle to $dest without rebuilding it."
+display=$(/usr/libexec/PlistBuddy -c 'Print :ContextBridgeDisplayVersion' "$dest/Contents/Info.plist")
+echo "Installed $display to $dest without rebuilding it."
 echo "Routine Core updates do not replace this app. Replacing the app keeps Accessibility only when the new copy has the same signing identity."
 echo "If Accessibility is missing, open System Settings → Privacy & Security → Accessibility, remove any old ContextBridge entry, add this copy, turn it on, then press Recheck."
 if pgrep -f 'ContextBridge.app/Contents/MacOS/ContextBridge' >/dev/null 2>&1; then

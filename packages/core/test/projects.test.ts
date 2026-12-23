@@ -1,3 +1,4 @@
+import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -12,6 +13,8 @@ import {
   createContextSession,
   diagnostics,
   listMemory,
+  listWorkspaces,
+  replaceWorkspace,
   restoreProject,
   reviewContext,
   saveInteractionDraft,
@@ -192,6 +195,93 @@ describe('project management and recorded MCP activity', () => {
       expect.objectContaining({ id: session.id, projectName: 'Named project' }),
     ]);
     store.close();
+  });
+
+  it('keeps native ChatGPT and Cursor associations isolated and persistent', async () => {
+    const root = path.join(tempDir(), 'storage');
+    const firstFolder = path.join(tempDir(), 'cursor-a');
+    const secondFolder = path.join(tempDir(), 'cursor-b');
+    mkdirSync(firstFolder, { recursive: true });
+    mkdirSync(secondFolder, { recursive: true });
+    const store = ContextStore.open(root);
+    const first = store.createProject({ name: 'Native A' });
+    const second = store.createProject({ name: 'Native B' });
+    replaceWorkspace(store, {
+      projectId: first.id,
+      clientId: 'chatgpt',
+      externalRef: 'name:Disposable A',
+      title: 'Disposable A',
+    });
+    replaceWorkspace(store, {
+      projectId: first.id,
+      clientId: 'cursor',
+      externalRef: firstFolder,
+      title: 'cursor-a',
+    });
+    replaceWorkspace(store, {
+      projectId: second.id,
+      clientId: 'chatgpt',
+      externalRef: 'name:Disposable B',
+      title: 'Disposable B',
+    });
+    replaceWorkspace(store, {
+      projectId: second.id,
+      clientId: 'cursor',
+      externalRef: secondFolder,
+      title: 'cursor-b',
+    });
+    expect(() =>
+      replaceWorkspace(store, {
+        projectId: second.id,
+        clientId: 'cursor',
+        externalRef: firstFolder,
+        title: 'cursor-a',
+      }),
+    ).toThrow(/another open project/);
+    expect(() =>
+      replaceWorkspace(store, {
+        projectId: first.id,
+        clientId: 'chatgpt',
+        externalRef: 'thread-not-a-project',
+        title: 'Wrong',
+      }),
+    ).toThrow(/project name/);
+    createBinding(store, {
+      projectId: first.id,
+      clientId: 'chatgpt',
+      label: 'Chat A',
+      externalRef: 'thread-a',
+    });
+    expect(() =>
+      createBinding(store, {
+        projectId: second.id,
+        clientId: 'chatgpt',
+        label: 'Chat A again',
+        externalRef: 'thread-a',
+      }),
+    ).toThrow(/another open project/);
+    expect(listWorkspaces(store, first.id).map((item) => item.externalRef).sort()).toEqual(
+      ['name:Disposable A', firstFolder].sort(),
+    );
+    expect(listWorkspaces(store, second.id).map((item) => item.title).sort()).toEqual([
+      'Disposable B',
+      'cursor-b',
+    ]);
+    store.close();
+    const again = ContextStore.open(root);
+    expect(listWorkspaces(again, first.id)).toHaveLength(2);
+    expect(listWorkspaces(again, second.id)).toHaveLength(2);
+    const running = await startServer(again, { port: 0, log: () => undefined });
+    const listed = await fetchJson(
+      running.port,
+      running.token,
+      'GET',
+      `/api/v1/projects/${first.id}/workspaces`,
+    );
+    expect(listed.status).toBe(200);
+    expect(JSON.parse(listed.body)).toHaveLength(2);
+    await running.close();
+    again.close();
   });
 
   it('refuses a duplicate conversation binding in the same project', () => {

@@ -45,7 +45,21 @@ enum NativeBridge {
     return nil
   }
 
+  static func preferredBundles(_ bundleIds: [String]) -> [String] {
+    if bundleIds.contains("com.openai.codex") || bundleIds.contains("com.openai.chat") {
+      let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+      if running.contains("com.openai.codex") { return ["com.openai.codex"] }
+      if NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.openai.codex") != nil {
+        return ["com.openai.codex"]
+      }
+      if running.contains("com.openai.chat") { return ["com.openai.chat"] }
+      return ["com.openai.codex", "com.openai.chat"]
+    }
+    return bundleIds
+  }
+
   static func activate(bundleIds: [String]) {
+    let bundleIds = preferredBundles(bundleIds)
     for _ in 0..<4 {
       if let app = runningApp(bundleIds) {
         app.unhide()
@@ -222,10 +236,12 @@ enum NativeBridge {
   }
 
   private static func runningApp(_ bundleIds: [String]) -> NSRunningApplication? {
-    NSWorkspace.shared.runningApplications.first { app in
-      guard let id = app.bundleIdentifier else { return false }
-      return bundleIds.contains(id)
+    for bundleId in bundleIds {
+      if let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == bundleId }) {
+        return app
+      }
     }
+    return nil
   }
 
   private static func dialogContains(

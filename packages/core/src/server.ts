@@ -15,6 +15,7 @@ import { ensureAuthToken, tokenEquals } from './token.js';
 import {
   activateContextSession,
   approveMessage,
+  deleteMessage,
   archiveProject,
   attachSessionBinding,
   captureFile,
@@ -26,6 +27,8 @@ import {
   createContextSession,
   createConversation,
   createWorkspace,
+  listWorkspaces,
+  replaceWorkspace,
   diagnostics,
   getContextSession,
   listBindings,
@@ -63,6 +66,10 @@ import {
   saveLocalHandoffResult,
 } from './handoff.js';
 import { adapterReports } from './adapters.js';
+import { buildProjectContext } from './context-builder.js';
+import { getCapturePolicy, setCapturePolicy } from './capture-policy.js';
+import { recallProjectMemory, rememberProjectResult, transferProjectMemory } from './memory-flow.js';
+import { SqliteFtsProvider } from './memory-provider.js';
 import { ContextStore, type NewMessageInput } from './store.js';
 
 /** Envelope limit plus a small JSON wrapper for project id and flags. */
@@ -518,6 +525,11 @@ async function route(
     sendJson(res, 200, listConversations(store, decodeURIComponent(conversations[1] ?? '')));
     return 200;
   }
+  const workspaces = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/workspaces$/);
+  if (workspaces && method === 'GET') {
+    sendJson(res, 200, listWorkspaces(store, decodeURIComponent(workspaces[1] ?? '')));
+    return 200;
+  }
   const projectSessions = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/context-sessions$/);
   if (projectSessions && method === 'GET') {
     sendJson(res, 200, listContextSessions(store, decodeURIComponent(projectSessions[1] ?? '')));
@@ -525,16 +537,13 @@ async function route(
   }
   if (method === 'POST' && pathname === '/api/v1/workspaces') {
     const body = await readJson(req);
-    sendJson(
-      res,
-      201,
-      createWorkspace(store, {
-        projectId: requiredString(body, 'projectId'),
-        clientId: requiredString(body, 'clientId'),
-        externalRef: requiredString(body, 'externalRef'),
-        title: requiredString(body, 'title'),
-      }),
-    );
+    const input = {
+      projectId: requiredString(body, 'projectId'),
+      clientId: requiredString(body, 'clientId'),
+      externalRef: requiredString(body, 'externalRef'),
+      title: requiredString(body, 'title'),
+    };
+    sendJson(res, 201, body.replace === true ? replaceWorkspace(store, input) : createWorkspace(store, input));
     return 201;
   }
   if (method === 'POST' && pathname === '/api/v1/conversations') {
@@ -606,6 +615,95 @@ async function route(
   if (pin && method === 'POST') {
     const body = await readJson(req);
     sendJson(res, 200, setPinned(store, decodeURIComponent(pin[1] ?? ''), body.pinned === true));
+    return 200;
+  }
+  const deleteMemory = match(pathname, /^\/api\/v1\/memory\/messages\/([^/]+)\/delete$/);
+  if (deleteMemory && method === 'POST') {
+    const body = await readJson(req);
+    if (body.confirm !== true) {
+      throw new ContextBridgeError('CONFIRMATION_REQUIRED', 'Deleting a memory record requires confirm true.');
+    }
+    sendJson(res, 200, deleteMessage(store, decodeURIComponent(deleteMemory[1] ?? '')));
+    return 200;
+  }
+  const capturePolicy = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/capture-policy$/);
+  if (capturePolicy && method === 'GET') {
+    sendJson(res, 200, { policy: getCapturePolicy(store, decodeURIComponent(capturePolicy[1] ?? '')) });
+    return 200;
+  }
+  if (capturePolicy && method === 'POST') {
+    const body = await readJson(req);
+    const policy = requiredString(body, 'policy');
+    if (policy !== 'manual' && policy !== 'automatic_draft') {
+      throw new ContextBridgeError('SCHEMA_INVALID', 'Capture policy must be manual or automatic_draft.');
+    }
+    sendJson(res, 200, {
+      policy: setCapturePolicy(store, decodeURIComponent(capturePolicy[1] ?? ''), policy),
+    });
+    return 200;
+  }
+  const recall = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/recall$/);
+  if (recall && method === 'POST') {
+    const body = await readJson(req);
+    sendJson(
+      res,
+      200,
+      recallProjectMemory(store, {
+        projectId: decodeURIComponent(recall[1] ?? ''),
+        ...(typeof body.query === 'string' ? { query: body.query } : {}),
+      }),
+    );
+    return 200;
+  }
+  const remember = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/remember$/);
+  if (remember && method === 'POST') {
+    const body = await readJson(req);
+    const role = requiredString(body, 'role');
+    if (role !== 'user' && role !== 'assistant' && role !== 'unknown') {
+      throw new ContextBridgeError('SCHEMA_INVALID', 'Invalid message role.');
+    }
+    sendJson(
+      res,
+      201,
+      rememberProjectResult(store, {
+        projectId: decodeURIComponent(remember[1] ?? ''),
+        clientId: requiredString(body, 'clientId'),
+        role,
+        text: requiredString(body, 'text'),
+        ...(typeof body.sourceModel === 'string' ? { sourceModel: body.sourceModel } : {}),
+      }),
+    );
+    return 201;
+  }
+  const transferPreview = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/transfer-preview$/);
+  if (transferPreview && method === 'POST') {
+    const body = await readJson(req);
+    sendJson(
+      res,
+      200,
+      transferProjectMemory(store, {
+        projectId: decodeURIComponent(transferPreview[1] ?? ''),
+        ...(typeof body.query === 'string' ? { query: body.query } : {}),
+      }),
+    );
+    return 200;
+  }
+  const contextPreview = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/context-preview$/);
+  if (contextPreview && method === 'POST') {
+    const body = await readJson(req);
+    const evidenceIds = Array.isArray(body.evidenceIds)
+      ? body.evidenceIds.filter((id): id is string => typeof id === 'string')
+      : undefined;
+    sendJson(
+      res,
+      200,
+      buildProjectContext(store, {
+        projectId: decodeURIComponent(contextPreview[1] ?? ''),
+        provider: new SqliteFtsProvider(store),
+        ...(typeof body.query === 'string' ? { query: body.query } : {}),
+        ...(evidenceIds === undefined ? {} : { evidenceIds }),
+      }),
+    );
     return 200;
   }
   if (method === 'POST' && pathname === '/api/v1/bindings') {
@@ -1311,6 +1409,7 @@ function statusFor(code: string): number {
     code === 'PROJECT_ARCHIVED' ||
     code === 'BINDING_MISMATCH' ||
     code === 'BINDING_DUPLICATE' ||
+    code === 'WORKSPACE_IN_USE' ||
     code === 'DESTINATION_MISMATCH' ||
     code === 'STREAM_INCOMPLETE' ||
     code === 'UNSUPPORTED_DELIVERY'

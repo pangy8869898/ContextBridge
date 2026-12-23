@@ -8,49 +8,78 @@ struct ContextBridgeApp: App {
   @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
   var body: some Scene {
-    Window("ContextBridge", id: "main") {
+    Window(AppVersion.windowTitle, id: "main") {
       TransferRoot()
         .environmentObject(appDelegate.model)
-        .frame(minWidth: 720, minHeight: 360)
+        .frame(minWidth: 780, minHeight: 520)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
           appDelegate.model.stopOwnedCore()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .contextBridgeReveal)) { _ in
+          appDelegate.revealMainWindow()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .contextBridgeSettings)) { _ in
+          appDelegate.revealSettingsWindow()
+        }
     }
-    .defaultSize(width: 820, height: 420)
+    .defaultSize(width: 920, height: 620)
     .windowStyle(.titleBar)
     .commands {
       CommandGroup(replacing: .newItem) {}
+      CommandGroup(replacing: .appSettings) {
+        Button("Settings…") { openSettings() }
+          .keyboardShortcut(",", modifiers: .command)
+      }
     }
+    Settings {
+      ProductSettings()
+        .environmentObject(appDelegate.model)
+    }
+    Window("Settings", id: "settings") {
+      ProductSettings()
+        .environmentObject(appDelegate.model)
+        .frame(minWidth: 760, minHeight: 440)
+    }
+    .defaultSize(width: 640, height: 460)
     MenuBarExtra("ContextBridge", systemImage: "arrow.left.arrow.right") {
-      Button("Send to Cursor") { Task { await appDelegate.model.sendToCursor() } }
-      Button("Return to ChatGPT") { Task { await appDelegate.model.returnToChatGPT() } }
-      Button("Current Project") {
-        NSApp.activate(ignoringOtherApps: true)
-        NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
-        appDelegate.model.showManage = false
-        appDelegate.model.showWorkspaceExperiment = false
-        appDelegate.model.showRecentTasks = false
-        let name = appDelegate.model.selectedProject?.name ?? "none"
-        appDelegate.model.notice = "Current project: \(name). Select another project in this window if needed."
-      }
-      Button("Recent Tasks") {
-        NSApp.activate(ignoringOtherApps: true)
-        NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
-        appDelegate.model.showManage = false
-        appDelegate.model.showWorkspaceExperiment = false
-        appDelegate.model.showRecentTasks = true
-        Task { await appDelegate.model.loadRecentTasks() }
-      }
-      Divider()
-      Button("Settings") {
-        NSApp.activate(ignoringOtherApps: true)
-        NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
-        appDelegate.model.showManage = true
-        appDelegate.model.manageSection = "Settings"
-        appDelegate.model.showWorkspaceExperiment = false
-        appDelegate.model.showRecentTasks = false
+      MenuBarCommands(model: appDelegate.model)
+    }
+  }
+}
+
+struct MenuBarCommands: View {
+  @ObservedObject var model: ContextModel
+
+  var body: some View {
+    Text("Current Project: \(model.selectedProject?.name ?? "None")")
+    Button("Send to Cursor  \(HotKeyCenter.shared.spec(for: .sendToCursor).label)") {
+      Task { await model.sendToCursor() }
+    }
+    .disabled(!model.canTransfer)
+    Button("Return to ChatGPT  \(HotKeyCenter.shared.spec(for: .returnToChatGPT).label)") {
+      Task { await model.returnToChatGPT() }
+    }
+    .disabled(!model.canTransfer)
+    Menu("Switch Project") {
+      ForEach(model.projects.filter { $0.archivedAt == nil }) { project in
+        Button(project.name) {
+          model.switchProject(project.id)
+        }
       }
     }
+    Button("Recent Tasks") {
+      model.openMainWindow(area: "activity")
+      Task { await model.loadRecentTasks() }
+    }
+    Button("Connections") {
+      model.openMainWindow(area: "accounts")
+    }
+    Divider()
+    Button("Open ContextBridge") {
+      model.openMainWindow(area: "project")
+    }
+    Button("Settings") { openSettings() }
+    Button("Quit") { NSApp.terminate(nil) }
   }
 }
 
@@ -59,6 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   let model = ContextModel()
   private var sawWindow = false
   private var fallback: NSWindow?
+  private var settingsFallback: NSWindow?
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     NSApp.setActivationPolicy(.accessory)
@@ -67,7 +97,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     HotKeyCenter.shared.install(model: model)
     TransferFeedback.prepare()
     model.detectPermissions()
-    Task { await model.refresh() }
+    model.observeProviderLaunches()
+    NotificationCenter.default.addObserver(
+      forName: .contextBridgeSettings,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      Task { @MainActor in
+        self?.revealSettingsWindow()
+      }
+    }
+    Task {
+      await model.refresh()
+      if model.accessibility != "trusted" || model.selectedProjectId == nil {
+        revealMainWindow()
+      }
+    }
+  }
+
+  func revealMainWindow() {
+    NSApp.activate(ignoringOtherApps: true)
+    ensureVisibleWindow()
+  }
+
+  func revealSettingsWindow() {
+    NSApp.activate(ignoringOtherApps: true)
+    if let window = NSApp.windows.first(where: { $0.title == "Settings" }) {
+      window.makeKeyAndOrderFront(nil)
+      return
+    }
+    if settingsFallback == nil {
+      let window = NSWindow(
+        contentRect: NSRect(x: 0, y: 0, width: 640, height: 460),
+        styleMask: [.titled, .closable, .miniaturizable, .resizable],
+        backing: .buffered,
+        defer: false
+      )
+      window.title = "Settings"
+      window.contentView = NSHostingView(rootView: ProductSettings().environmentObject(model))
+      window.center()
+      settingsFallback = window
+    }
+    settingsFallback?.makeKeyAndOrderFront(nil)
   }
 
   @objc func sendToCursor(_ pboard: NSPasteboard, userData: String, error: NSErrorPointer) {
@@ -97,7 +168,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
   }
 
-  func applicationDidBecomeActive(_ notification: Notification) {}
+  func applicationDidBecomeActive(_ notification: Notification) {
+    Task { @MainActor in
+      model.refreshAccessibilityTrust()
+      model.refreshAccountSessions()
+    }
+  }
 
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
     false
@@ -125,6 +201,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       )
       window.title = "ContextBridge"
       window.contentView = NSHostingView(rootView: TransferRoot().environmentObject(model))
+      window.setContentSize(NSSize(width: 920, height: 620))
       window.center()
       fallback = window
     }
@@ -134,12 +211,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
 }
 
+extension Notification.Name {
+  static let contextBridgeReveal = Notification.Name("contextbridge.reveal")
+  static let contextBridgeSettings = Notification.Name("contextbridge.settings")
+}
+
 @MainActor
 final class ContextModel: ObservableObject {
   @Published var projects: [ProjectRow] = []
   @Published var selectedProjectId: String?
   @Published var messages: [MemoryRow] = []
   @Published var drafts: [MemoryRow] = []
+  @Published var contextPreview = ""
   @Published var selectedMessageIds: Set<String> = []
   @Published var projectQuery = ""
   @Published var integrationStatus: [String: [IntegrationLine]] = [:]
@@ -149,7 +232,10 @@ final class ContextModel: ObservableObject {
   @Published var diagnostics = "Core has not been checked."
   @Published var coreUp = false
   @Published var accessibility = "unverified"
+  @Published var accountSessions: [String: AccountSessionRecord] = [:]
   @Published var notice = ""
+  private var providerLaunchObserver: NSObjectProtocol?
+  private var sessionRefreshInFlight = false
   @Published var preview = ""
   @Published var findings = ""
 
@@ -165,17 +251,34 @@ final class ContextModel: ObservableObject {
   @Published var coreDetail = "Core has not been checked."
   @Published var conversations: [ConversationRow] = []
   @Published var bindings: [BindingRow] = []
+  @Published var workspaces: [WorkspaceRow] = []
+  @Published var showConnectApplications = false
+  @Published var chatgptProjectDraft = ""
+  @Published var chatgptLinkDraft = ""
+  @Published var cursorFolderDraft = ""
+  @Published var allowNativeRestore = false
+  private var didRestoreNativeOnLaunch = false
   @Published var selectedConversationId = ""
   @Published var selectedSessionId: String?
   @Published var bindingLabel = ""
   @Published var bindingRef = ""
   @Published var chatLinks: [String: String] = [:]
   @Published var captureEnabled = false
+  @Published var capturePolicy = "automatic_draft"
+  @Published var capturePolicyReady = false
   @Published var workspace = WorkspaceStore.load()
   @Published var showManage = false
   @Published var manageSection = "Work"
   @Published var showWorkspaceExperiment = false
   @Published var showRecentTasks = false
+  @Published var productArea = "project"
+  @Published var showOnboarding = false
+  @Published var showCreateProject = false
+  @Published var showRenameProject = false
+  @Published var showAdvancedManage = false
+  @Published var showArchivedProjects = false
+  @Published var projectDraftName = ""
+  @Published var recovery: RecoveryItem?
   @Published var recentTasks: [HandoffRow] = []
   @Published var observedWebURLs: [String: String] = [:]
   @Published var observedConversationIds: [String: String] = [:]
@@ -189,6 +292,34 @@ final class ContextModel: ObservableObject {
   let api = CoreAPI()
   private let lastProjectKey = "contextbridge.lastProjectId"
   private let lastTargetKey = "contextbridge.lastTargetClient"
+  private let onboardingKey = "contextbridge.onboardingCompleted"
+
+  var canTransfer: Bool {
+    selectedProjectId != nil
+      && selectedProject?.archivedAt == nil
+      && accessibility == "trusted"
+      && NativePresence.isInstalled(.chatgpt)
+      && NativePresence.isInstalled(.cursor)
+  }
+
+  func completeOnboarding() {
+    UserDefaults.standard.set(true, forKey: onboardingKey)
+    showOnboarding = false
+  }
+
+  func prepareOnboarding() {
+    if UserDefaults.standard.bool(forKey: onboardingKey) {
+      showOnboarding = false
+      return
+    }
+    let ordinary = projects.contains { $0.archivedAt == nil && !ProviderCatalog.isDevelopmentProject($0.name) }
+    if ordinary {
+      UserDefaults.standard.set(true, forKey: onboardingKey)
+      showOnboarding = false
+      return
+    }
+    showOnboarding = projects.filter { $0.archivedAt == nil }.isEmpty
+  }
 
   init() {
     if let saved = UserDefaults.standard.string(forKey: lastTargetKey),
@@ -231,16 +362,66 @@ final class ContextModel: ObservableObject {
   }
 
   var visibleProjects: [ProjectRow] {
+    let source = showArchivedProjects ? projects : projects.filter { $0.archivedAt == nil }
     let needle = projectQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-    if needle.isEmpty { return projects }
-    return projects.filter { $0.name.localizedCaseInsensitiveContains(needle) }
+    if needle.isEmpty { return source }
+    return source.filter { $0.name.localizedCaseInsensitiveContains(needle) }
+  }
+
+  func openMainWindow(area: String) {
+    productArea = area
+    showManage = false
+    showRecentTasks = false
+    NSApp.activate(ignoringOtherApps: true)
+    let window = NSApp.windows.first(where: { AppVersion.isMainWindowTitle($0.title) })
+      ?? NSApp.windows.first(where: { $0.canBecomeMain && $0.title != "Settings" })
+    if let window {
+      window.orderFrontRegardless()
+      window.makeKeyAndOrderFront(nil)
+      for other in NSApp.windows where other.title == "Settings" {
+        other.orderBack(nil)
+      }
+    } else {
+      NotificationCenter.default.post(name: .contextBridgeReveal, object: nil)
+    }
+  }
+
+  func restoreNativeEnvironmentsOnLaunchIfNeeded() {
+    guard !didRestoreNativeOnLaunch else { return }
+    guard let project = selectedProject, project.archivedAt == nil else { return }
+    didRestoreNativeOnLaunch = true
+    let conversation = linkedBinding("chatgpt")
+    let hasAssociation = cursorFolderPath() != nil
+      || chatgptProjectName() != nil
+      || (conversation?.externalRef != nil && conversation?.staleAt == nil)
+    guard hasAssociation else { return }
+    restoreNativeEnvironments()
+  }
+
+  func switchProject(_ id: String) {
+    selectedProjectId = id
+    productArea = "project"
+    let mainVisible = NSApp.windows.contains { AppVersion.isMainWindowTitle($0.title) && $0.isVisible }
+    Task {
+      try? await loadProject(id)
+      await loadRecentTasks()
+      if allowNativeRestore && !mainVisible {
+        restoreNativeEnvironments()
+      }
+      refreshAccountSessions()
+    }
+    if let name = projects.first(where: { $0.id == id })?.name {
+      report("Current project: \(name).")
+    }
   }
 
   func refresh() async {
     coreDetail = await ensureCore()
     do {
       coreUp = try await api.health()
-      diagnostics = coreUp ? "Core is listening on 127.0.0.1." : "Core did not answer."
+      diagnostics = coreUp
+        ? "\(AppVersion.display). Core is listening on 127.0.0.1."
+        : "\(AppVersion.display). Core did not answer."
       accessibility = AXIsProcessTrusted() ? "trusted" : "permission_required"
       if coreUp {
         projects = try await api.projects()
@@ -256,19 +437,118 @@ final class ContextModel: ObservableObject {
         let report = try await api.diagnostics()
         clientStatus = Dictionary(uniqueKeysWithValues: report.clients.map { ($0.clientId, $0) })
         if let id = selectedProjectId { try await loadProject(id) }
+        allowNativeRestore = true
+        restoreNativeEnvironmentsOnLaunchIfNeeded()
+        prepareOnboarding()
       }
       await refreshIntegrationStatus()
+      refreshAccountSessions()
     } catch {
       coreUp = false
-      diagnostics = "Core is unavailable. \(error.localizedDescription)"
+      diagnostics = "\(AppVersion.display). Core is unavailable. \(error.localizedDescription)"
+      refreshAccountSessions()
     }
   }
 
   func detectPermissions() {
     accessibility = AXIsProcessTrusted() ? "trusted" : "permission_required"
-    if accessibility != "trusted" {
-      report("Accessibility is not trusted for this ContextBridge copy. Open System Settings → Privacy & Security → Accessibility, remove any old ContextBridge entry, add this copy from ~/Applications, turn it on, then press Recheck in Settings.")
+  }
+
+  func accountSession(for provider: String) -> AccountSessionRecord {
+    accountSessions[provider] ?? AccountSessionStore.load(provider) ?? ProviderCatalog.placeholderSession(provider)
+  }
+
+  func observeProviderLaunches() {
+    guard providerLaunchObserver == nil else { return }
+    providerLaunchObserver = NSWorkspace.shared.notificationCenter.addObserver(
+      forName: NSWorkspace.didLaunchApplicationNotification,
+      object: nil,
+      queue: .main
+    ) { [weak self] notification in
+      let bundle = (notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
+      let watched: Set<String> = [
+        "com.openai.codex",
+        "com.openai.chat",
+        "com.todesktop.230313mzl4w4u92",
+        "com.anthropic.claudefordesktop",
+      ]
+      guard let bundle, watched.contains(bundle) else { return }
+      Task { @MainActor in
+        self?.refreshAccountSessions()
+      }
     }
+  }
+
+  func refreshAccountSessions() {
+    guard !sessionRefreshInFlight else { return }
+    sessionRefreshInFlight = true
+    let trusted = AXIsProcessTrusted()
+    accessibility = trusted ? "trusted" : "permission_required"
+    Task.detached(priority: .utility) {
+      let records = AccountSessionInspector.inspectAll(accessibilityTrusted: trusted)
+      await MainActor.run {
+        self.accountSessions = records
+        self.sessionRefreshInFlight = false
+      }
+    }
+  }
+
+  func verifyConnection(_ provider: ProviderId) async {
+    await refresh()
+    detectPermissions()
+    let trusted = AXIsProcessTrusted()
+    let record = await Task.detached(priority: .userInitiated) {
+      AccountSessionInspector.inspect(provider: provider.rawValue, accessibilityTrusted: trusted)
+    }.value
+    AccountSessionStore.save(record)
+    accountSessions[provider.rawValue] = record
+    let card = connectionCard(for: provider)
+    notice = [
+      "\(card.displayName) verification.",
+      "Application: \(card.application).",
+      "Account session: \(card.accountSession).",
+      "Native control: \(card.nativeControl).",
+      "Workspace: \(card.workspace).",
+      "Local MCP: \(card.localMcp).",
+      "MCP tool execution: \(card.mcpToolExecution).",
+      "Shared memory: \(card.sharedMemory).",
+      "AI functionality: \(card.aiFunctionality).",
+      "A running application is not a signed-in account.",
+    ].joined(separator: " ")
+  }
+
+  private func connectionCard(for provider: ProviderId) -> ProviderAccountCard {
+    let cursor = clientStatus["cursor"]
+    let claude = clientStatus["claude-desktop"]
+    let folder = cursorFolderPath()
+    let cards = ProviderCatalog.cards(
+      ProviderConnectionInput(
+        accessibilityTrusted: accessibility == "trusted",
+        chatgptInstalled: NativePresence.isInstalled(.chatgpt),
+        chatgptRunning: NativePresence.isRunning(.chatgpt),
+        cursorInstalled: NativePresence.isInstalled(.cursor),
+        cursorRunning: NativePresence.isRunning(.cursor),
+        claudeInstalled: ProviderCatalog.claudeInstalled(),
+        claudeRunning: ProviderCatalog.claudeRunning(),
+        chatgptSession: accountSession(for: "chatgpt"),
+        cursorSession: accountSession(for: "cursor"),
+        claudeSession: accountSession(for: "claude"),
+        grokSession: accountSession(for: "grok"),
+        cursorHandshakeRecorded: cursor?.handshakeAt != nil,
+        cursorToolsDiscovered: cursor?.toolsDiscovered == true,
+        cursorToolExecuted: cursor?.lastToolName != nil,
+        cursorRetrievalRecorded: cursor?.retrievalRecorded == true,
+        claudeHandshakeRecorded: claude?.handshakeAt != nil,
+        claudeToolsDiscovered: claude?.toolsDiscovered == true,
+        claudeToolExecuted: claude?.lastToolName != nil,
+        claudeRetrievalRecorded: claude?.retrievalRecorded == true,
+        chatgptNameStored: chatgptProjectName() != nil,
+        cursorFolderStored: folder != nil,
+        cursorFolderPresent: folder.map { FileManager.default.fileExists(atPath: $0) } ?? false,
+        chatgptConversationLinked: linkedBinding("chatgpt") != nil
+      )
+    )
+    return cards.first { $0.provider == provider } ?? cards[0]
   }
 
   func loadRecentTasks() async {
@@ -378,6 +658,11 @@ final class ContextModel: ObservableObject {
     sessions = try await api.sessions(projectId: id)
     conversations = try await api.conversations(projectId: id)
     bindings = try await api.bindings(projectId: id)
+    workspaces = try await api.workspaces(projectId: id)
+    capturePolicyReady = false
+    capturePolicy = (try? await api.capturePolicy(projectId: id).policy) ?? "automatic_draft"
+    capturePolicyReady = true
+    await loadRecentTasks()
     let approved = Set(messages.map(\.id))
     knownApprovedIds.formUnion(approved)
     knownDraftIds.formUnion(drafts.map(\.id))
@@ -393,13 +678,30 @@ final class ContextModel: ObservableObject {
     }
   }
 
-  func createProject(name: String) async {
+  func createProject(name: String, cursorFolder: String? = nil) async {
     await perform {
       let project = try await self.api.createProject(name: name)
       self.selectedProjectId = project.id
+      if let folder = cursorFolder?.trimmingCharacters(in: .whitespacesAndNewlines), !folder.isEmpty {
+        guard NativeOrchestration.existingDirectory(folder) else {
+          self.notice = "Created \(project.name). Choose an existing Cursor folder. A ContextBridge project is not a Cursor workspace."
+          try await self.loadProject(project.id)
+          self.projects = try await self.api.projects()
+          self.prepareConnectSheet()
+          return
+        }
+        _ = try await self.api.replaceWorkspace(
+          projectId: project.id,
+          clientId: "cursor",
+          externalRef: folder,
+          title: NativeOrchestration.folderTitle(folder)
+        )
+      }
       try await self.loadProject(project.id)
       self.projects = try await self.api.projects()
-      self.notice = "Created \(project.name)."
+      self.prepareConnectSheet()
+      self.chatgptProjectDraft = project.name
+      self.notice = NativeOrchestration.beginChatGPTProjectCreate(named: project.name)
     }
   }
 
@@ -417,7 +719,10 @@ final class ContextModel: ObservableObject {
     await perform {
       _ = try await self.api.archive(id: id)
       self.projects = try await self.api.projects()
-      self.notice = "Archived the project. Restore it from the project list when you need it again."
+      if self.selectedProjectId == id {
+        self.selectedProjectId = self.projects.first { $0.archivedAt == nil }?.id
+      }
+      self.notice = "Archived the project."
     }
   }
 
@@ -436,6 +741,38 @@ final class ContextModel: ObservableObject {
       _ = try await self.api.approve(messageId: id)
       if let projectId = self.selectedProjectId { try await self.loadProject(projectId) }
       self.notice = "Approved. The original text is unchanged. It is not shared until you activate a session."
+    }
+  }
+
+  func deleteMemory(_ id: String) async {
+    await perform {
+      _ = try await self.api.deleteMemory(messageId: id)
+      if let projectId = self.selectedProjectId { try await self.loadProject(projectId) }
+      self.notice = "Deleted the memory record. Packet messages cannot be deleted from this view."
+    }
+  }
+
+  func saveCapturePolicy(_ policy: String) async {
+    guard let id = selectedProjectId else { return }
+    guard policy == "manual" || policy == "automatic_draft" else { return }
+    await perform {
+      let saved = try await self.api.setCapturePolicy(projectId: id, policy: policy)
+      self.capturePolicy = saved.policy
+      self.notice = saved.policy == "manual"
+        ? "This project uses manual capture. Application drafts stay off."
+        : "This project can store application drafts. Approval is still required before sharing."
+    }
+  }
+
+  func previewProjectContext() async {
+    guard let id = selectedProjectId else {
+      notice = "Select a project first."
+      return
+    }
+    await perform {
+      let preview = try await self.api.contextPreview(projectId: id, query: self.query)
+      self.contextPreview = preview.text
+      self.notice = "Preview is untrusted project data. It was not delivered to another application."
     }
   }
 
@@ -789,7 +1126,7 @@ final class ContextModel: ObservableObject {
     bindings.first { $0.clientId == clientId && ($0.externalRef?.isEmpty == false) }
   }
 
-  private func conversationRef(_ clientId: String, from raw: String) -> String? {
+  func conversationRef(_ clientId: String, from raw: String) -> String? {
     ConversationIdentityParser.parse(clientId: clientId, raw: raw)?.conversationId
   }
 
@@ -836,7 +1173,7 @@ final class ContextModel: ObservableObject {
     NSWorkspace.shared.open(URL(fileURLWithPath: app.bundlePath))
   }
 
-  private func openExternal(_ raw: String) {
+  func openExternal(_ raw: String) {
     guard let url = URL(string: raw) else {
       notice = "The chat link could not be opened."
       return
@@ -974,7 +1311,7 @@ final class ContextModel: ObservableObject {
     }
     integrationStatus = values
     if snapshot.processListTimedOut {
-      diagnostics = "Core is listening on 127.0.0.1. Process listing timed out, so MCP process status may be stale."
+      diagnostics = "\(AppVersion.display). Core is listening on 127.0.0.1. Process listing timed out, so MCP process status may be stale."
     }
   }
 
@@ -1439,14 +1776,14 @@ struct CapturePane: View {
           Text(conversation.title).tag(conversation.id)
         }
       }
-      TextEditor(text: $model.captureText)
-        .font(.body)
-        .frame(minHeight: 180)
       Text("Import reads the clipboard once, when you press the button. It does not watch the clipboard. Typed text is saved as a draft until you approve it. Repeating the same text leaves the original record unchanged.")
         .font(.caption)
         .foregroundStyle(.secondary)
-      Button("Import clipboard into this project") { Task { await model.importClipboard() } }
       Button("Save typed text as draft") { Task { await model.saveTypedDraft() } }
+      Button("Import clipboard into this project") { Task { await model.importClipboard() } }
+      TextEditor(text: $model.captureText)
+        .font(.body)
+        .frame(minHeight: 180)
     }
     .formStyle(.grouped)
     .padding(12)
@@ -1618,11 +1955,37 @@ struct SettingsPane: View {
   }
 }
 
+struct RecoveryItem: Identifiable {
+  let id = UUID()
+  let message: String
+}
+
+struct ReceiptRow: Identifiable, Decodable {
+  let id: String
+  let checkName: String
+  let detail: String
+  let createdAt: String
+}
+
 struct ProjectRow: Identifiable, Decodable {
   let id: String
   let name: String
   let rootPath: String?
   let archivedAt: String?
+}
+
+struct DeleteMemoryRow: Decodable {
+  let id: String
+  let deleted: Bool
+}
+
+struct CapturePolicyRow: Decodable {
+  let policy: String
+}
+
+struct ContextPreviewRow: Decodable {
+  let text: String
+  let byteLength: Int
 }
 
 struct MemoryRow: Identifiable, Decodable, Hashable {
@@ -1632,6 +1995,8 @@ struct MemoryRow: Identifiable, Decodable, Hashable {
   let role: String
   let text: String
   let captureMethod: String
+  let capturedAt: String?
+  let authorizationStatus: String?
 }
 
 struct SessionRow: Identifiable, Decodable, Hashable {
@@ -1657,6 +2022,15 @@ struct BindingRow: Identifiable, Decodable {
   let externalRef: String?
   let verificationStatus: String
   let staleAt: String?
+}
+
+struct WorkspaceRow: Identifiable, Decodable {
+  let id: String
+  let projectId: String
+  let clientId: String
+  let externalRef: String
+  let title: String
+  let createdAt: String?
 }
 
 struct DeliveryRow: Decodable {
@@ -1739,6 +2113,24 @@ struct CoreAPI {
     try await send("POST", "/api/v1/memory/messages/\(messageId)/approve")
   }
 
+  func deleteMemory(messageId: String) async throws -> DeleteMemoryRow {
+    try await send("POST", "/api/v1/memory/messages/\(messageId)/delete", ["confirm": true])
+  }
+
+  func capturePolicy(projectId: String) async throws -> CapturePolicyRow {
+    try await send("GET", "/api/v1/projects/\(projectId)/capture-policy")
+  }
+
+  func setCapturePolicy(projectId: String, policy: String) async throws -> CapturePolicyRow {
+    try await send("POST", "/api/v1/projects/\(projectId)/capture-policy", ["policy": policy])
+  }
+
+  func contextPreview(projectId: String, query: String) async throws -> ContextPreviewRow {
+    var body: [String: Any] = [:]
+    if !query.isEmpty { body["query"] = query }
+    return try await send("POST", "/api/v1/projects/\(projectId)/context-preview", body)
+  }
+
   func memory(projectId: String, clientId: String, query: String, status: String) async throws -> [MemoryRow] {
     var path = "/api/v1/projects/\(projectId)/memory"
     var items: [URLQueryItem] = [URLQueryItem(name: "status", value: status)]
@@ -1775,6 +2167,20 @@ struct CoreAPI {
 
   func bindings(projectId: String) async throws -> [BindingRow] {
     try await send("GET", "/api/v1/projects/\(projectId)/bindings")
+  }
+
+  func workspaces(projectId: String) async throws -> [WorkspaceRow] {
+    try await send("GET", "/api/v1/projects/\(projectId)/workspaces")
+  }
+
+  func replaceWorkspace(projectId: String, clientId: String, externalRef: String, title: String) async throws -> WorkspaceRow {
+    try await send("POST", "/api/v1/workspaces", [
+      "projectId": projectId,
+      "clientId": clientId,
+      "externalRef": externalRef,
+      "title": title,
+      "replace": true,
+    ])
   }
 
   func capture(
@@ -1887,6 +2293,10 @@ struct CoreAPI {
 
   func handoffs(projectId: String) async throws -> [HandoffRow] {
     try await send("GET", "/api/v1/projects/\(projectId)/handoffs")
+  }
+
+  func receipts(handoffId: String) async throws -> [ReceiptRow] {
+    try await send("GET", "/api/v1/handoffs/\(handoffId)/receipts")
   }
 
   func saveHandoffResult(handoffId: String, text: String) async throws -> HandoffRow {

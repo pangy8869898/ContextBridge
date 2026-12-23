@@ -18,6 +18,10 @@ struct HandoffRow: Decodable, Identifiable {
   let lifecycle: String?
   let conversationCheck: String?
   let contentSha256: String?
+  let createdAt: String?
+  let updatedAt: String?
+  let failureDetail: String?
+  let resultDeliveryStatus: String?
 }
 
 extension ContextModel {
@@ -117,7 +121,7 @@ extension ContextModel {
       }
       let awaiting = pending.filter { $0.lifecycle == "awaiting_execution" }
       if awaiting.count > 1 {
-        self.report("More than one Cursor task is waiting for a result. Finish or cancel a task in Recent Tasks before returning a report.")
+        self.report("More than one Cursor task is waiting for a result. Finish or cancel a task in Activity before returning a report.")
         return
       }
       guard let task = awaiting.first ?? pending.first(where: { $0.lifecycle == "result_captured" }) else {
@@ -290,6 +294,10 @@ extension ContextModel {
     requireConversation: Bool
   ) async -> (status: String, mechanism: String, notice: String) {
     if destination == "cursor" {
+      if cursorFolderPath() != nil {
+        _ = NativeOrchestration.openCursorWorkspace(cursorFolderPath()!)
+        try? await Task.sleep(nanoseconds: 400_000_000)
+      }
       let result = await Task.detached(priority: .userInitiated) {
         NativeBridge.insert(into: NativeBridge.cursorBundles, text: text)
       }.value
@@ -325,6 +333,9 @@ extension ContextModel {
     if let conversationId, !conversationId.isEmpty {
       NativeBridge.open(URL(string: "codex://threads/\(conversationId)")!)
       try? await Task.sleep(nanoseconds: 500_000_000)
+    } else if let name = chatgptProjectName() {
+      _ = NativeOrchestration.openChatGPTProject(named: name)
+      try? await Task.sleep(nanoseconds: 400_000_000)
     }
     let result = await Task.detached(priority: .userInitiated) {
       NativeBridge.insert(
@@ -371,5 +382,9 @@ extension ContextModel {
   func report(_ message: String) {
     notice = message
     TransferFeedback.post(message)
+    if message.localizedCaseInsensitiveContains("could not be verified") {
+      recovery = RecoveryItem(message: message)
+      openMainWindow(area: "project")
+    }
   }
 }

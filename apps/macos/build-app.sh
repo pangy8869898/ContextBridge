@@ -6,9 +6,18 @@ stage=$(mktemp -d /tmp/contextbridge-app.XXXXXX)
 app="$stage/ContextBridge.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$root/apps/macos/Info.plist" "$app/Contents/Info.plist"
+short=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")
+build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist")
+display=$(/usr/libexec/PlistBuddy -c 'Print :ContextBridgeDisplayVersion' "$app/Contents/Info.plist")
+bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")
+if [ "$short" != "0.1.0" ] || [ "$build" != "8" ] || [ "$display" != "v0.1.0-alpha.8" ] || [ "$bundle" != "dev.contextbridge.macos" ]; then
+  echo "Info.plist version metadata does not match AppVersion." >&2
+  exit 1
+fi
 swiftc -parse-as-library -O -sdk "$sdk" -target arm64-apple-macos14.0 \
   -framework SwiftUI -framework AppKit -framework ApplicationServices -framework WebKit -framework Carbon -framework UserNotifications \
   -o "$app/Contents/MacOS/ContextBridge" \
+  "$root/apps/macos/Sources/AppVersion.swift" \
   "$root/apps/macos/Sources/HostProbe.swift" \
   "$root/apps/macos/Sources/WorkspaceLayout.swift" \
   "$root/apps/macos/Sources/WindowArranger.swift" \
@@ -20,10 +29,19 @@ swiftc -parse-as-library -O -sdk "$sdk" -target arm64-apple-macos14.0 \
   "$root/apps/macos/Sources/WebPanelStore.swift" \
   "$root/apps/macos/Sources/OfficialWebPanel.swift" \
   "$root/apps/macos/Sources/NativeBridge.swift" \
+  "$root/apps/macos/Sources/FolderAssociation.swift" \
+  "$root/apps/macos/Sources/NativeOrchestration.swift" \
   "$root/apps/macos/Sources/HotKeyCenter.swift" \
   "$root/apps/macos/Sources/TransferActions.swift" \
   "$root/apps/macos/Sources/TransferFeedback.swift" \
   "$root/apps/macos/Sources/TransferView.swift" \
+  "$root/apps/macos/Sources/ProductStatus.swift" \
+  "$root/apps/macos/Sources/AccountSession.swift" \
+  "$root/apps/macos/Sources/ProviderCapability.swift" \
+  "$root/apps/macos/Sources/AccountsView.swift" \
+  "$root/apps/macos/Sources/OnboardingView.swift" \
+  "$root/apps/macos/Sources/ProductRoot.swift" \
+  "$root/apps/macos/Sources/ProductSettings.swift" \
   "$root/apps/macos/Sources/WorkspaceActions.swift" \
   "$root/apps/macos/Sources/WorkspaceView.swift" \
   "$root/apps/macos/Sources/ContextBridgeApp.swift"

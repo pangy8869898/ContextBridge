@@ -49,7 +49,13 @@ How each kind of record enters:
 
 Approval (`POST /api/v1/memory/messages/:id/approve`) changes `draft` to `approved`. The text, the source, and the hash stay as they were. A repeated draft with the same role and hash in the same conversation returns the existing row.
 
-Search is FTS5 keyword matching plus filters on time and source application. There is no embedding step.
+Search is FTS5 keyword matching plus filters on time and source application. There is no embedding step in the Core.
+
+`SqliteFtsProvider` is the Core retrieval interface over that index. Search, delete, and rebuild stay inside the authoritative SQLite store. An experimental MemPalace provider lives only under `experiments/mempalace-integration/` and is a derived index. See [MemPalace as a derived retrieval index](mempalace-provider.md).
+
+`POST /api/v1/projects/:id/context-preview` builds layered context: project identity, current working context, query-relevant history, and original evidence when requested. MCP `get_project_context` returns one compact delivery for a non-on-demand session: L0 and L1 working context, L2 when `query` is passed, and L3 when `evidenceIds` is passed. Message metadata stays available without repeating the full text. Original evidence remains available through `get_message`.
+
+`POST /api/v1/memory/messages/:id/delete` with `confirm: true` removes a draft or approved memory record, its session grants, and its FTS row. Packet messages are refused.
 
 ## Context sessions
 

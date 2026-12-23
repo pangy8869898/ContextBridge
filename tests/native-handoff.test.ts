@@ -18,7 +18,17 @@ describe('native ChatGPT and Cursor handoff', () => {
     const support = readFileSync(path.join(root, 'apps/macos/Sources/AXSupport.swift'), 'utf8');
     const draft = readFileSync(path.join(root, 'apps/macos/Sources/ComposerDraft.swift'), 'utf8');
     const view = readFileSync(path.join(root, 'apps/macos/Sources/TransferView.swift'), 'utf8');
+    const product = readFileSync(path.join(root, 'apps/macos/Sources/ProductRoot.swift'), 'utf8');
+    const orchestration = readFileSync(path.join(root, 'apps/macos/Sources/NativeOrchestration.swift'), 'utf8');
+    const folders = readFileSync(path.join(root, 'apps/macos/Sources/FolderAssociation.swift'), 'utf8');
+    const settings = readFileSync(path.join(root, 'apps/macos/Sources/ProductSettings.swift'), 'utf8');
+    const status = readFileSync(path.join(root, 'apps/macos/Sources/ProductStatus.swift'), 'utf8');
+    const accounts = readFileSync(path.join(root, 'apps/macos/Sources/AccountsView.swift'), 'utf8');
+    const onboarding = readFileSync(path.join(root, 'apps/macos/Sources/OnboardingView.swift'), 'utf8');
+    const capabilities = readFileSync(path.join(root, 'apps/macos/Sources/ProviderCapability.swift'), 'utf8');
+    const sessions = readFileSync(path.join(root, 'apps/macos/Sources/AccountSession.swift'), 'utf8');
     const plist = readFileSync(path.join(root, 'apps/macos/Info.plist'), 'utf8');
+    const version = readFileSync(path.join(root, 'apps/macos/Sources/AppVersion.swift'), 'utf8');
     expect(app).toContain('TransferRoot()');
     const hotkeys = readFileSync(path.join(root, 'apps/macos/Sources/HotKeyCenter.swift'), 'utf8');
     expect(app).toContain('MenuBarExtra');
@@ -26,13 +36,107 @@ describe('native ChatGPT and Cursor handoff', () => {
     expect(app).toContain('Return to ChatGPT');
     expect(app).toContain('Current Project');
     expect(app).toContain('Recent Tasks');
+    expect(app).toContain('Switch Project');
+    expect(app).toContain('Open ContextBridge');
+    expect(app).toContain('Quit');
     expect(app).toContain('.accessory');
     expect(app).toContain('detectPermissions');
     expect(app).toContain('compatible()');
-    expect(view).toContain('Send to Cursor');
-    expect(view).toContain('Return to ChatGPT');
-    expect(view).toContain('Paused workspace experiments');
-    expect(view).toContain('Shortcuts');
+    expect(view).toContain('ProductRoot()');
+    expect(product).toContain('Send to Cursor');
+    expect(product).toContain('Return to ChatGPT');
+    expect(product).toContain('Open ChatGPT');
+    expect(product).toContain('Open Cursor');
+    expect(product).toContain('Connect applications');
+    expect(product).toContain('New Project');
+    expect(product).toContain('buttonStyle(.borderless)');
+    expect(orchestration).toContain('name:');
+    expect(orchestration).toContain('Cursor publishes no Agent conversation id');
+    expect(orchestration).toContain('does not press Create project');
+    expect(orchestration).toContain('Add new project');
+    expect(orchestration).toContain('beginChatGPTProjectCreate');
+    expect(orchestration).toContain('pressExactChatGPTProject');
+    expect(product).toContain('Open ChatGPT Create project');
+    expect(product).toContain('Choose Cursor folder');
+    expect(version).toContain('v0.1.0-alpha.8');
+    expect(app).toContain('AppVersion.windowTitle');
+    expect(settings).toContain('About');
+    expect(plist).toContain('v0.1.0-alpha.8');
+    expect(plist).toContain('<string>8</string>');
+    expect(product).toContain('Continue working');
+    expect(product).toContain('Choose your AI');
+    expect(product).toContain('Automatic drafts');
+    expect(product).toContain('Manual capture');
+    expect(plist).toContain('ContextBridgeDisplayVersion');
+    expect(orchestration).toContain('folderLabel');
+    expect(orchestration).toContain('directoryURL');
+    expect(folders).toContain('pickerStart');
+    expect(folders).toContain('homeDirectoryForCurrentUser');
+    expect(product).toContain('folderLabel');
+    expect(settings).toContain('Desktop folder access');
+    expect(app).toContain('refreshAccessibilityTrust');
+    expect(app).toContain('applicationDidBecomeActive');
+    expect(app).toContain('func switchProject');
+    expect(app).toContain('restoreNativeEnvironmentsOnLaunchIfNeeded');
+    expect(app).toContain('didRestoreNativeOnLaunch');
+    expect(app).toContain('AppVersion.isMainWindowTitle');
+    expect(app).toContain('orderFrontRegardless');
+    expect(app).toContain('other.title == "Settings"');
+    expect(app).toContain('Save typed text as draft');
+    const capture = app.slice(app.indexOf('struct CapturePane'));
+    expect(capture.indexOf('Save typed text as draft')).toBeLessThan(capture.indexOf('TextEditor(text: $model.captureText)'));
+    expect(product).toContain('Activity');
+    expect(product).toContain('Connections');
+    expect(product).toContain('Development');
+    expect(product).toContain('Conversation not verified');
+    expect(product).toContain('Delivery was not verified');
+    expect(product).toContain('Name stored');
+    expect(product).toContain('Project not linked');
+    expect(product).toContain('.disabled(!model.canTransfer)');
+    expect(app).toContain('var canTransfer');
+    expect(app).toContain('Connections');
+    expect(app).toContain('verifyConnection');
+    expect(app).toContain('refreshAccountSessions');
+    expect(app).toContain('observeProviderLaunches');
+    expect(app).not.toContain('Accessibility is not trusted for this ContextBridge copy');
+    expect(product).not.toContain('Grok');
+    expect(accounts).toContain('Open Native Application');
+    expect(accounts).toContain('Verify Connection');
+    expect(accounts).toContain('Local MCP');
+    expect(accounts).toContain('Manage Permissions');
+    expect(accounts).toContain('Connections');
+    expect(accounts).toContain('Account session');
+    expect(accounts).toContain('A running application is not a signed-in account');
+    expect(accounts).toContain('model.notice');
+    expect(accounts).toContain('Technical details');
+    expect(accounts).not.toContain('Connect Account');
+    expect(accounts).not.toContain('Account authentication');
+    expect(capabilities).toContain('nativeControlStatus(');
+    expect(capabilities).toContain('Name stored');
+    expect(capabilities).toContain('Retrieval verified');
+    expect(capabilities).not.toContain('accountAuthentication: "Unavailable"');
+    expect(capabilities).not.toContain('if handshakeRecorded { return "Connected" }');
+    expect(sessions).toContain('application_menu_log_out');
+    expect(sessions).toContain('Apple');
+    expect(sessions).not.toContain('cookies');
+    expect(capabilities).toContain('Grok');
+    expect(onboarding).toContain('Welcome to ContextBridge');
+    expect(onboarding).toContain('Connect existing AI accounts or native applications');
+    expect(onboarding).toContain('Create the first project');
+    expect(capabilities).not.toContain('Connect Account');
+    expect(settings).toContain('Keyboard Shortcuts');
+    expect(settings).toContain('Permissions');
+    expect(settings).toContain('Privacy');
+    expect(settings).toContain('About');
+    expect(settings).toContain('Advanced');
+    expect(settings).toContain('Paused workspace experiments');
+    expect(status).toContain('Available');
+    expect(status).toContain('Permission required');
+    expect(status).toContain('Setup required');
+    expect(accounts).toContain('A running application is not a signed-in account');
+    expect(bridge).toContain('preferredBundles');
+    expect(bridge).toContain('com.openai.codex');
+    expect(bridge).toContain('for bundleId in bundleIds');
     expect(bridge).toContain('components.scheme = "cursor"');
     expect(bridge).toContain('anysphere.cursor-deeplink');
     expect(bridge).toContain('Create chat with prompt');
@@ -132,5 +236,86 @@ describe('native ChatGPT and Cursor handoff', () => {
       { timeout: 60_000 },
     );
     expect(execFileSync(binary, { encoding: 'utf8', timeout: 10_000 }).trim()).toBe('conversation-match-ok');
+  });
+
+  it('labels a Cursor folder with its parent and starts the picker from a real directory', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'contextbridge-folder-'));
+    const binary = path.join(dir, 'folder-association-check');
+    execFileSync(
+      'swiftc',
+      [
+        '-O',
+        '-parse-as-library',
+        '-o',
+        binary,
+        path.join(root, 'apps/macos/Sources/FolderAssociation.swift'),
+        path.join(root, 'apps/macos/Tests/FolderAssociationCheck.swift'),
+      ],
+      { timeout: 60_000 },
+    );
+    expect(execFileSync(binary, { encoding: 'utf8', timeout: 10_000 }).trim()).toBe('folder-association-ok');
+  });
+
+  it('keeps one application version for the window title, About, and bundle metadata', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'contextbridge-version-'));
+    const binary = path.join(dir, 'app-version-check');
+    execFileSync(
+      'swiftc',
+      [
+        '-O',
+        '-parse-as-library',
+        '-o',
+        binary,
+        path.join(root, 'apps/macos/Sources/AppVersion.swift'),
+        path.join(root, 'apps/macos/Tests/AppVersionCheck.swift'),
+      ],
+      { timeout: 60_000 },
+    );
+    expect(execFileSync(binary, { encoding: 'utf8', timeout: 10_000 }).trim()).toBe('app-version-ok');
+  });
+
+  it('keeps account authentication separate from native application detection', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'contextbridge-provider-'));
+    const binary = path.join(dir, 'provider-capability-check');
+    execFileSync(
+      'swiftc',
+      [
+        '-O',
+        '-parse-as-library',
+        '-framework',
+        'AppKit',
+        '-framework',
+        'ApplicationServices',
+        '-o',
+        binary,
+        path.join(root, 'apps/macos/Sources/AccountSession.swift'),
+        path.join(root, 'apps/macos/Sources/ProviderCapability.swift'),
+        path.join(root, 'apps/macos/Tests/ProviderCapabilityCheck.swift'),
+      ],
+      { timeout: 60_000 },
+    );
+    expect(execFileSync(binary, { encoding: 'utf8', timeout: 10_000 }).trim()).toBe('provider-capability-ok');
+  });
+
+  it('never reports a signed-in account session without a reliable native indicator', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'contextbridge-session-'));
+    const binary = path.join(dir, 'account-session-check');
+    execFileSync(
+      'swiftc',
+      [
+        '-O',
+        '-parse-as-library',
+        '-framework',
+        'AppKit',
+        '-framework',
+        'ApplicationServices',
+        '-o',
+        binary,
+        path.join(root, 'apps/macos/Sources/AccountSession.swift'),
+        path.join(root, 'apps/macos/Tests/AccountSessionCheck.swift'),
+      ],
+      { timeout: 60_000 },
+    );
+    expect(execFileSync(binary, { encoding: 'utf8', timeout: 10_000 }).trim()).toBe('account-session-ok');
   });
 });
