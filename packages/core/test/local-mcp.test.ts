@@ -47,7 +47,7 @@ it('changes only confirmed local scopes with original tokens over loopback', asy
         (p: { id: string }) => p.id,
       );
     };
-    const route = '/api/v1/mcp-clients/' + cursor.credential.id + '/grant-project';
+    const route = '/api/v1/mcp-clients/' + cursor.credential.id.replaceAll('-', '%2D') + '/grant-project';
     const body = { projectId: project.id, localClient: 'cursor', confirm: true };
     expect(await list(cursor.token)).toEqual([old.id]);
     expect(await list(chat.token)).toEqual([old.id]);

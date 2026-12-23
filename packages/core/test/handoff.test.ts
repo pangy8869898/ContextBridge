@@ -29,7 +29,7 @@ const ACCEPT = 'application/json, text/event-stream';
 describe('native handoffs', () => {
   it('stores a project-scoped handoff and keeps copied, inserted, and retrieved separate', () => {
     const store = ContextStore.open(tempDir());
-    expect(store.migrationVersion()).toBe(10);
+    expect(store.migrationVersion()).toBe(12);
     const project = store.createProject({ name: 'Handoff demo' });
     const other = store.createProject({ name: 'Other' });
     const handoff = createHandoff(store, {

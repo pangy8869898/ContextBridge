@@ -14,6 +14,7 @@ import { dispatchMcp } from './mcp.js';
 import { PathGuardError } from './paths.js';
 import { ensureAuthToken, tokenEquals } from './token.js';
 import {
+  autoShare, setAutoShare, saveProjectNote,
   activateContextSession,
   approveMessage,
   deleteMessage,
@@ -448,7 +449,7 @@ async function route(
   if (method === 'POST' && scope) {
     const body = await readJson(req);
     if (body.confirm !== true) throw new ContextBridgeError('CONFIRMATION_REQUIRED', 'Confirm project access change.');
-    const id = scope[1]!;
+    const id = decodeURIComponent(scope[1] ?? '');
     if (body.localClient !== undefined && localCredential(store, requiredString(body, 'localClient'))?.id !== id)
       throw new ContextBridgeError('INVALID_STATE', 'Local credential changed. Refresh before confirming.');
     sendJson(res, 200, store.setMcpProject(id, requiredString(body, 'projectId'), scope[2] === 'grant-project'));
@@ -640,6 +641,37 @@ async function route(
     }
     sendJson(res, 200, deleteMessage(store, decodeURIComponent(deleteMemory[1] ?? '')));
     return 200;
+  }
+  const activity = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/mcp-activity$/);
+  if (method === 'GET' && activity) {
+    const project = store.getProject(decodeURIComponent(activity[1] ?? ''));
+    sendJson(res, 200, store.database.prepare(
+      `SELECT client_id AS clientId, last_read_at AS lastReadAt, last_write_at AS lastWriteAt
+       FROM project_mcp_activity WHERE project_id = ? ORDER BY client_id`,
+    ).all(project.id));
+    return 200;
+  }
+  const sharing = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/(shared-memory|notes)$/);
+  if (sharing) {
+    const projectId = decodeURIComponent(sharing[1]!);
+    if (method === 'GET' && sharing[2] === 'shared-memory') {
+      sendJson(res, 200, { autoShare: autoShare(store, projectId) });
+      return 200;
+    }
+    if (method === 'POST') {
+      const body = await readJson(req);
+      if (body.confirm !== true) throw new ContextBridgeError('CONFIRMATION_REQUIRED', 'Confirm this change.');
+      if (sharing[2] === 'notes') {
+        const clientId = requiredString(body, 'clientId');
+        if (!['cursor', 'chatgpt'].includes(clientId)) throw new ContextBridgeError('SCHEMA_INVALID', 'Choose a local client.');
+        sendJson(res, 201, saveProjectNote(store, { projectId, clientId, role: 'user',
+          text: requiredString(body, 'text'), captureMethod: 'manual', sourceModel: 'ContextBridge note' }));
+        return 201;
+      }
+      if (typeof body.autoShare !== 'boolean') throw new ContextBridgeError('SCHEMA_INVALID', 'Expected autoShare boolean.');
+      sendJson(res, 200, setAutoShare(store, projectId, body.autoShare));
+      return 200;
+    }
   }
   const capturePolicy = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/capture-policy$/);
   if (capturePolicy && method === 'GET') {

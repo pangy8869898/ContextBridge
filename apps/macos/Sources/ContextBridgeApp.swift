@@ -289,6 +289,31 @@ final class ContextModel: ObservableObject {
   private var activeSessionId: String?
   private var ownedCore: Process?
   private var permissionRequested = false
+  @Published var syncActivity: [String: [LocalActivity]] = [:]
+  @Published var accessErrors: [String: String] = [:]
+
+  func refreshAccess(_ id: String) async {
+    var errors: [String] = []
+    do {
+      let grants = try await api.grants()
+      guard !Task.isCancelled, selectedProjectId == id else { return }
+      localGrants = grants
+    } catch { errors.append("access") }
+    do {
+      let sharing = try await api.sharing(id)
+      guard !Task.isCancelled, selectedProjectId == id else { return }
+      sharingByProject[id] = sharing.autoShare
+    } catch { errors.append("sharing mode") }
+    do {
+      let activity = try await api.activity(id)
+      guard !Task.isCancelled, selectedProjectId == id else { return }
+      syncActivity[id] = activity
+    } catch { errors.append("activity") }
+    guard !Task.isCancelled, selectedProjectId == id else { return }
+    accessErrors[id] = errors.isEmpty ? nil : "Could not refresh " + errors.joined(separator: ", ")
+  }
+
+  @Published var sharingByProject: [String: Bool] = [:]
   @Published var localGrants: [LocalGrant]?
   let api = CoreAPI()
   private let lastProjectKey = "contextbridge.lastProjectId"
@@ -333,7 +358,13 @@ final class ContextModel: ObservableObject {
     projects.first { $0.id == selectedProjectId }
   }
 
+  var canAutoShare: Bool {
+    guard let id = selectedProjectId, sharingByProject[id] == true else { return false }
+    return localGrants?.contains { $0.clientId == targetClient && $0.projectIds.contains(id) } == true
+  }
+
   var authorizationSummary: String {
+    if canAutoShare { return "Connected and authorized to read approved memory by project ID. No session needed." }
     let title = appTitleFor(targetClient)
     if let active = sessions.first(where: { $0.status == "active" && $0.targetClientId == targetClient }) {
       if selectionMatches(active) {
@@ -835,10 +866,6 @@ final class ContextModel: ObservableObject {
       selectedMessageIds = Set(messages.map(\.id))
     }
     let ids = Array(selectedMessageIds)
-    guard !ids.isEmpty else {
-      notice = "Select at least one message."
-      return
-    }
     if let existing = sessions.first(where: { $0.status == "active" && $0.targetClientId == targetClient }),
        selectionMatches(existing) {
       activeSessionId = existing.id
@@ -903,12 +930,21 @@ final class ContextModel: ObservableObject {
       notice = "Select a project first."
       return
     }
+    if canAutoShare, let app = desktopChatApps.first(where: { $0.id == targetClient }) {
+      openChat(app)
+      notice = "Auto-share is enabled. Ask the app to recall this project by name or ID."
+      return
+    }
     selectActiveSessionForTarget()
     await reviewAndActivate()
     guard let sessionId = activeSessionId,
           sessions.contains(where: { $0.id == sessionId && $0.status == "active" }) else { return }
     if let app = desktopChatApps.first(where: { $0.id == targetClient }) {
       openChat(app)
+    }
+    if preview.isEmpty {
+      notice = "Session active. The application can save the first memory."
+      return
     }
     let copied = await copyPreview()
     if let id = selectedProjectId { try? await loadProject(id) }
@@ -1518,7 +1554,7 @@ struct WorkPane: View {
         }
         HStack {
           Button("Authorize memory") { Task { await model.reviewAndActivate() } }
-            .disabled(model.selectedProjectId == nil || model.selectedMessageIds.isEmpty)
+            .disabled(model.selectedProjectId == nil)
           Button("Continue in \(appTitle)") {
             Task { await model.continueWorking() }
           }
@@ -2087,7 +2123,40 @@ struct LocalGrant: Decodable, Identifiable {
   let projectIds: [String]
 }
 
+struct SharingState: Decodable { let autoShare: Bool }
+
+struct LocalActivity: Decodable {
+  let clientId: String
+  let lastReadAt: String?
+  let lastWriteAt: String?
+
+  var summary: String {
+    let read = lastReadAt ?? ""
+    let write = lastWriteAt ?? ""
+    guard let date = ProductCopy.parsedDate(max(read, write)) else { return "No activity yet" }
+    let formatter = RelativeDateTimeFormatter()
+    formatter.unitsStyle = .abbreviated
+    let time = abs(date.timeIntervalSinceNow) < 10 ? "just now" : formatter.localizedString(for: date, relativeTo: Date())
+    return (write >= read ? "Last saved " : "Last read ") + time
+  }
+}
+
 struct CoreAPI {
+  func activity(_ id: String) async throws -> [LocalActivity] {
+    try await send("GET", "/api/v1/projects/\(id)/mcp-activity")
+  }
+
+  func sharing(_ id: String, enable: Bool? = nil) async throws -> SharingState {
+    let path = "/api/v1/projects/\(id)/shared-memory"
+    if let enable { return try await send("POST", path, ["autoShare": enable, "confirm": true]) }
+    return try await send("GET", path)
+  }
+
+  func note(_ id: String, text: String, client: String) async throws -> MemoryRow {
+    try await send("POST", "/api/v1/projects/\(id)/notes",
+      ["text": text, "clientId": client, "confirm": true])
+  }
+
   func grants() async throws -> [LocalGrant] { try await send("GET", "/api/v1/local-mcp") }
 
   func changeAccess(_ grant: LocalGrant, project: String) async throws -> LocalGrant {

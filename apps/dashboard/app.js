@@ -118,9 +118,6 @@ document.querySelector('#clipboard-form').addEventListener('submit', async (even
   say(`已批准 ${clientLabel(processor)} 读取这份输入。没有打开它，也没有发送。`);
 });
 
-show('clipboard');
-void boot();
-
 async function boot() {
   const health = await api('/api/v1/health');
   document.querySelector('#service-line').textContent =
@@ -133,7 +130,7 @@ async function boot() {
 }
 
 function show(view) {
-  document.querySelectorAll('main section').forEach((section) => {
+  document.querySelectorAll('#legacy section').forEach((section) => {
     section.hidden = section.id !== view;
   });
   document.querySelectorAll('nav button').forEach((button) => {
@@ -203,17 +200,33 @@ async function refreshProjects() {
     const row = card(project.name, project.id + '\n' + (project.rootPath || 'No workspace path.'));
     for (const client of ['cursor', 'chatgpt']) {
       const grant = grants.find((item) => item.clientId === client);
-      const name = client === 'cursor' ? 'Cursor' : 'ChatGPT/Codex';
+      const name = client === 'cursor' ? 'Cursor' : 'Codex';
       const button = document.createElement('button');
       button.type = 'button';
       const connected = grant?.projectIds.includes(project.id);
       button.disabled = !grant;
-      button.textContent = name + (grant ? (connected ? ' connected · Revoke' : ' · Connect MCP') : ' · Credential unavailable');
+      button.textContent =
+        name +
+        (grant
+          ? connected
+            ? ' connected · Revoke'
+            : ' · Connect MCP'
+          : ' · Credential unavailable');
       button.onclick = async () => {
-        if (!window.confirm((connected ? 'Revoke ' : 'Grant ') + name + ' MCP access to ' + project.name + '? Memory requires a separate approved session.')) return;
+        if (
+          !window.confirm(
+            (connected ? 'Revoke ' : 'Grant ') +
+              name +
+              ' MCP access to ' +
+              project.name +
+              '? Auto-share may allow immediate access to approved memory.',
+          )
+        )
+          return;
         const action = connected ? 'revoke-project' : 'grant-project';
-        await api('/api/v1/mcp-clients/' + grant.id + '/' + action, {
-          method: 'POST', body: JSON.stringify({ projectId: project.id, localClient: client, confirm: true }),
+        await api('/api/v1/mcp-clients/' + encodeURIComponent(grant.id) + '/' + action, {
+          method: 'POST',
+          body: JSON.stringify({ projectId: project.id, localClient: client, confirm: true }),
         });
         await refreshProjects();
       };
@@ -627,3 +640,346 @@ async function api(path, options = {}) {
 function say(message) {
   notice.textContent = message;
 }
+
+// Workspace uses the same HttpOnly session and API helper as Advanced.
+function startWorkspace() {
+  const $ = (id) => document.getElementById(id);
+  const names = { cursor: 'Cursor', chatgpt: 'Codex', 'claude-desktop': 'Claude Desktop' };
+  const get = (path) => api('/api/v1/' + path);
+  const post = (path, data) =>
+    api('/api/v1/' + path, { method: 'POST', body: JSON.stringify(data) });
+  const date = (t) =>
+    new Date(t).toLocaleString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  let id = location.hash.slice(1),
+    projects = [],
+    records = [],
+    auto = false,
+    busy = false,
+    turn = 0,
+    loading = false;
+  function node(tag, text, cls = '') {
+    const item = document.createElement(tag);
+    item.textContent = text;
+    item.className = cls;
+    return item;
+  }
+  function action(text, fn, cls = '') {
+    const b = node('button', text, cls);
+    b.type = 'button';
+    b.onclick = fn;
+    return b;
+  }
+  function blocked() {
+    if (busy) return true;
+    if (!$('editor').hidden) {
+      say('Save or cancel your note first.');
+      return true;
+    }
+    return false;
+  }
+  function selectProject(next) {
+    if (!$('legacy').hidden) setAdvanced(false);
+    id = next;
+    history.replaceState(null, '', '#' + id);
+    $('filter').value = '';
+    $('workspace').hidden = true;
+    records = [];
+    say('');
+  }
+  let listKey;
+  function list() {
+    const query = $('find').value.trim().toLowerCase();
+    const key = JSON.stringify([id, query, projects.map((p) => [p.id, p.name])]);
+    if (key === listKey) return;
+    listKey = key;
+    const items = projects
+      .filter((p) => p.name.toLowerCase().includes(query))
+      .map((p) => {
+        const item = action(p.name, () => {
+          if (!blocked()) {
+            selectProject(p.id);
+            refresh();
+          }
+        });
+        item.title = p.name;
+        item.setAttribute('aria-current', String(p.id === id));
+        return item;
+      });
+    $('list').replaceChildren(
+      ...(items.length ? items : [node('p', query ? 'No matches' : 'No active projects', 'hint')]),
+    );
+  }
+  async function update(fn) {
+    if (busy) return;
+    busy = true;
+    turn++;
+    loading = false;
+    say('');
+    $('save').disabled = $('cancel').disabled = true;
+    try {
+      await fn();
+    } catch (e) {
+      say(e.message);
+    } finally {
+      busy = false;
+      $('save').disabled = $('cancel').disabled = false;
+      await refresh();
+    }
+  }
+  function confirmChange(question, path, data) {
+    if (!blocked() && confirm(question)) update(() => post(path, data));
+  }
+  let clientKey;
+  function clients(project, grants, activity) {
+    const key = JSON.stringify([project.id, project.name, grants, activity]);
+    if (key === clientKey) return;
+    clientKey = key;
+    $('clients').replaceChildren(
+      ...['cursor', 'chatgpt'].map((client) => {
+        const name = names[client],
+          grant = grants.find((g) => g.clientId === client);
+        const connected = grant?.projectIds.includes(project.id);
+        const line = node('div', '', 'bar client');
+        const a = activity.find((x) => x.clientId === client);
+        const events = [
+          a?.lastReadAt && 'Last read ' + date(a.lastReadAt),
+          a?.lastWriteAt && 'Last saved ' + date(a.lastWriteAt),
+        ].filter(Boolean);
+        line.append(
+          node('b', name, 'source ' + client),
+          node('span', connected ? 'Connected' : 'Disconnected', connected ? 'ok' : 'offline'),
+          node('small', events.join(' · ') || 'No activity yet'),
+        );
+        const button = action(connected ? 'Revoke' : 'Connect', () =>
+          confirmChange(
+            connected
+              ? 'Revoke ' + name + ' access to “' + project.name + '”?'
+              : 'Connect ' +
+                  name +
+                  ' to “' +
+                  project.name +
+                  '”?' +
+                  (auto ? ' This allows immediate access to approved memory.' : ''),
+            'mcp-clients/' +
+              encodeURIComponent(grant.id) +
+              '/' +
+              (connected ? 'revoke-project' : 'grant-project'),
+            { projectId: project.id, localClient: client, confirm: true },
+          ),
+        );
+        if (!grant) {
+          button.disabled = true;
+          line.querySelector('small').textContent = 'No active local credential';
+        }
+        line.append(button);
+        return line;
+      }),
+    );
+  }
+  function timeline() {
+    const query = $('filter').value.trim().toLowerCase();
+    const items = records
+      .filter((m) => m.text.toLowerCase().includes(query))
+      .map((m) => {
+        const draft = m.authorizationStatus === 'draft';
+        const source =
+          m.captureMethod === 'manual' && m.sourceModel === 'ContextBridge note'
+            ? 'ContextBridge'
+            : names[m.sourceClient] || m.sourceClient;
+        const card = node('article', ''),
+          header = node('div', ''),
+          actions = node('div', '', 'actions');
+        header.append(
+          node(
+            'b',
+            source,
+            'source ' +
+              (source === 'Cursor' ? 'cursor' : source === names.chatgpt ? 'chatgpt' : 'other'),
+          ),
+          node('span', draft ? 'Draft' : auto ? 'Shared' : 'Approved', draft ? 'draft' : 'ok'),
+          node('small', date(m.capturedAt)),
+        );
+        const path = 'memory/messages/' + encodeURIComponent(m.id) + '/';
+        if (draft)
+          actions.append(
+            action(
+              'Approve',
+              () =>
+                confirmChange(
+                  'Approve this memory?' + (auto ? ' Connected apps can read it immediately.' : ''),
+                  path + 'approve',
+                  {},
+                ),
+              'approve',
+            ),
+          );
+        if (m.captureMethod !== 'packet')
+          actions.append(
+            action('Delete', () =>
+              confirmChange('Permanently delete this memory?', path + 'delete', { confirm: true }),
+            ),
+          );
+        card.append(header, node('p', m.text), actions);
+        return card;
+      });
+    $('timeline').replaceChildren(
+      ...(items.length
+        ? items
+        : [
+            node(
+              'p',
+              query
+                ? 'No matching memories.'
+                : 'No memories yet. Add a note or save one from a connected app.',
+              'hint',
+            ),
+          ]),
+    );
+  }
+  async function refresh() {
+    if (busy || !$('legacy').hidden || !$('editor').hidden) return;
+    const current = ++turn;
+    loading = true;
+    try {
+      const [all, grants] = await Promise.all([get('projects'), get('local-mcp')]);
+      if (current !== turn) return;
+      projects = all.filter((p) => !p.archivedAt);
+      const project = projects.find((p) => p.id === id) || projects.at(-1);
+      if (project?.id !== id) selectProject(project?.id || '');
+      list();
+      $('empty').textContent = project ? '' : 'Create a project to start sharing memory.';
+      if (!project) {
+        $('workspace').hidden = true;
+        $('sync').textContent = 'Local Core connected';
+        return;
+      }
+      const base = 'projects/' + encodeURIComponent(id) + '/';
+      const [sharing, activity, approved, drafts] = await Promise.all(
+        ['shared-memory', 'mcp-activity', 'memory?status=approved', 'memory?status=draft'].map(
+          (path) => get(base + path),
+        ),
+      );
+      if (current !== turn) return;
+      $('title').textContent = project.name;
+      $('identity').textContent = id;
+      auto = sharing.autoShare;
+      $('sharing').setAttribute('aria-checked', String(auto));
+      $('sharing').onclick = () =>
+        confirmChange(
+          auto
+            ? 'Require approval for new memories? Existing authorized sessions remain active.'
+            : 'Share approved memory with connected apps and automatically approve eligible new memories for “' +
+                project.name +
+                '”?',
+          base + 'shared-memory',
+          { autoShare: !auto, confirm: true },
+        );
+      $('explain').textContent = auto
+        ? 'Connected apps can immediately read approved memories. Flagged saves still need review.'
+        : 'New memories stay in drafts until approved. Authorize a session to share selected memories.';
+      clients(project, grants, activity);
+      $('counts').textContent =
+        approved.length + (auto ? ' shared' : ' approved') + ' · ' + drafts.length + ' drafts';
+      const next = [...approved, ...drafts].sort(
+        (a, b) => Date.parse(b.capturedAt) - Date.parse(a.capturedAt),
+      );
+      const key = JSON.stringify([auto, next]);
+      if (key !== lastTimeline || $('workspace').hidden) {
+        records = next;
+        timeline();
+        lastTimeline = key;
+      }
+      $('workspace').hidden = false;
+      $('sync').textContent = 'Local · Updated ' + new Date().toLocaleTimeString();
+    } catch (e) {
+      if (current === turn) {
+        $('sync').textContent = 'Sync failed';
+        $('empty').textContent = e.message;
+        $('workspace').hidden = true;
+      }
+    } finally {
+      if (current === turn) loading = false;
+    }
+  }
+  let lastTimeline;
+  $('find').oninput = list;
+  $('filter').oninput = timeline;
+  $('refresh').onclick = refresh;
+  $('create').onclick = () => {
+    if (blocked()) return;
+    const name = prompt('New project name')?.trim();
+    if (name)
+      update(async () => {
+        const p = await post('projects', { name });
+        $('find').value = '';
+        selectProject(p.id);
+      });
+  };
+  $('add').onclick = () => {
+    if (busy) return;
+    turn++;
+    loading = false;
+    $('editor').hidden = false;
+    $('save').textContent = auto ? 'Save and share' : 'Save draft';
+    $('note').focus();
+  };
+  function closeEditor() {
+    $('editor').hidden = true;
+    $('note').value = '';
+    say('');
+  }
+  $('cancel').onclick = () => {
+    closeEditor();
+    refresh();
+  };
+  $('editor').onsubmit = (e) => {
+    e.preventDefault();
+    const text = $('note').value.trim();
+    if (!text) return;
+    update(async () => {
+      const saved = await post('projects/' + encodeURIComponent(id) + '/notes', {
+        clientId: $('source').value,
+        text,
+        confirm: true,
+      });
+      closeEditor();
+      $('filter').value = '';
+      say(saved.status === 'draft' ? 'Saved as a draft.' : 'Memory saved.');
+    });
+  };
+  $('advanced').onclick = async () => {
+    if (blocked()) return;
+    turn++;
+    loading = false;
+    say('');
+    const open = $('legacy').hidden;
+    setAdvanced(open);
+    if (open) {
+      try {
+        await boot();
+      } catch (e) {
+        say(e.message);
+      }
+    } else refresh();
+  };
+  function setAdvanced(open) {
+    $('legacy').hidden = !open;
+    $('home').hidden = open;
+    $('advanced').setAttribute('aria-expanded', String(open));
+    $('advanced').textContent = open ? 'Back to workspace' : 'Advanced';
+  }
+  function poll() {
+    if (!document.hidden && !loading && !document.activeElement.matches('input,textarea,select'))
+      refresh();
+  }
+  document.addEventListener('visibilitychange', poll);
+  window.addEventListener('focus', poll);
+  setInterval(poll, 3000);
+  refresh();
+}
+startWorkspace();

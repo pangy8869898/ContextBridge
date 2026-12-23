@@ -16,7 +16,7 @@ describe('local HTTP API', () => {
     const health = await request(port, { method: 'GET', path: '/api/v1/health' });
     expect(health.status).toBe(200);
     expect(JSON.parse(health.body).bind).toBe('127.0.0.1');
-    expect(JSON.parse(health.body).migration).toBe(10);
+    expect(JSON.parse(health.body).migration).toBe(12);
     expect(JSON.parse(health.body).runtime).toBe('0.1.0');
     const badHost = await request(port, {
       method: 'GET',
@@ -188,7 +188,7 @@ describe('local HTTP API', () => {
     });
     expect(confirm.status).toBe(403);
     expect(JSON.parse(confirm.body).error.code).toBe('BINDING_STALE');
-    expect(store.migrationVersion()).toBe(10);
+    expect(store.migrationVersion()).toBe(12);
     await close();
   });
 
@@ -238,7 +238,7 @@ describe('local HTTP API', () => {
       body: '{}',
     });
     expect(JSON.parse(cancelled.body).lifecycle).toBe('cancelled');
-    expect(store.migrationVersion()).toBe(10);
+    expect(store.migrationVersion()).toBe(12);
     await close();
   });
 });
