@@ -9,6 +9,7 @@ import { CLIENTS, MAX_PACKET_BYTES, type ClientId } from '@contextbridge/protoco
 import { ContextBridgeError } from './errors.js';
 import { LOOPBACK_HOST } from './http-policy.js';
 import { clearCorePid, writeCorePid } from './lifecycle.js';
+import { localCredential } from './local-mcp.js';
 import { dispatchMcp } from './mcp.js';
 import { PathGuardError } from './paths.js';
 import { ensureAuthToken, tokenEquals } from './token.js';
@@ -438,6 +439,20 @@ async function route(
       }),
     );
     return 201;
+  }
+  if (method === 'GET' && pathname === '/api/v1/local-mcp') {
+    sendJson(res, 200, ['cursor', 'chatgpt'].map(client => localCredential(store, client)).filter(Boolean));
+    return 200;
+  }
+  const scope = match(pathname, /^\/api\/v1\/mcp-clients\/([^/]+)\/(grant-project|revoke-project)$/);
+  if (method === 'POST' && scope) {
+    const body = await readJson(req);
+    if (body.confirm !== true) throw new ContextBridgeError('CONFIRMATION_REQUIRED', 'Confirm project access change.');
+    const id = scope[1]!;
+    if (body.localClient !== undefined && localCredential(store, requiredString(body, 'localClient'))?.id !== id)
+      throw new ContextBridgeError('INVALID_STATE', 'Local credential changed. Refresh before confirming.');
+    sendJson(res, 200, store.setMcpProject(id, requiredString(body, 'projectId'), scope[2] === 'grant-project'));
+    return 200;
   }
   const revokeCredential = match(pathname, /^\/api\/v1\/mcp-clients\/([^/]+)\/revoke$/);
   if (revokeCredential && method === 'POST') {
@@ -1352,9 +1367,15 @@ async function serveMcp(
   const protocolVersion = header(req, 'mcp-protocol-version');
   const mcpMethod = header(req, 'mcp-method');
   const mcpName = header(req, 'mcp-name');
+  // A scope or credential can be revoked while the request body is arriving.
+  const current = store.authenticateMcp(bearer);
+  if (!current) {
+    sendJson(res, 401, { error: { code: 'UNAUTHORIZED', message: 'An MCP client credential is required.' } });
+    return 401;
+  }
   const result = dispatchMcp({
     store,
-    principal,
+    principal: current,
     rawBody: raw,
     headers: {
       ...(accept === undefined ? {} : { accept }),

@@ -244,6 +244,7 @@ struct ProjectDetailView: View {
         if let project = model.selectedProject, project.archivedAt == nil {
           Text(project.name)
             .font(.largeTitle.weight(.semibold))
+          LocalAccess(project: project).id(project.id)
         } else if model.selectedProject?.archivedAt != nil {
           Text(model.selectedProject?.name ?? "Project")
             .font(.largeTitle.weight(.semibold))
@@ -772,6 +773,7 @@ struct ConnectApplicationsSheet: View {
         .font(.title2.weight(.semibold))
       Text("A ContextBridge project is not a ChatGPT project, a ChatGPT conversation, a Cursor workspace, or a Cursor Agent conversation. Open the ChatGPT Create project dialog, press Create project in ChatGPT yourself, then save the exact name. ContextBridge does not press Create project. A project name is not a project id.")
         .foregroundStyle(.secondary)
+      if let project = model.selectedProject { LocalAccess(project: project).id(project.id) }
       TextField("ChatGPT project name", text: $model.chatgptProjectDraft)
         .textFieldStyle(.roundedBorder)
       Button("Open ChatGPT Create project") {
@@ -891,4 +893,52 @@ func openSettings() {
   NSApp.activate(ignoringOtherApps: true)
   NotificationCenter.default.post(name: .contextBridgeSettings, object: nil)
   NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+}
+
+private struct LocalAccess: View {
+  @EnvironmentObject var model: ContextModel
+  let project: ProjectRow
+  @State private var pending: LocalGrant?
+  @State private var failure = ""
+
+  func refresh() async {
+    do { model.localGrants = try await model.api.grants(); failure = "" }
+    catch { model.localGrants = nil; failure = error.localizedDescription }
+  }
+
+  var body: some View {
+    VStack(alignment: .leading) {
+      HStack {
+        Text("Local MCP access").font(.headline)
+        Button("Refresh") { Task { await refresh() } }
+      }
+      if let grants = model.localGrants {
+        ForEach(["cursor", "chatgpt"], id: \.self) { client in
+          HStack {
+            Text(client == "cursor" ? "Cursor" : "ChatGPT/Codex")
+            if let grant = grants.first(where: { $0.clientId == client }) {
+              let connected = grant.projectIds.contains(project.id)
+              Text(connected ? "Connected" : "No access")
+              Button(connected ? "Revoke" : "Connect") { pending = grant }
+            } else { Text("Credential unavailable") }
+          }
+        }
+      }
+      if !failure.isEmpty { Text(failure).foregroundStyle(.red) }
+    }
+    .task(id: project.id) { await refresh() }
+    .alert(item: $pending) { grant in
+      let revoke = grant.projectIds.contains(project.id)
+      let action = revoke ? "Revoke" : "Grant"
+      let client = grant.clientId == "cursor" ? "Cursor" : "ChatGPT/Codex"
+      return Alert(title: Text("\(action) \(client) access to \(project.name)?"),
+        message: Text("This changes project access for the local credential. Memory requires a separate approved session."),
+        primaryButton: .default(Text(action)) {
+          Task {
+            do { _ = try await model.api.changeAccess(grant, project: project.id); await refresh() }
+            catch { failure = error.localizedDescription }
+          }
+        }, secondaryButton: .cancel())
+    }
+  }
 }

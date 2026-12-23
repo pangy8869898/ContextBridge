@@ -8,6 +8,7 @@ import { RECEIPT_MEANINGS, type ClientId, type ReceiptCheck } from '@contextbrid
 import { ContextBridgeError } from './errors.js';
 import { PathGuardError, readNamedFile } from './paths.js';
 import { resolveMcpToken, runMcpStdio } from './mcp-stdio.js';
+import { localCredential, syncLaunchers } from './local-mcp.js';
 import { installRuntime } from './runtime-install.js';
 import { startServer } from './server.js';
 import { ContextStore, defaultStorageRoot, type NewMessageInput } from './store.js';
@@ -70,6 +71,10 @@ export function main(argv: string[], io: Io = defaultIo()): number {
         io.stderr(error instanceof Error ? error.message : 'MCP stdio adapter failed.');
         process.exitCode = 1;
       });
+      return 0;
+    }
+    if (parsed.command[0] === 'sync-launchers') {
+      io.stdout(JSON.stringify(syncLaunchers(parsed.storage, flag(parsed, 'confirm'))));
       return 0;
     }
     const store = ContextStore.open(parsed.storage);
@@ -251,6 +256,15 @@ function execute(store: ContextStore, parsed: Parsed, io: Io): void {
     emit(store.reconcile());
     return;
   }
+  if (group === 'mcp-client' && (action === 'grant-project' || action === 'revoke-project')) {
+    if (!flag(parsed, 'confirm')) throw usage('Explicit --confirm required.');
+    const client = optional(parsed, 'client');
+    if (parsed.positionals.length > 1 || (client && parsed.positionals.length)) throw usage('Choose credential ID or --client, not both.');
+    const id = client ? localCredential(store, client)?.id : parsed.positionals[0];
+    if (!id) throw usage('Provide a credential ID or configure a valid local --client cursor or chatgpt.');
+    emit(store.setMcpProject(id, required(parsed, 'project'), action === 'grant-project'));
+    return;
+  }
   if (group === 'mcp-client' && action === 'create') {
     const projectIds = parsed.flags.get('project') ?? [];
     const created = store.createMcpCredential({
@@ -344,6 +358,8 @@ contextbridge history --project ID
 contextbridge recover
 contextbridge pair-extension EXTENSION_ID
 contextbridge mcp-client create --client ID --label TEXT --project ID [--project ID]
+contextbridge sync-launchers [--confirm] (preview by default)
+contextbridge mcp-client grant-project|revoke-project ID|--client cursor|chatgpt --project ID --confirm
 contextbridge mcp-client list
 contextbridge mcp-client revoke ID
 contextbridge mcp-stdio [--token-file PATH]

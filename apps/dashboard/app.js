@@ -196,10 +196,30 @@ async function loadOverview() {
 
 async function refreshProjects() {
   state.projects = await api('/api/v1/projects');
+  const grants = await api('/api/v1/local-mcp');
   const list = document.querySelector('#project-list');
   list.replaceChildren();
   for (const project of state.projects) {
-    list.append(card(project.name, `${project.id}\n${project.rootPath || 'No workspace path.'}`));
+    const row = card(project.name, project.id + '\n' + (project.rootPath || 'No workspace path.'));
+    for (const client of ['cursor', 'chatgpt']) {
+      const grant = grants.find((item) => item.clientId === client);
+      const name = client === 'cursor' ? 'Cursor' : 'ChatGPT/Codex';
+      const button = document.createElement('button');
+      button.type = 'button';
+      const connected = grant?.projectIds.includes(project.id);
+      button.disabled = !grant;
+      button.textContent = name + (grant ? (connected ? ' connected · Revoke' : ' · Connect MCP') : ' · Credential unavailable');
+      button.onclick = async () => {
+        if (!window.confirm((connected ? 'Revoke ' : 'Grant ') + name + ' MCP access to ' + project.name + '? Memory requires a separate approved session.')) return;
+        const action = connected ? 'revoke-project' : 'grant-project';
+        await api('/api/v1/mcp-clients/' + grant.id + '/' + action, {
+          method: 'POST', body: JSON.stringify({ projectId: project.id, localClient: client, confirm: true }),
+        });
+        await refreshProjects();
+      };
+      row.append(button);
+    }
+    list.append(row);
   }
   for (const select of document.querySelectorAll('select[name="projectId"], #history-project')) {
     select.replaceChildren();
