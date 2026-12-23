@@ -6,6 +6,7 @@ import { SCANNER_LIMITATION, scanForSecrets, type RedactionFinding } from '@cont
 import { MAX_PACKET_BYTES, clientById, type ClientId } from '@contextbridge/protocol';
 
 import { adapterReports, type McpClientActivity } from './adapters.js';
+import { assertAutomaticDraftCapture } from './capture-policy.js';
 import { digest } from './digest.js';
 import { many, one, text, textOrNull, withTransaction, type SqlRow } from './db.js';
 import { ContextBridgeError } from './errors.js';
@@ -277,7 +278,7 @@ export function captureMessage(
     throw new ContextBridgeError('PAYLOAD_TOO_LARGE', 'The message exceeds the byte limit.');
   }
   const hash = digest(input.text);
-  if (input.captureMethod === 'clipboard' || input.captureMethod === 'manual') {
+  if (input.captureMethod === 'clipboard' || input.captureMethod === 'manual' || input.captureMethod === 'mcp_draft') {
     const duplicate = one(
       store.database
         .prepare(
@@ -788,6 +789,7 @@ export function saveInteractionDraft(
   if (!session.captureClipboard) {
     throw new ContextBridgeError('NOT_APPROVED', 'This session does not allow new captures.');
   }
+  assertAutomaticDraftCapture(store, session.projectId);
   const message = captureMessage(store, {
     projectId: session.projectId,
     clientId: principal.clientId,

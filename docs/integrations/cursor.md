@@ -2,7 +2,7 @@
 
 Client id `cursor`, bundle `com.todesktop.230313mzl4w4u92`. Some builds localize the display name as Grok Build. It is the same application. The model Cursor uses, such as a Grok model, is not the client id.
 
-Status: MCP connectivity and authorized memory retrieval were verified on 2026-12-18 and 2026-12-20. On 2026-12-21 the Cursor config was pointed at the installed runtime. Cursor has not started that proxy again, so live connectivity on the installed runtime is not yet observed. The same day, a trusted live check inserted a ChatGPT response into the Cursor Agent composer. The installed ContextBridge menu-bar Send to Cursor action later refused because Accessibility was `permission_required`. See the [capability matrix](capability-matrix.md) and the [2026-12-21 results](../validation/integration-results.md#2026-12-21-installed-app-lifecycle-and-menu-bar-permission-check).
+Status: MCP connectivity and authorized memory retrieval were verified on 2026-12-18 and 2026-12-20. On 2026-12-21 the Cursor config was pointed at the installed runtime. On 2026-12-23 the project MCP config was still present, a local stdio probe could initialize and list tools, and Cursor itself was not running that proxy. The current agent catalog did not include ContextBridge tools. An earlier handshake is not current connectivity. See the [capability matrix](capability-matrix.md) and the [2026-12-23 results](../validation/integration-results.md).
 
 ## Setup
 
@@ -44,7 +44,7 @@ A remote HTTP entry (`url` plus `headers`) is also documented by Cursor. It need
 
 ## Use
 
-- **Memory.** Create a context session with target Cursor and activate it. Then ask the agent to call `get_active_session`, followed by `get_project_context` or `search_project_memory`. The project rule `.cursor/rules/contextbridge-continue.mdc` asks Cursor to do that when the person asks to continue a ContextBridge project. The rule does not submit a prompt.
+- **Memory.** Select the project and Cursor in ContextBridge, then continue working. The project skills and rules ask Cursor to retrieve authorized memory before answering a project question and to save a completed result as a draft. Those instructions do not submit a prompt. Automatic recall is agent-guided. It is not a guaranteed hook.
 - **Packets.** Approve a packet for client `cursor`. Then ask the agent to call `get_inbox` and `get_packet`, and to return a reply with `save_reply_draft`. The walkthrough is in [`handoffs/cursor/README.md`](../../handoffs/cursor/README.md).
 - **Tasks.** With an active Cursor session, `list_pending_handoffs` shows authorized tasks without text. `get_handoff` retrieves one task. `save_handoff_result` stores the execution result as a draft. These calls do not start Cursor or inference.
 

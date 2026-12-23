@@ -264,6 +264,8 @@ final class ContextModel: ObservableObject {
   @Published var bindingRef = ""
   @Published var chatLinks: [String: String] = [:]
   @Published var captureEnabled = false
+  @Published var capturePolicy = "automatic_draft"
+  @Published var capturePolicyReady = false
   @Published var workspace = WorkspaceStore.load()
   @Published var showManage = false
   @Published var manageSection = "Work"
@@ -657,6 +659,9 @@ final class ContextModel: ObservableObject {
     conversations = try await api.conversations(projectId: id)
     bindings = try await api.bindings(projectId: id)
     workspaces = try await api.workspaces(projectId: id)
+    capturePolicyReady = false
+    capturePolicy = (try? await api.capturePolicy(projectId: id).policy) ?? "automatic_draft"
+    capturePolicyReady = true
     await loadRecentTasks()
     let approved = Set(messages.map(\.id))
     knownApprovedIds.formUnion(approved)
@@ -744,6 +749,18 @@ final class ContextModel: ObservableObject {
       _ = try await self.api.deleteMemory(messageId: id)
       if let projectId = self.selectedProjectId { try await self.loadProject(projectId) }
       self.notice = "Deleted the memory record. Packet messages cannot be deleted from this view."
+    }
+  }
+
+  func saveCapturePolicy(_ policy: String) async {
+    guard let id = selectedProjectId else { return }
+    guard policy == "manual" || policy == "automatic_draft" else { return }
+    await perform {
+      let saved = try await self.api.setCapturePolicy(projectId: id, policy: policy)
+      self.capturePolicy = saved.policy
+      self.notice = saved.policy == "manual"
+        ? "This project uses manual capture. Application drafts stay off."
+        : "This project can store application drafts. Approval is still required before sharing."
     }
   }
 
@@ -1962,6 +1979,10 @@ struct DeleteMemoryRow: Decodable {
   let deleted: Bool
 }
 
+struct CapturePolicyRow: Decodable {
+  let policy: String
+}
+
 struct ContextPreviewRow: Decodable {
   let text: String
   let byteLength: Int
@@ -2094,6 +2115,14 @@ struct CoreAPI {
 
   func deleteMemory(messageId: String) async throws -> DeleteMemoryRow {
     try await send("POST", "/api/v1/memory/messages/\(messageId)/delete", ["confirm": true])
+  }
+
+  func capturePolicy(projectId: String) async throws -> CapturePolicyRow {
+    try await send("GET", "/api/v1/projects/\(projectId)/capture-policy")
+  }
+
+  func setCapturePolicy(projectId: String, policy: String) async throws -> CapturePolicyRow {
+    try await send("POST", "/api/v1/projects/\(projectId)/capture-policy", ["policy": policy])
   }
 
   func contextPreview(projectId: String, query: String) async throws -> ContextPreviewRow {

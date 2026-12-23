@@ -53,7 +53,7 @@ The config format is Anthropic's local stdio server format, as documented in [Co
 
 1. In ContextBridge, put approved memory in the project.
 2. Create a context session with target Claude Desktop, review it, and activate it.
-3. In Claude, ask it to call `get_active_session`, then `get_project_context` or `search_project_memory` with that session id. Claude asks before each tool runs.
+3. In Claude, submit a project question. MCP initialize instructions ask Claude to call `get_active_session`, then `get_project_context` or `search_project_memory` with that session id. Claude asks before each tool runs. Cursor skills, rules, and hooks do not apply to Claude Desktop.
 4. To return work, ask Claude to call `save_interaction_draft`. The result is a draft, and you approve it in ContextBridge.
 5. Close or revoke the session when you are done.
 

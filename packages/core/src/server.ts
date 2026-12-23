@@ -67,6 +67,7 @@ import {
 } from './handoff.js';
 import { adapterReports } from './adapters.js';
 import { buildProjectContext } from './context-builder.js';
+import { getCapturePolicy, setCapturePolicy } from './capture-policy.js';
 import { recallProjectMemory, rememberProjectResult, transferProjectMemory } from './memory-flow.js';
 import { SqliteFtsProvider } from './memory-provider.js';
 import { ContextStore, type NewMessageInput } from './store.js';
@@ -623,6 +624,22 @@ async function route(
       throw new ContextBridgeError('CONFIRMATION_REQUIRED', 'Deleting a memory record requires confirm true.');
     }
     sendJson(res, 200, deleteMessage(store, decodeURIComponent(deleteMemory[1] ?? '')));
+    return 200;
+  }
+  const capturePolicy = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/capture-policy$/);
+  if (capturePolicy && method === 'GET') {
+    sendJson(res, 200, { policy: getCapturePolicy(store, decodeURIComponent(capturePolicy[1] ?? '')) });
+    return 200;
+  }
+  if (capturePolicy && method === 'POST') {
+    const body = await readJson(req);
+    const policy = requiredString(body, 'policy');
+    if (policy !== 'manual' && policy !== 'automatic_draft') {
+      throw new ContextBridgeError('SCHEMA_INVALID', 'Capture policy must be manual or automatic_draft.');
+    }
+    sendJson(res, 200, {
+      policy: setCapturePolicy(store, decodeURIComponent(capturePolicy[1] ?? ''), policy),
+    });
     return 200;
   }
   const recall = match(pathname, /^\/api\/v1\/projects\/([^/]+)\/recall$/);

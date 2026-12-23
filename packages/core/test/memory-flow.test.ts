@@ -6,10 +6,11 @@ import {
   approveMessage,
   createContextSession,
   reviewContext,
+  saveInteractionDraft,
   selectSessionClient,
 } from '../src/memory.js';
 import { recallProjectMemory, rememberProjectResult, transferProjectMemory } from '../src/memory-flow.js';
-import { ContextStore } from '../src/index.js';
+import { ContextStore, setCapturePolicy } from '../src/index.js';
 import { tempDir } from './helpers.js';
 
 const ACCEPT = 'application/json, text/event-stream';
@@ -99,6 +100,58 @@ describe('recall remember transfer', () => {
     expect(context.delivery.split('UNIQUE-COMPACT-MARKER')).toHaveLength(2);
     expect(context.messages[0]?.text).toBeUndefined();
     expect(context.byteLength).toBe(Buffer.byteLength(context.delivery, 'utf8'));
+  });
+
+  it('keeps automatic drafts unapproved and refuses them under manual capture', () => {
+    const store = ContextStore.open(tempDir());
+    const project = store.createProject({ name: 'Capture policy' });
+    const approved = rememberProjectResult(store, {
+      projectId: project.id,
+      clientId: 'cursor',
+      role: 'assistant',
+      text: 'Approved seed for capture policy.',
+    });
+    approveMessage(store, approved.id);
+    const cursor = store.createMcpCredential({
+      clientId: 'cursor',
+      label: 'Cursor',
+      projectIds: [project.id],
+    });
+    const session = createContextSession(store, { projectId: project.id, ttlSeconds: 3600 });
+    selectSessionClient(store, { sessionId: session.id, clientId: 'cursor' });
+    reviewContext(store, { sessionId: session.id, mode: 'manual', messageIds: [approved.id] });
+    activateContextSession(store, session.id, true);
+    const principal = store.authenticateMcp(cursor.token);
+    if (!principal) throw new Error('missing principal');
+    const draft = saveInteractionDraft(store, principal, {
+      sessionId: session.id,
+      role: 'assistant',
+      text: 'POLICY-DRAFT-MARKER',
+    });
+    expect(draft.authorizationStatus).toBe('draft');
+    const again = saveInteractionDraft(store, principal, {
+      sessionId: session.id,
+      role: 'assistant',
+      text: 'POLICY-DRAFT-MARKER',
+    });
+    expect(again.id).toBe(draft.id);
+    expect(recallProjectMemory(store, { projectId: project.id }).text).not.toContain('POLICY-DRAFT-MARKER');
+    setCapturePolicy(store, project.id, 'manual');
+    expect(() =>
+      saveInteractionDraft(store, principal, {
+        sessionId: session.id,
+        role: 'assistant',
+        text: 'MANUAL-POLICY-MARKER',
+      }),
+    ).toThrow(/manual capture/);
+    expect(() =>
+      rememberProjectResult(store, {
+        projectId: project.id,
+        clientId: 'cursor',
+        role: 'assistant',
+        text: 'MANUAL-REMEMBER-MARKER',
+      }),
+    ).toThrow(/manual capture/);
   });
 });
 

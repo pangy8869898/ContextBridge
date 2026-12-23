@@ -280,6 +280,8 @@ struct ProjectDetailView: View {
 
         associationSummary
 
+        continueWorkingSection
+
         HStack(spacing: 12) {
           Button("Send to Cursor") { Task { await model.sendToCursor() } }
             .buttonStyle(.borderedProminent)
@@ -353,6 +355,54 @@ struct ProjectDetailView: View {
       Spacer()
       Button(openTitle, action: open)
         .disabled(!canAssociate)
+    }
+  }
+
+  private var continueWorkingSection: some View {
+    let appTitle = desktopChatApps.first { $0.id == model.targetClient }?.title ?? "an application"
+    VStack(alignment: .leading, spacing: 8) {
+      Text("Continue working")
+        .font(.headline)
+      Text("Select the destination application, then continue. ContextBridge authorizes only this project for that application. It does not submit a message.")
+        .font(.callout)
+        .foregroundStyle(.secondary)
+      Picker("Choose your AI", selection: $model.targetClient) {
+        ForEach(desktopChatApps) { item in
+          Text(item.title).tag(item.id)
+        }
+      }
+      .frame(width: 240)
+      .onChange(of: model.targetClient) { _, _ in
+        model.selectActiveSessionForTarget()
+      }
+      Picker("Capture", selection: $model.capturePolicy) {
+        Text("Automatic drafts").tag("automatic_draft")
+        Text("Manual capture").tag("manual")
+      }
+      .frame(width: 240)
+      .onChange(of: model.capturePolicy) { _, policy in
+        guard model.capturePolicyReady else { return }
+        Task { await model.saveCapturePolicy(policy) }
+      }
+      Text(model.capturePolicy == "manual"
+        ? "Manual capture stores only what you save in ContextBridge. Application drafts stay off."
+        : "Applications may save drafts. A draft is not shared until you approve it.")
+        .font(.caption)
+        .foregroundStyle(.secondary)
+      HStack {
+        Button("Continue in \(appTitle)") {
+          Task { await model.continueWorking() }
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(!canAssociate)
+        Button("Authorize memory") { Task { await model.reviewAndActivate() } }
+          .disabled(!canAssociate || model.selectedMessageIds.isEmpty)
+      }
+      Text(model.authorizationSummary)
+        .font(.callout)
+      Text("Copied is not inserted, inserted is not submitted, and neither one is retrieval.")
+        .font(.caption)
+        .foregroundStyle(.secondary)
     }
   }
 

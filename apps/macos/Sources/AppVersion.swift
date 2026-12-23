@@ -4,9 +4,9 @@ import Foundation
 /// Info.plist and the build script must match these values.
 enum AppVersion {
   static let productName = "ContextBridge"
-  static let display = "v0.1.0-alpha.7"
+  static let display = "v0.1.0-alpha.8"
   static let short = "0.1.0"
-  static let build = "7"
+  static let build = "8"
   static let bundleIdentifier = "dev.contextbridge.macos"
 
   static var windowTitle: String { "\(productName) \(display)" }

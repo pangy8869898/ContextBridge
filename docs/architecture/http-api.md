@@ -92,6 +92,8 @@ Errors look like `{ "error": { "code": "…", "message": "…" } }`, with no sta
 | POST   | `/api/v1/memory/messages/:id/pin`     | `{ pinned }`                                                                                                      | Record                     |
 | POST   | `/api/v1/memory/messages/:id/delete`  | `{ confirm: true }`                                                                                               | Deleted record             |
 | POST   | `/api/v1/projects/:id/context-preview` | `{ query?, evidenceIds? }`                                                                                       | Layered context preview    |
+| GET    | `/api/v1/projects/:id/capture-policy` |                                                                                                                   | `{ policy }`               |
+| POST   | `/api/v1/projects/:id/capture-policy` | `{ policy }` (`manual` or `automatic_draft`)                                                                      | `{ policy }`               |
 | POST   | `/api/v1/projects/:id/recall`         | `{ query? }`                                                                                                      | Compact recall package     |
 | POST   | `/api/v1/projects/:id/remember`       | `{ clientId, role, text, sourceModel? }`                                                                          | Memory draft               |
 | POST   | `/api/v1/projects/:id/transfer-preview` | `{ query? }`                                                                                                    | Compact transfer package   |

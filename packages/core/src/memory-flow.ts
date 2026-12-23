@@ -1,4 +1,5 @@
 import { buildProjectContext, type BuiltContext } from './context-builder.js';
+import { assertAutomaticDraftCapture } from './capture-policy.js';
 import { captureMessage, type MemoryMessage } from './memory.js';
 import { SqliteFtsProvider, toIndexRecord } from './memory-provider.js';
 import { type ContextStore } from './store.js';
@@ -37,6 +38,7 @@ export function rememberProjectResult(
     sourceModel?: string;
   },
 ): MemoryMessage {
+  assertAutomaticDraftCapture(store, input.projectId);
   return captureMessage(store, {
     projectId: input.projectId,
     clientId: input.clientId,

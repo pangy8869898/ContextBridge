@@ -24,3 +24,9 @@ MemPalace also documents `sessionEnd` as fire-and-forget logging. Cursor `afterA
 | Automatic save follow-up | `stop` `followup_message` | Not used. A follow-up would auto-submit a user message. ContextBridge does not press Send. |
 
 Automatic capture stays off until the person authorizes both the hook install and the project/session environment. An unauthorized hook returns `{}` and stores nothing.
+
+## Skills and rules
+
+The repository ships project skills under `.cursor/skills/` and always-on recall rules under `.cursor/rules/`. Those are Cursor agent instructions. They are not hooks. They do not start MCP, activate a session, or submit a message. Claude Desktop does not load Cursor skills or rules. Claude can follow MCP initialize instructions and still asks before each tool call.
+
+MemPalace task and logstream skills coordinate agents. They are not a ContextBridge memory path.

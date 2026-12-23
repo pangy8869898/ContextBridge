@@ -5,6 +5,8 @@ export { buildProjectContext, previewHits } from './context-builder.js';
 export type { BuiltContext, ContextBudget, ContextBuildInput, ContextLayer } from './context-builder.js';
 export { SqliteFtsProvider, authorizedHit, memoryTypeOf, toIndexRecord } from './memory-provider.js';
 export { deleteMessage, getMemoryMessage } from './memory.js';
+export { getCapturePolicy, setCapturePolicy } from './capture-policy.js';
+export type { CapturePolicy } from './capture-policy.js';
 export { indexApprovedMemory, recallProjectMemory, rememberProjectResult, transferProjectMemory } from './memory-flow.js';
 export type {
   MemoryIndexRecord,

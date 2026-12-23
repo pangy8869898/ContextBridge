@@ -4,15 +4,25 @@ All notable changes. Dates are commit dates. Live observations with real applica
 
 ## Unreleased
 
+## 0.1.0-alpha.8 — 2026-12-23
+
+This identifier marks the automatic-memory interoperability development build. It is not a release. Live Cursor and Claude memory exchange is not yet demonstrated. Installing this build does not mean alpha.8 product acceptance has passed.
+
 ### Added
 
 - **Recall, remember, and transfer.** The Core can recall compact approved memory, save a completed result as a draft, and preview a transfer package. Drafts stay unapproved until a person approves them.
 - **Project Memory view.** The project page lists original memory, source application, timestamp, approval status, type, project, and provenance. Search, source filter, draft approval, eligible deletion, and context preview are available. Packet messages cannot be deleted from this view.
 - **Cursor hook adapters.** `adapters/cursor/` contains uninstalled session-start and completed-response hooks. They do not change Cursor configuration.
+- **Agent skills.** Project skills `contextbridge-setup`, `contextbridge-recall`, `contextbridge-remember`, and `contextbridge-transfer` tell Cursor when to retrieve authorized memory and when to save a draft. They do not activate a session.
+- **Continue working.** The project page lets the person choose the destination application and authorize that project for it. MCP requests still cannot activate a session.
+- **Capture policy.** A project can use automatic drafts or manual capture. Automatic drafts stay unapproved. Manual capture refuses application drafts.
 
 ### Changed
 
 - **Compact MCP delivery.** `get_project_context` returns one L0/L1 working package. L2 is included when `query` is passed. L3 is included when `evidenceIds` is passed. Message metadata no longer repeats the full text.
+- **MCP instructions.** Clients are told to retrieve authorized memory before answering project questions and to save a completed result as a draft.
+- **Duplicate drafts.** Saving the same MCP draft text again returns the original record.
+- **Version metadata.** The macOS app version is `v0.1.0-alpha.8`. The bundle short version stays `0.1.0`, the build is `8`, and the bundle identifier stays `dev.contextbridge.macos`.
 
 ## 0.1.0-alpha.7 — 2026-12-22
 
