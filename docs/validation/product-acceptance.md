@@ -2,7 +2,7 @@
 
 This page records ChatGPT–Cursor product acceptance. Automated tests, helper checks, and live installed-app results stay separate. Tokens, credential ids, session ids, hashes, and machine paths are omitted.
 
-Last update: 2026-12-22.
+Last update: 2026-12-23. Alpha.8 is installed. Live Cursor and Claude memory exchange is not demonstrated.
 
 Statuses: VERIFIED, PARTIALLY VERIFIED, USER-ASSISTED, BLOCKED, UNSUPPORTED, NOT IMPLEMENTED, NOT TESTED.
 

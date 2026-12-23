@@ -450,3 +450,35 @@ User actions still required for that exchange:
 7. Approve Claude's saved result, activate a new Cursor session, and retrieve the updated memory.
 
 A second project must stay out of those retrievals.
+
+## 2026-12-23: Cursor MCP diagnosis and v0.1.0-alpha.8 install
+
+This check did not press Send. Cursor hooks were not installed. Application MCP configuration was not changed. Existing user projects were not modified.
+
+### Cursor MCP diagnosis
+
+- Installed Cursor is 3.35.11. Project MCP configuration exists. There is no user-level Cursor MCP file.
+- The configured Node executable, installed runtime CLI, and Cursor token file are present. The token file is mode `0600` and contains the MCP token keys. Token values were not printed.
+- A local stdio probe of that same command initialized protocol `2025-11-25` and listed 16 tools, including `get_active_session`, `get_project_context`, and `save_interaction_draft`. That probe is not Cursor execution.
+- Cursor was running. No Cursor ContextBridge `mcp-stdio` process was running. Claude Desktop still had a ContextBridge `mcp-stdio` process.
+- The current agent MCP catalog did not include ContextBridge tools. The last Cursor ContextBridge tool-call log is 2026-12-22. A later Core handshake recorded with the Cursor credential is not current Cursor connectivity.
+- Cursor logs showed one project MCP server. The advertised tool catalog for this workspace did not include ContextBridge. No current MCP parse or initialize error was present in the Cursor MCP log.
+- Core health was ok. The Cursor credential was valid and project-authorized. No context session was active.
+
+Configuration presence is not an active connection.
+
+### Install
+
+- The suite passed: 115 tests.
+- The installed app is `~/Applications/ContextBridge.app`, bundle `dev.contextbridge.macos`, display version `v0.1.0-alpha.8`, build 8, ad-hoc signed. The window title was ContextBridge v0.1.0-alpha.8. The project page showed Continue working, Choose your AI, and Automatic drafts.
+- Existing projects remained. The selected disposable project still showed its approved Claude Desktop and Cursor records.
+- Installing alpha.8 does not mean alpha.8 product acceptance has passed. Live Cursor retrieval, natural recall, remember, and Cursor/Claude exchange were not demonstrated.
+- After the rebuild, Accessibility remained unverified.
+
+User actions still required:
+
+1. In Cursor Settings → MCP, confirm the project server `contextbridge` is enabled, then open a new agent chat in this workspace.
+2. In ContextBridge, select a disposable project and destination application, then Continue working.
+3. Submit an ordinary project question without naming a tool. Record whether Cursor retrieves authorized memory.
+4. Approve any saved draft before another application retrieves it.
+5. Repeat the exchange on a second project and confirm isolation.

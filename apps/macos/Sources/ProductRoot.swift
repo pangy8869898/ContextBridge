@@ -360,7 +360,7 @@ struct ProjectDetailView: View {
 
   private var continueWorkingSection: some View {
     let appTitle = desktopChatApps.first { $0.id == model.targetClient }?.title ?? "an application"
-    VStack(alignment: .leading, spacing: 8) {
+    return VStack(alignment: .leading, spacing: 8) {
       Text("Continue working")
         .font(.headline)
       Text("Select the destination application, then continue. ContextBridge authorizes only this project for that application. It does not submit a message.")
