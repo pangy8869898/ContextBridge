@@ -122,28 +122,20 @@ struct ProductSidebar: View {
       List(selection: $model.selectedProjectId) {
         Section("Projects") {
           ForEach(activeProjects) { project in
-            Text(project.name)
-              .tag(Optional(project.id))
-              .contextMenu { projectMenu(project) }
+            projectRow(project, secondary: false)
           }
         }
         if !developmentProjects.isEmpty {
           Section("Development") {
             ForEach(developmentProjects) { project in
-              Text(project.name)
-                .foregroundStyle(.secondary)
-                .tag(Optional(project.id))
-                .contextMenu { projectMenu(project) }
+              projectRow(project, secondary: true)
             }
           }
         }
         if model.showArchivedProjects {
           Section("Archived") {
             ForEach(archivedProjects) { project in
-              Text(project.name)
-                .foregroundStyle(.secondary)
-                .tag(Optional(project.id))
-                .contextMenu { projectMenu(project) }
+              projectRow(project, secondary: true)
             }
           }
         }
@@ -209,6 +201,20 @@ struct ProductSidebar: View {
     model.projects.filter { $0.archivedAt != nil }
   }
 
+  private func projectRow(_ project: ProjectRow, secondary: Bool) -> some View {
+    HStack(spacing: 8) {
+      Text(project.name)
+        .fontWeight(model.selectedProjectId == project.id ? .semibold : .regular)
+        .foregroundStyle(secondary ? Color.secondary : Color.primary)
+      Spacer(minLength: 4)
+      if model.selectedProjectId == project.id {
+        StatusBadge(text: "Active", tone: .accent)
+      }
+    }
+    .tag(Optional(project.id))
+    .contextMenu { projectMenu(project) }
+  }
+
   @ViewBuilder
   private func projectMenu(_ project: ProjectRow) -> some View {
     Button("Rename") {
@@ -236,78 +242,80 @@ struct ProjectDetailView: View {
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 16) {
+      VStack(alignment: .leading, spacing: 18) {
         if model.accessibility != "trusted" {
           permissionBanner
         }
 
-        if let project = model.selectedProject, project.archivedAt == nil {
-          Text(project.name)
-            .font(.largeTitle.weight(.semibold))
+        projectHeader
+
+        if model.selectedProject?.archivedAt == nil, let project = model.selectedProject {
           LocalAccess(project: project).id(project.id)
-        } else if model.selectedProject?.archivedAt != nil {
-          Text(model.selectedProject?.name ?? "Project")
-            .font(.largeTitle.weight(.semibold))
-          Text("This project is archived. Restore it from the project menu to transfer.")
-            .foregroundStyle(.secondary)
-        } else {
-          Text("Select a project")
-            .font(.largeTitle.weight(.semibold))
-          Text("Create a project to begin.")
-            .foregroundStyle(.secondary)
         }
 
-        VStack(alignment: .leading, spacing: 10) {
-          appStatusRow(
-            NativePresence.status(
-              kind: .chatgpt,
-              accessibilityTrusted: model.accessibility == "trusted",
-              projectSelected: model.selectedProjectId != nil && model.selectedProject?.archivedAt == nil
-            ),
-            openTitle: "Open ChatGPT",
-            open: { model.openAssociatedChatGPT() }
-          )
-          appStatusRow(
-            NativePresence.status(
-              kind: .cursor,
-              accessibilityTrusted: model.accessibility == "trusted",
-              projectSelected: model.selectedProjectId != nil && model.selectedProject?.archivedAt == nil
-            ),
-            openTitle: "Open Cursor",
-            open: { model.openAssociatedCursor() }
-          )
+        sectionCard {
+          VStack(alignment: .leading, spacing: 12) {
+            Text("Applications")
+              .font(.headline)
+            appStatusRow(
+              NativePresence.status(
+                kind: .chatgpt,
+                accessibilityTrusted: model.accessibility == "trusted",
+                projectSelected: model.selectedProjectId != nil && model.selectedProject?.archivedAt == nil
+              ),
+              openTitle: "Open ChatGPT",
+              open: { model.openAssociatedChatGPT() }
+            )
+            appStatusRow(
+              NativePresence.status(
+                kind: .cursor,
+                accessibilityTrusted: model.accessibility == "trusted",
+                projectSelected: model.selectedProjectId != nil && model.selectedProject?.archivedAt == nil
+              ),
+              openTitle: "Open Cursor",
+              open: { model.openAssociatedCursor() }
+            )
+          }
         }
         .id(statusEpoch)
 
-        associationSummary
+        sectionCard { associationSummary }
 
-        continueWorkingSection
+        sectionCard { continueWorkingSection }
 
-        HStack(spacing: 12) {
-          Button("Send to Cursor") { Task { await model.sendToCursor() } }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .disabled(!model.canTransfer)
-          Button("Return to ChatGPT") { Task { await model.returnToChatGPT() } }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
-            .disabled(!model.canTransfer)
-          Button("Connect applications") { model.prepareConnectSheet() }
-            .disabled(!canAssociate)
+        sectionCard {
+          VStack(alignment: .leading, spacing: 10) {
+            Text("Transfer")
+              .font(.headline)
+            HStack(spacing: 12) {
+              Button("Send to Cursor") { Task { await model.sendToCursor() } }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .disabled(!model.canTransfer)
+              Button("Return to ChatGPT") { Task { await model.returnToChatGPT() } }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .disabled(!model.canTransfer)
+              Button("Connect applications") { model.prepareConnectSheet() }
+                .buttonStyle(.bordered)
+                .disabled(!canAssociate)
+            }
+          }
         }
 
         if !model.notice.isEmpty {
-          Text(model.notice)
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .textSelection(.enabled)
+          noticeBanner
         }
 
-        recentActivity
-        memorySummary
+        if !model.drafts.isEmpty {
+          pendingReviewBanner
+        }
+
+        sectionCard { recentActivity }
+        sectionCard { memorySummary }
       }
       .padding(24)
-      .frame(maxWidth: 720, alignment: .leading)
+      .frame(maxWidth: 760, alignment: .leading)
     }
     .onAppear {
       statusEpoch += 1
@@ -316,6 +324,92 @@ struct ProjectDetailView: View {
 
   private var canAssociate: Bool {
     model.selectedProjectId != nil && model.selectedProject?.archivedAt == nil
+  }
+
+  private var projectHeader: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      if let project = model.selectedProject, project.archivedAt == nil {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+          Text(project.name)
+            .font(.largeTitle.weight(.semibold))
+          StatusBadge(text: "Active project", tone: .accent)
+        }
+        Text("Scan applications, authorization, and memory for this project.")
+          .font(.callout)
+          .foregroundStyle(.secondary)
+      } else if model.selectedProject?.archivedAt != nil {
+        Text(model.selectedProject?.name ?? "Project")
+          .font(.largeTitle.weight(.semibold))
+        emptyState(
+          title: "This project is archived",
+          detail: "Restore it from the project menu to transfer or authorize memory."
+        )
+      } else {
+        Text("Select a project")
+          .font(.largeTitle.weight(.semibold))
+        emptyState(
+          title: "No project selected",
+          detail: "Create a project or choose one from the list to begin."
+        )
+      }
+    }
+  }
+
+  private var noticeBanner: some View {
+    let tone = noticeTone(model.notice)
+    return HStack(alignment: .top, spacing: 10) {
+      Image(systemName: tone.icon)
+        .foregroundStyle(tone.color)
+      Text(model.notice)
+        .font(.callout)
+        .textSelection(.enabled)
+      Spacer(minLength: 0)
+    }
+    .padding(12)
+    .background(tone.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+  }
+
+  private var pendingReviewBanner: some View {
+    HStack(alignment: .top, spacing: 10) {
+      Image(systemName: "tray.full")
+        .foregroundStyle(.orange)
+      Text("\(model.drafts.count) draft\(model.drafts.count == 1 ? "" : "s") pending review. A draft is not shared until you approve it.")
+        .font(.callout)
+      Spacer(minLength: 0)
+    }
+    .padding(12)
+    .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+  }
+
+  private func noticeTone(_ text: String) -> NoticeTone {
+    let lowered = text.lowercased()
+    if lowered.contains("draft") || lowered.contains("pending") || lowered.contains("not authorized") {
+      return NoticeTone(icon: "clock", color: .orange)
+    }
+    if lowered.contains("saved") || lowered.contains("authorized") || lowered.contains("approved") || lowered.contains("authorization") {
+      return NoticeTone(icon: "checkmark.circle", color: .green)
+    }
+    return NoticeTone(icon: "info.circle", color: .secondary)
+  }
+
+  private func emptyState(title: String, detail: String) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text(title)
+        .font(.callout.weight(.medium))
+      Text(detail)
+        .font(.callout)
+        .foregroundStyle(.secondary)
+    }
+    .padding(12)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(.quaternary.opacity(0.28), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+  }
+
+  private func sectionCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+    content()
+      .padding(14)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
   }
 
   private var permissionBanner: some View {
@@ -336,16 +430,15 @@ struct ProjectDetailView: View {
   }
 
   private func appStatusRow(_ status: NativeAppStatus, openTitle: String, open: @escaping () -> Void) -> some View {
-    HStack(alignment: .firstTextBaseline, spacing: 10) {
+    HStack(alignment: .center, spacing: 10) {
       Circle()
         .fill(statusColor(status.state))
         .frame(width: 8, height: 8)
       VStack(alignment: .leading, spacing: 2) {
-        HStack {
+        HStack(spacing: 8) {
           Text(status.name)
             .font(.headline)
-          Text(status.state)
-            .foregroundStyle(.secondary)
+          StatusBadge(text: status.state, tone: badgeTone(for: status.state))
         }
         if !status.detail.isEmpty {
           Text(status.detail)
@@ -355,7 +448,17 @@ struct ProjectDetailView: View {
       }
       Spacer()
       Button(openTitle, action: open)
+        .buttonStyle(.bordered)
         .disabled(!canAssociate)
+    }
+    .padding(.vertical, 2)
+  }
+
+  private func badgeTone(for state: String) -> BadgeTone {
+    switch state {
+    case "Available", "Connected", "Project linked": return .good
+    case "Permission required", "Setup required": return .warn
+    default: return .neutral
     }
   }
 
@@ -397,10 +500,17 @@ struct ProjectDetailView: View {
         .buttonStyle(.borderedProminent)
         .disabled(!canAssociate)
         Button("Authorize memory") { Task { await model.reviewAndActivate() } }
+          .buttonStyle(.bordered)
           .disabled(!canAssociate || model.selectedMessageIds.isEmpty)
       }
-      Text(model.authorizationSummary)
-        .font(.callout)
+      HStack(alignment: .firstTextBaseline, spacing: 8) {
+        StatusBadge(
+          text: model.authorizationSummary.contains("authorized to read") ? "Authorized" : "Not authorized",
+          tone: model.authorizationSummary.contains("authorized to read") ? .good : .warn
+        )
+        Text(model.authorizationSummary)
+          .font(.callout)
+      }
       Text("Copied is not inserted, inserted is not submitted, and neither one is retrieval.")
         .font(.caption)
         .foregroundStyle(.secondary)
@@ -468,8 +578,10 @@ struct ProjectDetailView: View {
         .foregroundStyle(.secondary)
       }
       if model.recentTasks.isEmpty {
-        Text("No transfers for this project yet.")
-          .foregroundStyle(.secondary)
+        emptyState(
+          title: "No transfers yet",
+          detail: "Send to Cursor or Return to ChatGPT will list the first transfer here."
+        )
       } else {
         ForEach(model.recentTasks.prefix(3)) { task in
           VStack(alignment: .leading, spacing: 2) {
@@ -500,11 +612,14 @@ struct ProjectMemoryView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text("Memory")
-        .font(.headline)
+      HStack(alignment: .firstTextBaseline) {
+        Text("Memory")
+          .font(.headline)
+        Spacer()
+        StatusBadge(text: "\(model.messages.count) approved", tone: .good)
+        StatusBadge(text: "\(model.drafts.count) draft\(model.drafts.count == 1 ? "" : "s")", tone: model.drafts.isEmpty ? .neutral : .warn)
+      }
       Text(model.selectedProject?.name ?? "Select a project")
-        .foregroundStyle(.secondary)
-      Text("\(model.messages.count) approved · \(model.drafts.count) draft\(model.drafts.count == 1 ? "" : "s")")
         .foregroundStyle(.secondary)
       HStack {
         TextField("Search memory", text: $model.query)
@@ -532,9 +647,16 @@ struct ProjectMemoryView: View {
           .font(.callout)
           .textSelection(.enabled)
       }
-      if model.messages.isEmpty && model.drafts.isEmpty {
-        Text("No shared memory in this project yet.")
-          .foregroundStyle(.secondary)
+      if model.selectedProjectId == nil {
+        emptyMemoryState(
+          title: "Select a project",
+          detail: "Memory appears after you choose a project."
+        )
+      } else if model.messages.isEmpty && model.drafts.isEmpty {
+        emptyMemoryState(
+          title: "No shared memory yet",
+          detail: "Approved records and drafts for this project will appear here."
+        )
       }
       ForEach(model.drafts) { draft in
         memoryRecord(draft, approved: false)
@@ -552,9 +674,12 @@ struct ProjectMemoryView: View {
         if open { expanded.remove(message.id) } else { expanded.insert(message.id) }
       } label: {
         VStack(alignment: .leading, spacing: 2) {
-          Text("\(ProductCopy.appName(message.sourceClient)) · \(approved ? "Approved" : "Draft") · \(message.role) · \(model.selectedProject?.name ?? "Project")")
-            .font(.callout.weight(.medium))
-            .foregroundStyle(.primary)
+          HStack(spacing: 8) {
+            Text("\(ProductCopy.appName(message.sourceClient)) · \(message.role)")
+              .font(.callout.weight(.medium))
+              .foregroundStyle(.primary)
+            StatusBadge(text: approved ? "Approved" : "Draft", tone: approved ? .good : .warn)
+          }
           Text(ProductCopy.preview(message.text))
             .font(.callout)
             .foregroundStyle(.secondary)
@@ -579,7 +704,21 @@ struct ProjectMemoryView: View {
         }
       }
     }
-    .padding(.vertical, 4)
+    .padding(10)
+    .background(.quaternary.opacity(0.22), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+  }
+
+  private func emptyMemoryState(title: String, detail: String) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text(title)
+        .font(.callout.weight(.medium))
+      Text(detail)
+        .font(.callout)
+        .foregroundStyle(.secondary)
+    }
+    .padding(12)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(.quaternary.opacity(0.28), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
   }
 }
 
@@ -895,6 +1034,38 @@ func openSettings() {
   NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
 }
 
+private enum BadgeTone {
+  case accent, good, warn, neutral
+
+  var color: Color {
+    switch self {
+    case .accent: return .accentColor
+    case .good: return .green
+    case .warn: return .orange
+    case .neutral: return .secondary
+    }
+  }
+}
+
+private struct NoticeTone {
+  let icon: String
+  let color: Color
+}
+
+private struct StatusBadge: View {
+  let text: String
+  let tone: BadgeTone
+
+  var body: some View {
+    Text(text)
+      .font(.caption.weight(.semibold))
+      .padding(.horizontal, 8)
+      .padding(.vertical, 3)
+      .foregroundStyle(tone.color)
+      .background(tone.color.opacity(0.14), in: Capsule())
+  }
+}
+
 private struct LocalAccess: View {
   @EnvironmentObject var model: ContextModel
   let project: ProjectRow
@@ -907,25 +1078,44 @@ private struct LocalAccess: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading) {
+    VStack(alignment: .leading, spacing: 10) {
       HStack {
         Text("Local MCP access").font(.headline)
         Button("Refresh") { Task { await refresh() } }
+          .buttonStyle(.bordered)
       }
       if let grants = model.localGrants {
         ForEach(["cursor", "chatgpt"], id: \.self) { client in
-          HStack {
+          HStack(spacing: 10) {
             Text(client == "cursor" ? "Cursor" : "ChatGPT/Codex")
+              .font(.callout.weight(.medium))
+            Spacer()
             if let grant = grants.first(where: { $0.clientId == client }) {
               let connected = grant.projectIds.contains(project.id)
-              Text(connected ? "Connected" : "No access")
-              Button(connected ? "Revoke" : "Connect") { pending = grant }
-            } else { Text("Credential unavailable") }
+              StatusBadge(text: connected ? "Connected" : "Disconnected", tone: connected ? .good : .neutral)
+              if connected {
+                Button("Revoke") { pending = grant }
+                  .buttonStyle(.bordered)
+              } else {
+                Button("Connect") { pending = grant }
+                  .buttonStyle(.borderedProminent)
+              }
+            } else {
+              StatusBadge(text: "Credential unavailable", tone: .warn)
+            }
           }
+          .padding(.vertical, 4)
         }
+      } else if failure.isEmpty {
+        Text("Checking Cursor and ChatGPT/Codex access…")
+          .font(.callout)
+          .foregroundStyle(.secondary)
       }
       if !failure.isEmpty { Text(failure).foregroundStyle(.red) }
     }
+    .padding(14)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     .task(id: project.id) { await refresh() }
     .alert(item: $pending) { grant in
       let revoke = grant.projectIds.contains(project.id)
