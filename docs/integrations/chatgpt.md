@@ -46,3 +46,26 @@ Create the credential with `mcp-client create --client chatgpt …`. ContextBrid
 ## Browser experiment
 
 `experiments/browser-compatibility` holds fixture-level page extraction and composer checks for chatgpt.com. They have not been run on a live tab, use no private API, and are not imported by the Core.
+
+## Local project import
+
+**Implemented, not live-tested.** Select a ContextBridge project and choose **Import ChatGPT…** in Memory. Extract a ZIP yourself first. Choose one folder or select individual files. Review the source name if available, expand each item for its original text, and check only the items belonging to this project. An account export can span many projects. ContextBridge does not infer membership.
+
+The supported synthetic fixture is in `packages/core/test/fixtures/chatgpt`. The importer accepts a UTF-8 `conversations.json` array of titled chats with a mapping and current_node. It follows parent links to the root, retaining user and assistant text parts in order and skipping system and tool messages. Missing links, cycles, invalid JSON and unsupported message content on the chosen branch stop preview. Alternate branches, media, split exports, automatic project metadata discovery and direct ZIP reading are unsupported.
+
+Optional local files use these conventions. They are not assumed to be official export fields.
+
+- `project-name.txt` supplies a display name only. `instructions.md` or `instructions.txt` supplies selectable instructions.
+- Other top-level TXT, MD, CSV, Python, R, SQL, TS, JS and Swift files are selectable text records. No recursion. Hidden files, credential-like filenames and other extensions are skipped in folders. Choose individual files to narrow the preview. Keep browser profiles and private account data out of the input.
+- The combined limit is 8 MiB, 500 files and 5,000 text parts. Titles and filenames are limited to 200 UTF-16 units. For larger or unsupported exports, choose individual text excerpts or use clipboard capture.
+
+With the built CLI, substitute the destination id, preview hash and item numbers shown locally. Preview output contains the full text.
+
+```sh
+contextbridge chatgpt preview --project ID --path ./extracted
+contextbridge chatgpt import --project ID --path ./extracted --preview HASH --item 1 --item 3 --confirm
+```
+
+Repeat `--path` for individual files in the same order on both calls. Review findings before adding `--acknowledge-findings`. Detected credentials, cookies and tokens must be removed even if acknowledged. The scanner can miss secrets. Changed preview content requires fresh review.
+
+Each selected text part or file enters project memory as a draft with its original role (unknown for files), chat title or filename as conversation title, and a content hash. Duplicates retain the original provenance and approval state. Approve records individually before using [Cursor delivery](cursor.md). No login, background sync or Cursor history changes occur.

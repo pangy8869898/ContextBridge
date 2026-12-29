@@ -65,7 +65,7 @@ describe('native ChatGPT and Cursor handoff', () => {
     expect(plist).toContain('<string>8</string>');
     expect(product).toContain('Continue working');
     expect(product).toContain('Choose your AI');
-    expect(product).toContain('Automatic drafts');
+    expect(product).toContain('Allow app saves');
     expect(product).toContain('Manual capture');
     expect(plist).toContain('ContextBridgeDisplayVersion');
     expect(orchestration).toContain('folderLabel');

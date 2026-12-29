@@ -36,6 +36,7 @@ ContextBridge stores the text with the project, source, destination, and convers
 
 1. **Select a project.** Create, rename, or archive a project in the macOS app sidebar, or through the loopback API.
 2. **Save memory.** Text enters as a memory record in one of three ways:
+   - In Memory, choose **Import ChatGPT…** and select an extracted export folder or project files. Review the text and select items for this project. Resolve privacy findings and import drafts. After approval, select Cursor and the records to deliver. See [supported inputs](../integrations/chatgpt.md#local-project-import).
    - The person pastes or imports clipboard text and confirms it. It is stored as `approved`. Typed text can be saved as a draft. Importing the same project, client, role, and text again leaves the original record unchanged.
    - An application connected over MCP calls `save_interaction_draft`. It is stored as a `draft`.
    - Session capture, for a confirmed conversation binding. It is stored as a `draft`. No application adapter feeds this yet.

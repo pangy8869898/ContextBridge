@@ -28,7 +28,7 @@ export type SessionStatus =
   | 'expired'
   | 'revoked';
 export type MemoryRole = 'user' | 'assistant' | 'unknown';
-export type CaptureMethod = 'packet' | 'clipboard' | 'mcp_draft' | 'manual' | 'session';
+export type CaptureMethod = 'packet' | 'clipboard' | 'mcp_draft' | 'manual' | 'chatgpt_import' | 'session';
 export type AuthorizationStatus = 'packet' | 'draft' | 'approved';
 
 export interface MemoryMessage {
@@ -262,7 +262,8 @@ export function captureMessage(
     text: string;
     sourceModel?: string | undefined;
     conversationId?: string | undefined;
-    captureMethod: 'clipboard' | 'manual' | 'mcp_draft' | 'session';
+    captureMethod: 'clipboard' | 'manual' | 'mcp_draft' | 'chatgpt_import' | 'session';
+    importSource?: { title: string; externalRef: string };
     confirm: boolean;
   },
 ): MemoryMessage {
@@ -282,7 +283,7 @@ function insertCapture(store: ContextStore, input: Parameters<typeof captureMess
     throw new ContextBridgeError('PAYLOAD_TOO_LARGE', 'The message exceeds the byte limit.');
   }
   const hash = digest(input.text);
-  if (input.captureMethod === 'clipboard' || input.captureMethod === 'manual' || input.captureMethod === 'mcp_draft') {
+  if (input.captureMethod !== 'session') {
     const duplicate = one(
       store.database
         .prepare(
@@ -301,10 +302,11 @@ function insertCapture(store: ContextStore, input: Parameters<typeof captureMess
       projectId: input.projectId,
       clientId: input.clientId,
       title: input.text.slice(0, 80),
+      ...input.importSource,
     }).id;
   requireConversation(store, conversationId, input.projectId, input.clientId);
   const approved =
-    share || (input.confirm === true && input.captureMethod !== 'mcp_draft' && input.captureMethod !== 'session');
+    input.captureMethod !== 'chatgpt_import' && (share || (input.confirm === true && input.captureMethod !== 'mcp_draft' && input.captureMethod !== 'session'));
   const status: AuthorizationStatus = approved ? 'approved' : 'draft';
   const id = randomUUID();
   const capturedAt = nowIso();
@@ -1832,7 +1834,7 @@ function requireWorkspace(store: ContextStore, id: string, projectId: string): v
   }
 }
 
-function requireOpenProject(store: ContextStore, projectId: string): void {
+export function requireOpenProject(store: ContextStore, projectId: string): void {
   const project = store.getProject(projectId);
   if (project.archivedAt) {
     throw new ContextBridgeError('PROJECT_ARCHIVED', 'This project is archived.');

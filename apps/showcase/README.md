@@ -1,6 +1,6 @@
 # ContextBridge showcase
 
-A static product site for the ContextBridge repository. It is not the macOS application, and the interactive demo uses sample data in the browser only.
+A static product site for the ContextBridge repository. It is not the macOS application. The interactive demo uses sample data in the browser only. The Development panel talks to a local Core when `pnpm dev` is running.
 
 The site presents the product headline, the interactive demo, an architecture visualization, and a progress section that separates verified results from work still in progress.
 
@@ -13,7 +13,9 @@ pnpm install
 pnpm --filter @contextbridge/showcase dev
 ```
 
-The dev server prints a local URL. The demo does not read `~/.contextbridge` and does not call an AI application.
+The demo does not read `~/.contextbridge` and does not call an AI application.
+
+For a live development Core and this preview together, use `pnpm dev` from the repository root. That command uses `.tmp/contextbridge-dev` and `http://127.0.0.1:4173/#develop`. See [localhost development](../../docs/development/localhost.md).
 
 ## Production build
 

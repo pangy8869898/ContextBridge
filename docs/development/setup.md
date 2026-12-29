@@ -92,6 +92,8 @@ If you start it from a terminal inside another app, the Accessibility checkbox m
 ```text
 contextbridge init [--storage DIR]
 contextbridge project create --name NAME [--root PATH] | project list
+contextbridge chatgpt preview --project ID --path FOLDER_OR_FILE [--path FILE]
+contextbridge chatgpt import --project ID --path FOLDER_OR_FILE [--path FILE] --preview HASH --item ID [--item ID] --confirm [--acknowledge-findings]
 contextbridge packet create --project ID --client ID --ref REF --title TITLE (--message ROLE:TEXT | --messages-json FILE)
 contextbridge packet list | show | import | export
 contextbridge privacy scan ID | privacy redact ID --finding ID

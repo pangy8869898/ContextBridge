@@ -10,6 +10,7 @@
   },
   "packageManager": "pnpm@10.15.1",
   "scripts": {
+    "dev": "node scripts/dev.mjs",
     "build": "tsc -b tsconfig.json --pretty false",
     "typecheck": "tsc -b tsconfig.json --pretty false",
     "test": "pnpm -r --if-present run test && vitest run",
