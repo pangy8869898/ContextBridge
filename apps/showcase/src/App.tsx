@@ -3,6 +3,7 @@ import { ArrowRight, Check, Github, X } from 'lucide-react';
 import { Architecture } from './Architecture';
 import { Chooser } from './Chooser';
 import { Demo } from './Demo';
+import { LiveWorkspace } from './live/Workspace';
 import { APPS, AppDot, Logo, MacWindow, SectionHead } from './ui';
 
 const GITHUB = 'https://github.com/pangy8869898/ContextBridge';
@@ -10,6 +11,7 @@ const GITHUB = 'https://github.com/pangy8869898/ContextBridge';
 const NAV = [
   ['Why ContextBridge', '#different'],
   ['Demo', '#demo'],
+  ['Develop', '#develop'],
   ['The App', '#app'],
   ['How it works', '#how'],
   ['Progress', '#status'],
@@ -245,6 +247,23 @@ export default function App() {
             </SectionHead>
             <div className="mt-14">
               <Demo />
+            </div>
+          </div>
+        </section>
+
+        <section id="develop" className="border-b border-line">
+          <div className="mx-auto max-w-6xl px-6 py-28 md:py-36">
+            <SectionHead
+              wide
+              label="Development"
+              title="Work against the real local Core."
+            >
+              This panel reads and writes the development SQLite store through the loopback API.
+              It is separate from the simulated demo above. A disconnected Core shows no sample
+              activity.
+            </SectionHead>
+            <div className="mt-14">
+              <LiveWorkspace />
             </div>
           </div>
         </section>

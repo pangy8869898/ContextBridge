@@ -1,0 +1,12 @@
+[
+  {
+    "title": "Survey design",
+    "current_node": "answer",
+    "mapping": {
+      "root": {"parent":null,"message":null},
+      "q": {"parent":"root","message":{"author":{"role":"user"},"content":{"content_type":"text","parts":["Choose a sample."]}}},
+      "old": {"parent":"q","message":{"author":{"role":"assistant"},"content":{"content_type":"text","parts":["Inactive answer"]}}},
+      "answer": {"parent":"q","message":{"author":{"role":"assistant"},"content":{"content_type":"text","parts":["  Stratify by region.\n"]}}}
+    }
+  }
+]

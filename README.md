@@ -80,6 +80,14 @@ pnpm install
 pnpm --filter @contextbridge/showcase dev
 ```
 
+For a development Core plus the showcase preview:
+
+```bash
+pnpm dev
+```
+
+That command uses a separate database under `.tmp/contextbridge-dev` and serves `http://127.0.0.1:4173/`. The demo remains simulated. Live project memory is on `#develop`. See [localhost development](docs/development/localhost.md).
+
 The showcase source is in this repository. GitHub Pages is not published yet. See [showcase hosting](apps/showcase/README.md#github-pages).
 
 ## Verified so far
@@ -90,7 +98,7 @@ Observed with the real applications. Evidence is in [integration results](docs/v
 - **Cursor.** It connected over MCP, retrieved an approved Claude Desktop record, and saved a draft. On 2026-12-21 the config was pointed at the installed runtime. Cursor has not started that proxy again.
 - **ChatGPT.** Continue copied approved text. The text was not inserted, and Send was not pressed. No ChatGPT tool call has been observed.
 - **Authorization boundary.** Retrieval is limited to the session's application, project, and selected records, and stops after the session expires, closes, or is revoked.
-- **Model independence.** The suite is 102 automated tests, including a check that the code depends on no model, embedding, or provider SDK.
+- **Model independence.** Automated tests check that the code depends on no model, embedding, or provider SDK.
 
 ## Integration status
 
@@ -108,6 +116,7 @@ Observed with the real applications. Evidence is in [integration results](docs/v
 | Automatic conversation capture                      | Off until a conversation is linked and capture is allowed. Captured text stays a draft. Signed-in capture is not verified. Manual import remains available. |
 | ChatGPT and Grok official web panels                | Logged-out chatgpt.com and grok.com pages loaded in the workspace on 2026-12-21. Signed-in interaction is not verified.                                 |
 | Claude Code and Codex file handoff                  | Implemented, not live-tested.                                                                                                                           |
+| [ChatGPT project import](docs/integrations/chatgpt.md#local-project-import) | Implemented, not live-tested. Preview extracted chats or selected files and import local drafts for later Cursor delivery. |
 | Automatic chat synchronization                      | Unsupported. This is not a goal.                                                                                                                        |
 | Agentic teams                                       | Planned future direction. ContextBridge does not run or coordinate agents.                                                                              |
 

@@ -2458,7 +2458,7 @@ struct CoreAPI {
 
   func diagnostics() async throws -> DiagnosticsRow { try await send("GET", "/api/v1/diagnostics") }
 
-  private func send<T: Decodable>(_ method: String, _ path: String, _ body: [String: Any]? = nil) async throws -> T {
+  func send<T: Decodable>(_ method: String, _ path: String, _ body: [String: Any]? = nil) async throws -> T {
     var request = URLRequest(url: try endpoint(path))
     request.httpMethod = method
     request.timeoutInterval = 5

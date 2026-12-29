@@ -33,7 +33,7 @@ A project is a row in `projects`.
 Memory columns on `messages`:
 
 - `source_model`: empty when the source did not report one.
-- `capture_method`: `packet`, `clipboard`, `manual`, `mcp_draft`, or `session`.
+- `capture_method`: `packet`, `clipboard`, `manual`, `chatgpt_import`, `mcp_draft`, or `session`.
 - `authorization_status`: `packet`, `draft`, or `approved`.
 - `content_sha256`: set for captures made through the memory API.
 - `pinned`.
@@ -43,6 +43,7 @@ How each kind of record enters:
 | Source                                  | `capture_method`      | Stored as                                          |
 | --------------------------------------- | --------------------- | -------------------------------------------------- |
 | Messages copied in by a packet insert   | `packet`              | `packet`. Not available to context sessions.       |
+| Selected ChatGPT chats, instructions and files | `chatgpt_import` | New records always enter as drafts, including in automatically shared projects. |
 | Clipboard or manual import              | `clipboard`, `manual` | `approved` with `confirm: true`, otherwise `draft`. The same project, client, role, and content hash returns the existing record. |
 | MCP `save_interaction_draft`            | `mcp_draft`           | `draft`                                            |
 | Session capture for a confirmed binding | `session`             | `draft`                                            |

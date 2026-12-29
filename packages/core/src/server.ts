@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { SCANNER_LIMITATION, scanForSecrets } from '@contextbridge/privacy';
 import { CLIENTS, MAX_PACKET_BYTES, type ClientId } from '@contextbridge/protocol';
 
+import { importChatGPT, previewChatGPT } from './chatgpt-import.js';
 import { ContextBridgeError } from './errors.js';
 import { LOOPBACK_HOST } from './http-policy.js';
 import { clearCorePid, writeCorePid } from './lifecycle.js';
@@ -578,6 +579,21 @@ async function route(
       }),
     );
     return 201;
+  }
+  if (method === 'POST' && (pathname === '/api/v1/chatgpt/preview' || pathname === '/api/v1/chatgpt/import')) {
+    if (header(req, 'origin') !== undefined || !bearerToken(req)) {
+      sendJson(res, 403, { error: { code: 'ORIGIN', message: 'Local token required.' } });
+      return 403;
+    }
+    const body = await readJson(req);
+    const project = requiredString(body, 'projectId');
+    const paths = Array.isArray(body.paths) ? stringList(body.paths) : [];
+    const result = pathname.endsWith('/preview') ? previewChatGPT(store, project, paths)
+      : importChatGPT(store, project, paths, requiredString(body, 'previewId'),
+          Array.isArray(body.itemIds) ? stringList(body.itemIds) : [],
+          body.confirm === true, body.acknowledgeFindings === true);
+    sendJson(res, 200, result);
+    return 200;
   }
   if (method === 'POST' && pathname === '/api/v1/memory/messages') {
     const body = await readJson(req);

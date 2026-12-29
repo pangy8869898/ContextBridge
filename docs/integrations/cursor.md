@@ -60,3 +60,7 @@ A remote HTTP entry (`url` plus `headers`) is also documented by Cursor. It need
 ## Remove
 
 Delete the `contextbridge` entry, or run `mcp-client revoke <credential-id>`.
+
+## Using ChatGPT project material
+
+[Local ChatGPT import](chatgpt.md#local-project-import) is implemented, not live-tested. Approve the desired drafts in Memory. Select those records for a Cursor session and review the delivery and privacy findings. Use MCP retrieval while authorized or copy approved text and paste it yourself. Cursor receives no native project or chat history import. Copy, insertion and submission are separate events. A file hash cannot establish retrieval.

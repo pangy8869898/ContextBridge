@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 
 import { RECEIPT_MEANINGS, type ClientId, type ReceiptCheck } from '@contextbridge/protocol';
 
+import { importChatGPT, previewChatGPT } from './chatgpt-import.js';
 import { ContextBridgeError } from './errors.js';
 import { PathGuardError, readNamedFile } from './paths.js';
 import { resolveMcpToken, runMcpStdio } from './mcp-stdio.js';
@@ -121,6 +122,15 @@ function execute(store: ContextStore, parsed: Parsed, io: Io): void {
   const emit = (value: unknown): void => {
     io.stdout(parsed.json ? JSON.stringify(value, null, 2) : textOf(value));
   };
+  if (group === 'chatgpt' && (action === 'preview' || action === 'import')) {
+    const project = required(parsed, 'project');
+    const paths = parsed.flags.get('path') ?? [];
+    const result = action === 'preview' ? previewChatGPT(store, project, paths)
+      : importChatGPT(store, project, paths, required(parsed, 'preview'), parsed.flags.get('item') ?? [],
+          flag(parsed, 'confirm'), flag(parsed, 'acknowledge-findings'));
+    io.stdout(JSON.stringify(result, null, 2));
+    return;
+  }
   if (group === 'init' && !action) {
     emit({ storage: store.storageRoot, migration: store.migrationVersion() });
     return;
@@ -342,6 +352,8 @@ const HELP = `ContextBridge moves selected text. It does not call a model or pre
 contextbridge init [--storage DIR]
 contextbridge project create --name NAME [--root PATH]
 contextbridge project list
+contextbridge chatgpt preview --project ID --path FOLDER_OR_FILE [--path FILE]
+contextbridge chatgpt import --project ID --path FOLDER_OR_FILE [--path FILE] --preview HASH --item ID [--item ID] --confirm [--acknowledge-findings]
 contextbridge packet create --project ID --client ID --ref REF --title TITLE (--message ROLE:TEXT | --messages-json FILE)
 contextbridge packet list --project ID
 contextbridge packet show ID

@@ -161,3 +161,10 @@ A handoff is selected text saved for one project and one destination. Saving it 
 ## MCP
 
 `POST /mcp` is described in [MCP integration](mcp-integration.md). It does not accept the dashboard token. `GET /mcp` and `DELETE /mcp` return 405.
+
+## Local ChatGPT import
+
+Both routes require a local Core token (use Bearer authorization) and reject requests with an Origin header. They accept JSON and return HTTP 200 on success. Paths refer to the Core host. Use absolute paths for the selected inputs. No paths from export content are opened.
+
+- POST `/api/v1/chatgpt/preview` accepts `projectId` and `paths` (one folder or a list of files). Returns `projectId`, optional `projectName`, `previewId` and `items` with string id, kind, label, messages (role and text) and finding categories. No records are written.
+- POST `/api/v1/chatgpt/import` repeats those inputs with `previewId`, nonempty `itemIds`, `confirm: true` and optional `acknowledgeFindings: true`. Core recomputes the preview, checks project and selection, and saves drafts atomically. Returns `messageIds` including unchanged duplicates. See [input limits and privacy rules](../integrations/chatgpt.md#local-project-import).

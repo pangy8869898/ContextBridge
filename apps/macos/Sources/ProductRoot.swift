@@ -612,6 +612,7 @@ struct ProjectDetailView: View {
 }
 
 struct ProjectMemoryView: View {
+  @State private var importingGPT = false
   @Environment(\.scenePhase) private var phase
   @FocusState private var editingNote: Bool
   @State private var refreshError = false
@@ -645,6 +646,11 @@ struct ProjectMemoryView: View {
         Spacer()
         Button("Refresh") { editingNote = false; refreshKey = UUID() }
           .disabled(model.selectedProjectId == nil)
+        Button("Import ChatGPT…") { importingGPT = true }
+          .disabled(model.selectedProjectId == nil)
+          .sheet(isPresented: $importingGPT, onDismiss: { refreshKey = UUID() }) {
+            if let id = model.selectedProjectId { ChatGPTImportSheet(project: id) }
+          }
         Button("Add memory") { adding.toggle() }
           .disabled(model.selectedProjectId == nil || saving)
         StatusBadge(text: "\(model.messages.count) approved", tone: .good)
@@ -1219,5 +1225,94 @@ private struct LocalAccess: View {
           }
         }, secondaryButton: .cancel())
     }
+  }
+}
+
+private struct ChatGPTImportSheet: View {
+  struct Preview: Decodable {
+    struct Item: Decodable, Identifiable {
+      struct Part: Decodable { let role, text: String }
+      let id, kind, label: String
+      let messages: [Part]
+      let findings: [String]
+    }
+    let previewId: String
+    let projectName: String?
+    let items: [Item]
+  }
+  struct ResultIDs: Decodable { let messageIds: [String] }
+
+  let project: String
+  @EnvironmentObject private var model: ContextModel
+  @Environment(\.dismiss) private var dismiss
+  @State private var paths = [String]()
+  @State private var preview: Preview?
+  @State private var selected = Set<String>()
+  @State private var acknowledged = false
+  @State private var busy = false
+  @State private var errorText = ""
+
+  var body: some View {
+    VStack(alignment: .leading) {
+      Text("Import ChatGPT into \(model.projects.first { $0.id == project }?.name ?? project)").font(.headline)
+      Text("Choose an extracted export folder, a project folder, or text files. New records need separate approval. Existing records stay unchanged.")
+      Button("Choose folder or files…") {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = true
+        panel.resolvesAliases = false
+        guard panel.runModal() == .OK else { return }
+        paths = panel.urls.map(\.path)
+        preview = nil
+        selected.removeAll()
+        acknowledged = false
+        busy = true
+        Task { await request(nil) }
+      }
+      if !errorText.isEmpty { Text(errorText).foregroundStyle(.red) }
+      if let name = preview?.projectName { Text("Source project: \(name)") }
+      List(preview?.items ?? []) { item in
+        Toggle(isOn: Binding(get: { selected.contains(item.id) }, set: { on in
+          if on { selected.insert(item.id) } else { selected.remove(item.id) }
+          acknowledged = false
+        })) { Text("\(item.kind) · \(item.label)") }
+        if !item.findings.isEmpty { Text(item.findings.joined(separator: ", ")).foregroundStyle(.orange) }
+        DisclosureGroup("Review text") {
+          ForEach(item.messages.indices, id: \.self) { i in
+            Text(item.messages[i].role).font(.caption)
+            Text(verbatim: item.messages[i].text).textSelection(.enabled)
+          }
+        }
+      }
+      let flagged = preview?.items.contains { selected.contains($0.id) && !$0.findings.isEmpty } ?? false
+      if flagged { Toggle("I reviewed the selected privacy findings", isOn: $acknowledged) }
+      HStack {
+        Button("Cancel") { dismiss() }
+        Spacer()
+        Button("Import selected (\(selected.count))") {
+          busy = true
+          Task { await request(preview) }
+        }.disabled(selected.isEmpty || (flagged && !acknowledged) || project != model.selectedProjectId)
+      }
+    }.padding().frame(width: 600, height: 520).disabled(busy).interactiveDismissDisabled(busy)
+  }
+
+  private func request(_ reviewed: Preview?) async {
+    defer { busy = false }
+    errorText = ""
+    var body: [String: Any] = ["projectId": project, "paths": paths]
+    do {
+      if let reviewed {
+        body["previewId"] = reviewed.previewId
+        body["itemIds"] = Array(selected)
+        body["acknowledgeFindings"] = acknowledged
+        body["confirm"] = true
+        let _: ResultIDs = try await model.api.send("POST", "/api/v1/chatgpt/import", body)
+        dismiss()
+      } else {
+        preview = try await model.api.send("POST", "/api/v1/chatgpt/preview", body) as Preview
+      }
+    } catch { errorText = error.localizedDescription }
   }
 }
